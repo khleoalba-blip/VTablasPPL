@@ -14,7 +14,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 
 | Pestaña | Contenido |
 |---|---|
-| **Tabla** | Filtros por año, mes, lotería y vista. Tabla coloreada según tus reglas, con zoom y exportación a PNG/XLSX. |
+| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG/XLSX. |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja, dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |

@@ -4,7 +4,10 @@ import '../../logic/color_engine.dart';
 import '../../logic/tabla_model.dart';
 
 /// Pinta una [TablaExportable] en pantalla con el mismo aspecto que el PNG.
-class TablaGrid extends StatelessWidget {
+///
+/// Tiene dos ejes de desplazamiento independientes y una barra vertical
+/// siempre visible para que quede claro que hay más filas.
+class TablaGrid extends StatefulWidget {
   const TablaGrid({
     super.key,
     required this.tabla,
@@ -15,23 +18,44 @@ class TablaGrid extends StatelessWidget {
   final double zoom;
 
   @override
+  State<TablaGrid> createState() => _TablaGridState();
+}
+
+class _TablaGridState extends State<TablaGrid> {
+  final ScrollController _vertical = ScrollController();
+  final ScrollController _horizontal = ScrollController();
+
+  @override
+  void dispose() {
+    _vertical.dispose();
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final alto = tabla.altoFila * zoom;
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
+    final alto = widget.tabla.altoFila * widget.zoom;
+
+    return Scrollbar(
+      controller: _vertical,
+      thumbVisibility: true,
       child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: RepaintBoundary(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              for (final fila in tabla.filas)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: _fila(fila, alto),
-                ),
-            ],
+        controller: _vertical,
+        child: SingleChildScrollView(
+          controller: _horizontal,
+          scrollDirection: Axis.horizontal,
+          child: RepaintBoundary(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final fila in widget.tabla.filas)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _fila(fila, alto),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -44,11 +68,11 @@ class TablaGrid extends StatelessWidget {
     for (final celda in celdas) {
       var ancho = 0.0;
       for (var k = 0; k < celda.span; k++) {
-        if (columna + k < tabla.anchos.length) {
-          ancho += tabla.anchos[columna + k];
+        if (columna + k < widget.tabla.anchos.length) {
+          ancho += widget.tabla.anchos[columna + k];
         }
       }
-      widgets.add(_celda(celda, ancho * zoom, alto));
+      widgets.add(_celda(celda, ancho * widget.zoom, alto));
       columna += celda.span;
     }
     return widgets;
@@ -72,7 +96,7 @@ class TablaGrid extends StatelessWidget {
       child: celda.texto.isEmpty
           ? null
           : Padding(
-              padding: EdgeInsets.symmetric(horizontal: 1 * zoom),
+              padding: EdgeInsets.symmetric(horizontal: 1 * widget.zoom),
               child: Text(
                 celda.texto,
                 maxLines: 1,
@@ -80,7 +104,7 @@ class TablaGrid extends StatelessWidget {
                 overflow: TextOverflow.clip,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: (11 * zoom).clamp(7.5, 22),
+                  fontSize: (11 * widget.zoom).clamp(7.5, 22),
                   color: colorTexto,
                   fontWeight:
                       celda.negrita ? FontWeight.bold : FontWeight.w500,
