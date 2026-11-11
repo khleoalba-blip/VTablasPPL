@@ -26,6 +26,19 @@ class _TablaGridState extends State<TablaGrid> {
   final ScrollController _horizontal = ScrollController();
 
   @override
+  void didUpdateWidget(covariant TablaGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Al cambiar de filtro o de vista, la tabla vuelve al inicio.
+    if (!identical(oldWidget.tabla, widget.tabla)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_vertical.hasClients) _vertical.jumpTo(0);
+        if (_horizontal.hasClients) _horizontal.jumpTo(0);
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _vertical.dispose();
     _horizontal.dispose();

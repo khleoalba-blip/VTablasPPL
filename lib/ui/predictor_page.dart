@@ -16,8 +16,11 @@ class _PredictorPageState extends State<PredictorPage> {
   Prediccion? _prediccion;
   int _firma = -1;
 
-  int get _firmaActual =>
-      Object.hash(widget.state.datos.length, widget.state.reglas.length);
+  int get _firmaActual => Object.hash(
+        widget.state.datos.length,
+        widget.state.reglas.length,
+        widget.state.ultimaFecha,
+      );
 
   Prediccion? get _actual {
     if (_firma != _firmaActual) {

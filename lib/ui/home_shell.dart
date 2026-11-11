@@ -19,20 +19,23 @@ class _HomeShellState extends State<HomeShell> {
   static const int _cantidadPaginas = 4;
 
   int _indice = 0;
-  final List<Widget?> _paginas = List<Widget?>.filled(_cantidadPaginas, null);
+
+  /// Pestañas que ya se abrieron al menos una vez. Guardamos el índice, no el
+  /// widget: si se reutiliza la misma instancia, Flutter se salta el rebuild
+  /// y los cambios de filtros o reglas no se verían hasta reiniciar.
+  final Set<int> _visitadas = <int>{};
 
   Widget _pagina(int indice) {
-    final existente = _paginas[indice];
-    if (existente != null) return existente;
-
-    final creada = switch (indice) {
-      0 => TablaPage(state: widget.state),
-      1 => ReglasPage(state: widget.state),
-      2 => PredictorPage(state: widget.state),
-      _ => DatosPage(state: widget.state),
-    };
-    _paginas[indice] = creada;
-    return creada;
+    switch (indice) {
+      case 0:
+        return TablaPage(state: widget.state);
+      case 1:
+        return ReglasPage(state: widget.state);
+      case 2:
+        return PredictorPage(state: widget.state);
+      default:
+        return DatosPage(state: widget.state);
+    }
   }
 
   @override
@@ -143,15 +146,15 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
 
-    // Las pestañas se crean la primera vez que se abren: así el predictor no
-    // se calcula al arrancar y la tabla aparece de inmediato.
+    // Las pestañas se crean al abrirlas: así el predictor no se calcula al
+    // arrancar. En cada rebuild se entrega una instancia nueva para que los
+    // cambios de estado lleguen a la pantalla.
+    _visitadas.add(_indice);
     return IndexedStack(
       index: _indice,
       children: <Widget>[
         for (var i = 0; i < _cantidadPaginas; i++)
-          i == _indice || _paginas[i] != null
-              ? _pagina(i)
-              : const SizedBox.shrink(),
+          _visitadas.contains(i) ? _pagina(i) : const SizedBox.shrink(),
       ],
     );
   }
