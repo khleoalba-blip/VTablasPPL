@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import '../../logic/color_engine.dart';
+import '../../logic/tabla_model.dart';
+
+/// Pinta una [TablaExportable] en pantalla con el mismo aspecto que el PNG.
+class TablaGrid extends StatelessWidget {
+  const TablaGrid({
+    super.key,
+    required this.tabla,
+    required this.zoom,
+  });
+
+  final TablaExportable tabla;
+  final double zoom;
+
+  @override
+  Widget build(BuildContext context) {
+    final alto = tabla.altoFila * zoom;
+    return SingleChildScrollView(
+      scrollDirection: Axis.vertical,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: RepaintBoundary(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final fila in tabla.filas)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _fila(fila, alto),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _fila(List<CeldaTabla> celdas, double alto) {
+    final widgets = <Widget>[];
+    var columna = 0;
+    for (final celda in celdas) {
+      var ancho = 0.0;
+      for (var k = 0; k < celda.span; k++) {
+        if (columna + k < tabla.anchos.length) {
+          ancho += tabla.anchos[columna + k];
+        }
+      }
+      widgets.add(_celda(celda, ancho * zoom, alto));
+      columna += celda.span;
+    }
+    return widgets;
+  }
+
+  Widget _celda(CeldaTabla celda, double ancho, double alto) {
+    final fondo = celda.fondo ?? Colors.white;
+    final colorTexto = celda.colorTexto ??
+        (ColorEngine.esClaro(fondo) ? const Color(0xFF111111) : Colors.white);
+
+    return Container(
+      width: ancho,
+      height: alto,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fondo,
+        border: celda.borde
+            ? Border.all(color: const Color(0xFF2B2B2B), width: 0.6)
+            : null,
+      ),
+      child: celda.texto.isEmpty
+          ? null
+          : Padding(
+              padding: EdgeInsets.symmetric(horizontal: 1 * zoom),
+              child: Text(
+                celda.texto,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.clip,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: (11 * zoom).clamp(7.5, 22),
+                  color: colorTexto,
+                  fontWeight:
+                      celda.negrita ? FontWeight.bold : FontWeight.w500,
+                  height: 1.1,
+                ),
+              ),
+            ),
+    );
+  }
+}

@@ -1,0 +1,209 @@
+# VTablasPPL
+
+Migración a Flutter de la app de escritorio de tablas estadísticas de lotería
+(Florida Pick 3, Georgia Cash 3 y New York Numbers). Funciona en Android, sin
+login y sin depender de archivos `.txt`: los resultados se leen directamente de
+las páginas públicas de LotteryCorner.
+
+El APK se compila y publica automáticamente con GitHub Actions en cada push a
+`master`.
+
+---
+
+## 1. Qué hace la app
+
+| Pestaña | Contenido |
+|---|---|
+| **Tabla** | Filtros por año, mes, lotería y vista. Tabla coloreada según tus reglas, con zoom y exportación a PNG/XLSX. |
+| **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja, dígito, decena, terminal. |
+| **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
+| **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |
+
+Las dos vistas de tabla son las mismas de la versión de escritorio:
+
+- **Cubabingo**: días en filas, meses y turnos en columnas.
+- **Turnos** (Rolan Sensei): una columna por turno, organizada por semanas.
+
+Cada celda muestra el **fijo**: el 2.º y 3.er dígito del sorteo (`a-b-c` → `bc`),
+y su inverso (`cb`) se guarda como segundo fijo. Es la misma fórmula del proyecto
+original, así que los colores y el predictor se comportan igual.
+
+---
+
+## 2. Compilar el APK
+
+### En GitHub (recomendado)
+
+El workflow `.github/workflows/main.yml` hace todo:
+
+1. `flutter pub get`
+2. `flutter analyze` + `flutter test`
+3. `dart run flutter_launcher_icons` (genera el icono desde `assets/icon/icono_app.png`)
+4. `flutter build apk --release --split-per-abi`
+5. Publica los APK en **Releases** con el tag `v<versión>` de `pubspec.yaml`
+
+Solo hay que hacer push a `master`. No hace falta configurar secretos: usa
+`secrets.GITHUB_TOKEN` (el workflow ya declara `permissions: contents: write`).
+Si prefieres un PAT propio, crea el secreto `TOKEN` y el workflow lo usará en su
+lugar automáticamente.
+
+Los APK quedan en la pestaña **Releases** del repositorio, uno por arquitectura
+(`arm64-v8a`, `armeabi-v7a`, `x86_64`). Para la mayoría de teléfonos modernos,
+instala el `arm64-v8a`.
+
+### En local
+
+```bash
+flutter pub get
+flutter test
+flutter analyze
+flutter build apk --release --split-per-abi
+```
+
+Requiere Flutter estable, Java 17 y el Android SDK.
+
+### Versión
+
+Se toma de `pubspec.yaml`:
+
+```yaml
+version: 1.0.0+1   # 1.0.0 = versionName, 1 = versionCode
+```
+
+Cambia ambos números para publicar una release nueva.
+
+---
+
+## 3. Estructura
+
+```
+lib/
+├── main.dart                     Arranque y tema
+├── core/constants.dart           URLs de scraping, turnos, meses, paleta
+├── models/
+│   ├── sorteo.dart               Modelo + parseo de fecha dd/MM/aa
+│   └── regla_color.dart          Regla y conversión color <-> hex
+├── data/
+│   ├── repositorio.dart          Persistencia JSON local + semilla
+│   ├── scraper.dart              Descarga y parseo del HTML público
+│   └── actualizador.dart         Fusión de resultados y progreso
+├── logic/
+│   ├── color_engine.dart         Resolución de colores por prioridad
+│   ├── predictor.dart            Motor de predicción
+│   ├── tabla_model.dart          Celda/tabla genérica
+│   └── tabla_builders.dart       Cubabingo y Turnos → TablaExportable
+├── export/
+│   ├── imagen_tabla.dart         Tabla → PNG (Canvas)
+│   ├── excel_tabla.dart          Tabla → XLSX (colores y merges)
+│   └── compartir.dart            Guardar temporal + hoja de compartir
+├── state/app_state.dart          Estado central (datos, reglas, filtros)
+└── ui/                           Pantallas y widgets
+```
+
+La clave del diseño: **una sola estructura de tabla** (`TablaExportable`) alimenta
+la vista en pantalla, el PNG y el Excel. Lo que ves es exactamente lo que
+exportas; no hay dos maquetados que se puedan desincronizar.
+
+---
+
+## 4. Scraping sin login
+
+Se usa el historial anual público:
+
+```
+https://www.lotterycorner.com/fl/pick-3-midday/2025
+https://www.lotterycorner.com/ga/cash-3-night/2026
+https://www.lotterycorner.com/ny/numbers-evening/2026
+```
+
+Cada sorteo aparece así en el HTML:
+
+```html
+<li class="lgh-row">
+  <time dateTime="2025-12-31" ...>Wednesday, December 31, 2025</time>
+  <ul class="lsp-balls">
+    <li class="lcp-ball lsp-ball" data-ball="standard" aria-label="4">…
+    <li class="lcp-ball lsp-ball" data-ball="fireball" ...>…
+```
+
+Reglas del parser (`lib/data/scraper.dart`):
+
+1. Corta el HTML por `<li class="lgh-row"`.
+2. Toma la fecha de `dateTime="AAAA-MM-DD"` y la pasa a `dd/MM/aa`.
+3. Usa **solo** las bolas con `data-ball="standard"`; la Fire Ball se descarta.
+4. Si una fila no tiene 3 bolas estándar, se ignora.
+
+Por defecto se descargan **año actual + anterior**. Para cambiarlo, edita
+`Actualizador.aniosObjetivo()` en `lib/data/actualizador.dart`.
+
+Comportamiento ante fallos:
+
+- **404**: se omite esa página y se sigue.
+- **Timeout/conexión**: 3 reintentos con espera progresiva.
+- **HTML sin filas**: se marca como «sin datos» (posible cambio de maquetado).
+- **Todas fallan**: no se toca la base local.
+
+Si LotteryCorner cambia el HTML, solo hay que ajustar las expresiones regulares
+de `scraper.dart` (`_marcadorFila`, `_reFecha`, `_reBola`, `_reValor`).
+
+---
+
+## 5. Datos locales
+
+- `sorteos_unificados_con_fijos.json` — base de sorteos.
+- `reglas_color.json` — reglas de color.
+
+Ambos viven en el directorio de documentos de la app y **mantienen el mismo
+formato** que la versión de Python, así que puedes copiar tu base existente al
+teléfono si quieres conservar el historial.
+
+En el primer arranque, si no hay archivo, se copia la semilla incluida
+(`assets/data/sorteos_seed.json`, 4.746 sorteos de 2025 y 2026) para que la tabla
+tenga contenido incluso sin internet.
+
+---
+
+## 6. Personalización rápida
+
+| Quiero cambiar… | Archivo |
+|---|---|
+| Colores de la paleta | `lib/core/constants.dart` → `kPaleta` |
+| Nombres de meses / días | `lib/core/constants.dart` → `kMeses`, `kDiasSemana*` |
+| Años a descargar | `lib/data/actualizador.dart` → `aniosObjetivo()` |
+| Prioridad de turnos | `lib/core/constants.dart` → `kPrioridad` |
+| Fórmula de los fijos | `lib/data/scraper.dart` (campo `fijos`) |
+| Tamaño de celdas | `lib/logic/tabla_builders.dart` (`anchos`, `altoFila`) |
+| Icono | `assets/icon/icono_app.png` (1024×1024) |
+| Nombre visible | `android/app/src/main/AndroidManifest.xml` (`android:label`) |
+| applicationId | `android/app/build.gradle` |
+
+---
+
+## 7. Verificación
+
+```bash
+flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test
+```
+
+Pruebas incluidas:
+
+- `test/sorteo_test.dart` — fechas, claves y reconstrucción de fijos.
+- `test/color_engine_test.dart` — prioridad de reglas, mezcla decena+terminal.
+- `test/scraper_test.dart` — parseo de un fragmento real de HTML, incluida la
+  exclusión de la Fire Ball.
+
+El APK solo se publica si el análisis y las pruebas pasan, así que una release
+siempre implica que el código compila.
+
+---
+
+## 8. Diferencias con la versión de escritorio
+
+- La base ya no se baja como `.txt` ni requiere cuenta: scraping público.
+- Desaparecen `EMAIL`/`PASSWORD` del código.
+- Las exportaciones se comparten por la hoja del sistema (no se elige carpeta),
+  que es el flujo correcto en Android.
+- El predictor mantiene la misma lógica, con nombres de días en español.
+- La vista previa usa zoom con botones en vez de `InteractiveViewer`, para que
+  convivan bien con el desplazamiento en dos ejes.

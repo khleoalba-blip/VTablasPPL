@@ -1,0 +1,70 @@
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+name: Build APK
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Generate App Icons
+        run: dart run flutter_launcher_icons
+
+      - name: Extract Version from pubspec.yaml
+        run: |
+          VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1)
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Versión detectada: v$VERSION"
+
+      - name: Build APK
+        run: flutter build apk --release --split-per-abi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: build/app/outputs/flutter-apk/*.apk
+
+      - name: Push to Releases
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "build/app/outputs/flutter-apk/*.apk"
+          tag: v${{ env.APP_VERSION }}
+          name: Release v${{ env.APP_VERSION }}
+          body: "Release automático de la versión v${{ env.APP_VERSION }} desde la rama master."
+          token: ${{ secrets.TOKEN || secrets.GITHUB_TOKEN }}
+          allowUpdates: true
+          removeArtifacts: true
