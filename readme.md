@@ -60,7 +60,9 @@ flutter analyze
 flutter build apk --release --split-per-abi
 ```
 
-Requiere Flutter estable, Java 17 y el Android SDK.
+Requiere Flutter estable, **Java 17 y Gradle 9.5** (AGP 9.3.1). Si tu Android
+Studio es viejo, el wrapper `android/gradlew` ya apunta a la versión correcta:
+úsalo a él en lugar del Gradle del sistema.
 
 ### Versión
 

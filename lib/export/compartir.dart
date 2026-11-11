@@ -14,9 +14,12 @@ Future<File> archivoTemporal(String nombre, Uint8List bytes) async {
 
 /// Abre la hoja de compartir del sistema con el archivo adjunto.
 Future<void> compartirArchivo(File archivo, {String? texto}) async {
-  await Share.shareXFiles(
-    <XFile>[XFile(archivo.path)],
-    text: texto,
-    subject: texto,
+  await SharePlus.instance.share(
+    ShareParams(
+      files: <XFile>[XFile(archivo.path)],
+      text: texto,
+      subject: texto,
+      title: texto,
+    ),
   );
 }
