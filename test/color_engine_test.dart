@@ -14,12 +14,27 @@ void main() {
       expect(motor.colorFijo('45'), const Color(0xFF00FF00));
     });
 
-    test('pareja solo aplica a dígitos iguales', () {
+    test('pareja aplica a todas las parejas sin pedir dígito', () {
       final motor = ColorEngine(const <ReglaColor>[
-        ReglaColor(tipo: 'pareja', digito: '3', color: '#0000FF'),
+        ReglaColor(tipo: 'pareja', digito: '', color: '#0000FF'),
       ]);
-      expect(motor.colorFijo('33'), const Color(0xFF0000FF));
+      for (var d = 0; d <= 9; d++) {
+        expect(
+          motor.colorFijo('$d$d'),
+          const Color(0xFF0000FF),
+          reason: 'la pareja $d$d debería pintarse',
+        );
+      }
       expect(motor.colorFijo('34'), isNull);
+      expect(motor.colorFijo('70'), isNull);
+    });
+
+    test('pareja ignora un dígito heredado de reglas antiguas', () {
+      final motor = ColorEngine(const <ReglaColor>[
+        ReglaColor(tipo: 'pareja', digito: '3', color: '#00FFFF'),
+      ]);
+      expect(motor.colorFijo('33'), const Color(0xFF00FFFF));
+      expect(motor.colorFijo('77'), const Color(0xFF00FFFF));
     });
 
     test('dígito aplica en decena o terminal', () {

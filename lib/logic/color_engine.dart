@@ -6,7 +6,7 @@ import '../models/regla_color.dart';
 ///
 /// Orden de prioridad (el mismo de la versión de escritorio):
 /// 1. `completo`  – coincide con el fijo exacto.
-/// 2. `pareja`    – fijo doble (22, 33...).
+/// 2. `pareja`    – cualquier fijo doble (00, 11, 22 … 99); no usa dígito.
 /// 3. `digito`    – el dígito aparece en cualquier posición.
 /// 4. `decena` + `terminal` – se mezclan ambos colores.
 /// 5. `decena` o `terminal` por separado.
@@ -25,9 +25,7 @@ class ColorEngine {
     }
 
     for (final regla in reglas) {
-      if (regla.tipo == 'pareja' &&
-          fijo[0] == fijo[1] &&
-          regla.digito == fijo[0]) {
+      if (regla.tipo == 'pareja' && fijo[0] == fijo[1]) {
         return ReglaColor.colorDe(regla.color);
       }
     }

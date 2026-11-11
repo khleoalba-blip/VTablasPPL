@@ -36,9 +36,13 @@ class Actualizador {
 
   final ScraperLotteryCorner _scraper;
 
-  static List<int> aniosObjetivo() {
+  /// Años a descargar: desde el último año presente en la base hasta el año
+  /// actual, nunca por encima de él.
+  static List<int> aniosObjetivo(int anioMaximo) {
     final actual = DateTime.now().year;
-    return <int>[actual - 1, actual];
+    final desde = anioMaximo < 1988 ? 1988 : anioMaximo;
+    if (desde >= actual) return <int>[actual];
+    return <int>[for (var anio = desde; anio <= actual; anio++) anio];
   }
 
   Future<ResultadoActualizacion> ejecutar({
@@ -46,7 +50,12 @@ class Actualizador {
     required ProgresoCallback onProgreso,
     List<int>? anios,
   }) async {
-    final listaAnios = anios ?? aniosObjetivo();
+    final listaAnios = anios ??
+        aniosObjetivo(
+          actuales.isEmpty
+              ? 1988
+              : actuales.map((s) => s.anio).reduce((a, b) => a > b ? a : b),
+        );
     final tareas = <_Tarea>[];
     for (final anio in listaAnios) {
       for (final clave in kRutasScraping.keys) {
@@ -145,12 +154,8 @@ class Actualizador {
   }
 
   static int _ordenar(Sorteo a, Sorteo b) {
-    final fa = a.fecha;
-    final fb = b.fecha;
-    if (fa != null && fb != null) {
-      final cmp = fa.compareTo(fb);
-      if (cmp != 0) return cmp;
-    }
+    final porFecha = a.orden.compareTo(b.orden);
+    if (porFecha != 0) return porFecha;
     final pa = kPrioridad[a.clavePrioridad] ?? 99;
     final pb = kPrioridad[b.clavePrioridad] ?? 99;
     return pa.compareTo(pb);

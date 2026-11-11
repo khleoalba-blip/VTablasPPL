@@ -1,21 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
-import '../core/constants.dart';
 import '../models/regla_color.dart';
 import '../models/sorteo.dart';
+import 'parser_sorteos.dart';
 
 /// Persistencia local: JSON de sorteos y JSON de reglas de color.
 ///
-/// La primera vez que arranca la app se copia una base semilla incluida en
-/// `assets/data/sorteos_seed.json`, para que la tabla tenga datos incluso sin
-/// conexión. A partir de ahí manda siempre el archivo local.
+/// La primera vez que arranca la app se copia la base semilla incluida en
+/// `assets/data/sorteos_seed.json` (1988 en adelante). El parseo y el ordenado
+/// se hacen en un isolate para no bloquear la interfaz.
 class Repositorio {
   static const String archivoDatos = 'sorteos_unificados_con_fijos.json';
   static const String archivoReglas = 'reglas_color.json';
+
+  /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
+  /// para que las instalaciones existentes la vuelvan a fusionar.
+  static const String _marcaSemilla = 'semilla_1988_v1.ok';
 
   Directory? _directorio;
 
@@ -34,22 +39,44 @@ class Repositorio {
 
   Future<List<Sorteo>> cargarDatos({bool sembrarSiNoExiste = true}) async {
     final archivo = await _archivo(archivoDatos);
-    if (!await archivo.exists()) {
-      if (!sembrarSiNoExiste) return <Sorteo>[];
-      final semilla = await rootBundle.loadString('assets/data/sorteos_seed.json');
-      await archivo.writeAsString(semilla);
+    final marca = await _archivo(_marcaSemilla);
+
+    if (sembrarSiNoExiste && !await marca.exists()) {
+      await _aplicarSemilla(archivo);
+      await marca.writeAsString('ok');
+    } else if (!await archivo.exists()) {
+      return <Sorteo>[];
     }
-    final crudo = await archivo.readAsString();
-    if (crudo.trim().isEmpty) return <Sorteo>[];
-    final decodificado = jsonDecode(crudo);
-    final lista = Sorteo.listaDesdeJson(decodificado);
-    lista.sort(_comparar);
-    return lista;
+
+    return compute(_leerYParsear, archivo.path);
+  }
+
+  /// Copia la semilla o, si ya hay datos (por ejemplo de una versión anterior),
+  /// la fusiona sin perder nada de lo que tenga el usuario.
+  Future<void> _aplicarSemilla(File archivo) async {
+    final datos = await rootBundle.load('assets/data/sorteos_seed.json');
+    final bytes =
+        datos.buffer.asUint8List(datos.offsetInBytes, datos.lengthInBytes);
+
+    if (!await archivo.exists()) {
+      await archivo.writeAsBytes(bytes, flush: true);
+      return;
+    }
+
+    final temporal = await _archivo('semilla_temporal.json');
+    await temporal.writeAsBytes(bytes, flush: true);
+    try {
+      await compute(_fusionarArchivos, <String>[archivo.path, temporal.path]);
+    } finally {
+      if (await temporal.exists()) await temporal.delete();
+    }
   }
 
   Future<void> guardarDatos(List<Sorteo> datos) async {
     final archivo = await _archivo(archivoDatos);
-    final json = jsonEncode(datos.map((s) => s.toJson()).toList());
+    // Serializar 64.000 registros en el hilo de UI congela la pantalla, así que
+    // se hace en otro isolate.
+    final json = await compute(_serializar, datos);
     await archivo.writeAsString(json);
   }
 
@@ -77,16 +104,32 @@ class Repositorio {
       jsonEncode(reglas.map((r) => r.toJson()).toList()),
     );
   }
+}
 
-  static int _comparar(Sorteo a, Sorteo b) {
-    final fa = a.fecha;
-    final fb = b.fecha;
-    if (fa != null && fb != null) {
-      final cmp = fa.compareTo(fb);
-      if (cmp != 0) return cmp;
-    }
-    final pa = kPrioridad[a.clavePrioridad] ?? 99;
-    final pb = kPrioridad[b.clavePrioridad] ?? 99;
-    return pa.compareTo(pb);
+/// Lee el archivo y lo parsea. Vive fuera de la clase para poder ejecutarse
+/// con `compute` en otro isolate.
+List<Sorteo> _leerYParsear(String ruta) {
+  final crudo = File(ruta).readAsStringSync();
+  return parsearSorteos(crudo);
+}
+
+String _serializar(List<Sorteo> datos) {
+  return jsonEncode(datos.map((s) => s.toJson()).toList());
+}
+
+/// Fusiona el archivo local con la semilla. La base local tiene prioridad.
+void _fusionarArchivos(List<String> rutas) {
+  final local = File(rutas[0]);
+  final semilla = File(rutas[1]);
+
+  final deSemilla = parsearSorteos(semilla.readAsStringSync());
+  List<Sorteo> deLocal;
+  try {
+    deLocal = parsearSorteos(local.readAsStringSync());
+  } catch (_) {
+    deLocal = <Sorteo>[];
   }
+
+  final fusionados = fusionarSorteos(deSemilla, deLocal);
+  local.writeAsStringSync(jsonEncode(fusionados.map((s) => s.toJson()).toList()));
 }

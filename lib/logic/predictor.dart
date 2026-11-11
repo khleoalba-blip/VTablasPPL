@@ -19,12 +19,6 @@ class _Conteo {
   final int cuenta;
 }
 
-class _Coord {
-  const _Coord(this.decena, this.terminal);
-  final String? decena;
-  final String? terminal;
-}
-
 class Prediccion {
   const Prediccion({
     required this.fMidday,
@@ -61,6 +55,10 @@ class Prediccion {
 ///
 /// Port de la lógica de la app de escritorio: resonancia cromática del día,
 /// radar temporal (+7, +8, +9) y transición Midday → Evening del mismo día.
+///
+/// Los índices se construyen una sola vez por cálculo y no se crean objetos
+/// por coordenada: con 60.000+ sorteos la versión anterior (O(n²) y con una
+/// asignación por comparación) congelaba la app al abrir.
 class Predictor {
   Predictor({
     required this.datos,
@@ -73,26 +71,29 @@ class Predictor {
   final String estado;
 
   Prediccion? calcular() {
-    final ultimosM = _ultimos('M', 2);
-    final ultimosE = _ultimos('E', 2);
+    final ctx = _Contexto(datos, estado);
+
+    final ultimosM = ctx.ultimos('M', 2);
+    final ultimosE = ctx.ultimos('E', 2);
     if (ultimosM.isEmpty || ultimosE.isEmpty) return null;
 
     final fMidday = _fijo(ultimosM.first);
     final fEvening = _fijo(ultimosE.first);
     if (fMidday == null || fEvening == null) return null;
 
-    final fecha = ultimosM.first.fecha;
-    final diaSemana = fecha == null
-        ? 'N/A'
-        : kDiasSemanaLargo[(fecha.weekday - 1).clamp(0, 6)];
+    final ultimoMidday = ultimosM.first;
+    final diaSemana = ultimoMidday.fechaValida
+        ? kDiasSemanaLargo[_indiceDiaSemana(
+            ultimoMidday.anio, ultimoMidday.mes, ultimoMidday.dia)]
+        : 'N/A';
 
-    final radar8 = _radar('M', 8);
-    final radar7 = _radar('M', 7);
-    final radar9 = _radar('M', 9);
+    final radar8 = _radar(ctx, 'M', 8);
+    final radar7 = _radar(ctx, 'M', 7);
+    final radar9 = _radar(ctx, 'M', 9);
 
-    final transicion = _transicionMismoDia(ultimosM.first.date);
+    final transicion = _transicion(ctx, ultimoMidday.date);
 
-    final coloresDia = _analisisColorDiaSemana();
+    final coloresDia = _analisisColorDiaSemana(ctx);
     final colorDominante = _colorDominante(coloresDia, diaSemana);
     final terminalesColor = _digitosDeColor(colorDominante);
 
@@ -115,9 +116,6 @@ class Predictor {
         ? transicion.terminales.map((c) => c.valor).toList()
         : terminalesColor;
 
-    final microMidday = _microSerie(decenasRadar, terminalesRadar);
-    final microEvening = _microSerie(decenasEvening, terminalesEvening);
-
     return Prediccion(
       fMidday: fMidday,
       fEvening: fEvening,
@@ -127,13 +125,13 @@ class Predictor {
       decenasRadar: _unicos(decenasRadar),
       terminalesRadar: _unicos(terminalesRadar),
       terminalesTransicion: _unicos(terminalesEvening),
-      microMidday: microMidday,
+      microMidday: _microSerie(decenasRadar, terminalesRadar),
       serieColorMidday: _serieTerminal(terminalesColor),
-      microEvening: microEvening,
+      microEvening: _microSerie(decenasEvening, terminalesEvening),
       parCromatico: terminalesColor.isEmpty
           ? '00'
           : '${terminalesColor.first}${terminalesColor.first}',
-      totalSorteos: datos.where((s) => s.state == estado).length,
+      totalSorteos: ctx.delEstado.length,
     );
   }
 
@@ -142,44 +140,28 @@ class Predictor {
   String? _fijo(Sorteo sorteo) =>
       sorteo.fijos.isEmpty ? null : sorteo.fijos.first;
 
-  _Coord _coord(Sorteo? sorteo) {
-    final fijo = sorteo == null ? null : _fijo(sorteo);
-    if (fijo == null || fijo.length < 2) {
-      return const _Coord(null, null);
-    }
-    return _Coord(fijo[0], fijo[1]);
+  String? _decena(Sorteo sorteo) {
+    final fijos = sorteo.fijos;
+    if (fijos.isEmpty || fijos.first.length < 2) return null;
+    return fijos.first[0];
   }
 
-  bool _mismaCoord(_Coord a, _Coord b) =>
-      a.decena == b.decena && a.terminal == b.terminal;
-
-  List<Sorteo> _ordenados(String turno) {
-    final lista = datos
-        .where((s) => s.state == estado && s.draw == turno)
-        .toList()
-      ..sort((a, b) {
-        final fa = a.fecha;
-        final fb = b.fecha;
-        if (fa == null || fb == null) return 0;
-        return fa.compareTo(fb);
-      });
-    return lista;
+  String? _terminal(Sorteo sorteo) {
+    final fijos = sorteo.fijos;
+    if (fijos.isEmpty || fijos.first.length < 2) return null;
+    return fijos.first[1];
   }
 
-  List<Sorteo> _ultimos(String turno, int cantidad) {
-    final lista = _ordenados(turno);
-    if (lista.length <= cantidad) return lista.reversed.toList();
-    return lista.sublist(lista.length - cantidad).reversed.toList();
+  bool _mismaCoord(Sorteo? a, Sorteo? b) {
+    if (a == null || b == null) return a == b;
+    return _decena(a) == _decena(b) && _terminal(a) == _terminal(b);
   }
 
-  Radar _radar(String turno, int saltos, {int entrada = 2}) {
-    final sorteos = _ordenados(turno);
+  Radar _radar(_Contexto ctx, String turno, int saltos, {int entrada = 2}) {
+    final sorteos = ctx.lista(turno);
     if (sorteos.length <= saltos + entrada) return Radar.vacio;
 
-    final secuencia = <_Coord>[
-      for (var i = sorteos.length - entrada; i < sorteos.length; i++)
-        _coord(sorteos[i]),
-    ];
+    final inicioSecuencia = sorteos.length - entrada;
 
     final decenas = <String, int>{};
     final terminales = <String, int>{};
@@ -187,7 +169,7 @@ class Predictor {
     for (var i = 0; i <= sorteos.length - saltos - entrada; i++) {
       var coincide = true;
       for (var j = 0; j < entrada; j++) {
-        if (!_mismaCoord(_coord(sorteos[i + j]), secuencia[j])) {
+        if (!_mismaCoord(sorteos[i + j], sorteos[inicioSecuencia + j])) {
           coincide = false;
           break;
         }
@@ -197,9 +179,8 @@ class Predictor {
       final objetivo = i + entrada + saltos - 1;
       if (objetivo >= sorteos.length) continue;
 
-      final coord = _coord(sorteos[objetivo]);
-      final decena = coord.decena;
-      final terminal = coord.terminal;
+      final decena = _decena(sorteos[objetivo]);
+      final terminal = _terminal(sorteos[objetivo]);
       if (decena != null) decenas[decena] = (decenas[decena] ?? 0) + 1;
       if (terminal != null) {
         terminales[terminal] = (terminales[terminal] ?? 0) + 1;
@@ -209,58 +190,38 @@ class Predictor {
     return Radar(_top(decenas, 3), _top(terminales, 3));
   }
 
-  Radar _transicionMismoDia(String fecha) {
-    final delDia = datos
-        .where((s) => s.date == fecha && s.state == estado)
-        .toList()
-      ..sort(
-        (a, b) => (kPrioridad[a.clavePrioridad] ?? 99)
-            .compareTo(kPrioridad[b.clavePrioridad] ?? 99),
-      );
-    if (delDia.length < 2) return Radar.vacio;
-
-    final ultimo = delDia.last;
-    final coordUltimo = _coord(ultimo);
+  Radar _transicion(_Contexto ctx, String fecha) {
+    final conteo = ctx.conteoPorFecha[fecha] ?? 0;
+    final ultimo = ctx.ultimoPorFecha[fecha];
+    if (conteo < 2 || ultimo == null) return Radar.vacio;
 
     final decenas = <String, int>{};
     final terminales = <String, int>{};
 
-    for (final sorteo in datos) {
-      if (sorteo.date == ultimo.date) continue;
-      if (sorteo.state != estado || sorteo.draw != 'E') continue;
-
-      Sorteo? midday;
-      for (final otro in datos) {
-        if (otro.date == sorteo.date &&
-            otro.state == estado &&
-            otro.draw == 'M') {
-          midday = otro;
-          break;
-        }
-      }
+    for (final sorteo in ctx.lista('E')) {
+      if (sorteo.date == fecha) continue;
+      final midday = ctx.middayPorFecha[sorteo.date];
       if (midday == null) continue;
-      if (!_mismaCoord(_coord(midday), coordUltimo)) continue;
+      if (!_mismaCoord(midday, ultimo)) continue;
 
-      final coord = _coord(sorteo);
-      if (coord.decena != null) {
-        decenas[coord.decena!] = (decenas[coord.decena!] ?? 0) + 1;
-      }
-      if (coord.terminal != null) {
-        terminales[coord.terminal!] = (terminales[coord.terminal!] ?? 0) + 1;
+      final decena = _decena(sorteo);
+      final terminal = _terminal(sorteo);
+      if (decena != null) decenas[decena] = (decenas[decena] ?? 0) + 1;
+      if (terminal != null) {
+        terminales[terminal] = (terminales[terminal] ?? 0) + 1;
       }
     }
 
     return Radar(_top(decenas, 2), _top(terminales, 2));
   }
 
-  Map<String, Map<String, int>> _analisisColorDiaSemana() {
+  Map<String, Map<String, int>> _analisisColorDiaSemana(_Contexto ctx) {
     final resultado = <String, Map<String, int>>{};
-    for (final sorteo in datos) {
-      if (sorteo.state != estado) continue;
-      final fecha = sorteo.fecha;
+    for (final sorteo in ctx.delEstado) {
       final fijo = _fijo(sorteo);
-      if (fecha == null || fijo == null || fijo.length < 2) continue;
-      final dia = kDiasSemanaLargo[(fecha.weekday - 1).clamp(0, 6)];
+      if (!sorteo.fechaValida || fijo == null || fijo.length < 2) continue;
+      final dia = kDiasSemanaLargo[
+          _indiceDiaSemana(sorteo.anio, sorteo.mes, sorteo.dia)];
       final mapa = resultado.putIfAbsent(dia, () => <String, int>{});
       final colorDecena = kColorPorDigito[fijo[0]] ?? 'N/A';
       final colorTerminal = kColorPorDigito[fijo[1]] ?? 'N/A';
@@ -268,6 +229,20 @@ class Predictor {
       mapa[colorTerminal] = (mapa[colorTerminal] ?? 0) + 1;
     }
     return resultado;
+  }
+
+  /// Día de la semana (0 = lunes … 6 = domingo) sin construir `DateTime`.
+  static int _indiceDiaSemana(int anio, int mes, int dia) {
+    var a = anio;
+    var m = mes;
+    if (m < 3) {
+      m += 12;
+      a -= 1;
+    }
+    final k = a % 100;
+    final j = a ~/ 100;
+    final h = (dia + (13 * (m + 1)) ~/ 5 + k + k ~/ 4 + j ~/ 4 + 5 * j) % 7;
+    return (h + 5) % 7;
   }
 
   String _colorDominante(
@@ -344,4 +319,44 @@ class Predictor {
 
   /// Se expone para que la UI pueda mostrar el motor de color activo.
   ColorEngine get motor => ColorEngine(reglas);
+}
+
+/// Índices por turno y por fecha del estado pedido. Se construyen una vez.
+class _Contexto {
+  _Contexto(List<Sorteo> datos, this.estado) {
+    for (final sorteo in datos) {
+      if (sorteo.state != estado) continue;
+      delEstado.add(sorteo);
+      (porTurno[sorteo.draw] ??= <Sorteo>[]).add(sorteo);
+
+      final previo = ultimoPorFecha[sorteo.date];
+      if (previo == null ||
+          (kPrioridad[sorteo.clavePrioridad] ?? 99) >
+              (kPrioridad[previo.clavePrioridad] ?? 99)) {
+        ultimoPorFecha[sorteo.date] = sorteo;
+      }
+      conteoPorFecha[sorteo.date] = (conteoPorFecha[sorteo.date] ?? 0) + 1;
+    }
+    for (final lista in porTurno.values) {
+      lista.sort((a, b) => a.orden.compareTo(b.orden));
+    }
+    for (final sorteo in porTurno['M'] ?? const <Sorteo>[]) {
+      middayPorFecha[sorteo.date] = sorteo;
+    }
+  }
+
+  final String estado;
+  final List<Sorteo> delEstado = <Sorteo>[];
+  final Map<String, List<Sorteo>> porTurno = <String, List<Sorteo>>{};
+  final Map<String, int> conteoPorFecha = <String, int>{};
+  final Map<String, Sorteo> ultimoPorFecha = <String, Sorteo>{};
+  final Map<String, Sorteo> middayPorFecha = <String, Sorteo>{};
+
+  List<Sorteo> lista(String turno) => porTurno[turno] ?? const <Sorteo>[];
+
+  List<Sorteo> ultimos(String turno, int cantidad) {
+    final lista = this.lista(turno);
+    if (lista.length <= cantidad) return lista.reversed.toList();
+    return lista.sublist(lista.length - cantidad).reversed.toList();
+  }
 }

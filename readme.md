@@ -15,7 +15,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | Pestaña | Contenido |
 |---|---|
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG/XLSX. |
-| **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja, dígito, decena, terminal. |
+| **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |
 
@@ -160,8 +160,12 @@ formato** que la versión de Python, así que puedes copiar tu base existente al
 teléfono si quieres conservar el historial.
 
 En el primer arranque, si no hay archivo, se copia la semilla incluida
-(`assets/data/sorteos_seed.json`, 4.746 sorteos de 2025 y 2026) para que la tabla
-tenga contenido incluso sin internet.
+(`assets/data/sorteos_seed.json`): **63.907 sorteos desde 1988**, así que la tabla
+tiene contenido incluso sin internet.
+
+Al actualizar se descargan los años que falten **desde el último año de la base
+hasta el año actual**, nunca años futuros. Con la semilla al día eso es una sola
+tanda de páginas.
 
 ---
 
@@ -190,13 +194,38 @@ flutter test
 
 Pruebas incluidas:
 
-- `test/sorteo_test.dart` — fechas, claves y reconstrucción de fijos.
-- `test/color_engine_test.dart` — prioridad de reglas, mezcla decena+terminal.
+- `test/sorteo_test.dart` — fechas (incluido el siglo: `88` → 1988), claves y
+  reconstrucción de fijos.
+- `test/color_engine_test.dart` — prioridad de reglas, pareja global y mezcla
+  decena+terminal.
 - `test/scraper_test.dart` — parseo de un fragmento real de HTML, incluida la
   exclusión de la Fire Ball.
+- `test/seed_test.dart` — parsea la semilla completa (63.907 registros) y mide
+  el predictor con la base entera.
+- `test/actualizador_test.dart` — qué años se descargan y el tope del año actual.
+- `test/tabla_render_test.dart` — el PNG incluye todos los bloques.
+- `test/sizes_test.dart` — la tabla conserva alto útil en pantallas pequeñas.
 
 El APK solo se publica si el análisis y las pruebas pasan, así que una release
 siempre implica que el código compila.
+
+---
+
+## 7.1 Rendimiento
+
+La base pasó de 4.746 a 63.907 registros, así que el arranque se reescribió:
+
+- El JSON se lee y se ordena en un **isolate** (`compute`), nunca en el hilo de UI.
+- La ordenación usa claves enteras (`aaaammdd`), no `DateTime` por comparación.
+- Los sorteos se **indexan por año y lotería** al cargar: filtrar una tabla ya no
+  recorre las 64.000 filas.
+- El predictor indexa por turno y por fecha y funciona en tiempo lineal; antes
+  era O(n²) y bloqueaba la app al abrir.
+- Guardar la base también se serializa en un isolate.
+- La pestaña Predictor se crea solo cuando se abre.
+
+Medido con la semilla completa: parseo y ordenado ≈ 0,5 s (en isolate) y cálculo
+del predictor ≈ 0,1 s.
 
 ---
 

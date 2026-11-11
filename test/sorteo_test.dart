@@ -4,7 +4,7 @@ import 'package:vtablasppl/models/sorteo.dart';
 void main() {
   group('Sorteo', () {
     test('convierte dd/MM/aa a DateTime', () {
-      const sorteo = Sorteo(
+      final sorteo = Sorteo(
         date: '09/11/26',
         state: 'FL',
         draw: 'M',
@@ -12,10 +12,14 @@ void main() {
         fijos: <String>['23', '32'],
       );
       expect(sorteo.fecha, DateTime(2026, 11, 9));
+      expect(sorteo.anio, 2026);
+      expect(sorteo.mes, 11);
+      expect(sorteo.dia, 9);
+      expect(sorteo.orden, 20261109);
     });
 
     test('clave única por fecha, estado y turno', () {
-      const sorteo = Sorteo(
+      final sorteo = Sorteo(
         date: '01/01/25',
         state: 'GA',
         draw: 'N',
@@ -39,6 +43,15 @@ void main() {
 
     test('ignora registros inválidos', () {
       expect(Sorteo.fromJson(<String, dynamic>{'date': 'x'}), isNull);
+      expect(
+        Sorteo.fromJson(<String, dynamic>{
+          'date': '02-02-26',
+          'state': 'NY',
+          'draw': 'E',
+          'numbers': '7-0-9',
+        }),
+        isNull,
+      );
       expect(Sorteo.listaDesdeJson(<dynamic>[]), isEmpty);
     });
   });

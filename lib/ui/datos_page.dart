@@ -81,15 +81,8 @@ class _DatosPageState extends State<DatosPage> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final porAnio = <String, int>{};
-    final porEstado = <String, int>{};
-    for (final sorteo in state.datos) {
-      final fecha = sorteo.fecha;
-      if (fecha != null) {
-        porAnio['${fecha.year}'] = (porAnio['${fecha.year}'] ?? 0) + 1;
-      }
-      porEstado[sorteo.state] = (porEstado[sorteo.state] ?? 0) + 1;
-    }
+    final porAnio = state.conteoPorAnio;
+    final porEstado = state.conteoPorEstado;
     final anios = porAnio.keys.toList()..sort();
 
     return ListView(
@@ -123,8 +116,7 @@ class _DatosPageState extends State<DatosPage> {
                       Chip(
                         label: Text('$anio · ${porAnio[anio]}'),
                         visualDensity: VisualDensity.compact,
-                      ),
-                  ],
+                      ),                  ],
                 ),
                 const SizedBox(height: 8),
                 Wrap(

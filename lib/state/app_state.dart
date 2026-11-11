@@ -12,15 +12,23 @@ import '../models/regla_color.dart';
 import '../models/sorteo.dart';
 
 /// Estado central de la app: datos, reglas y filtros activos.
+///
+/// La base puede tener decenas de miles de sorteos, así que se indexa por
+/// año y lotería al cargarla. Filtrar una tabla pasa a ser una búsqueda en
+/// el índice en lugar de recorrer toda la lista en cada `build`.
 class AppState extends ChangeNotifier {
   AppState(this._repo);
 
   final Repositorio _repo;
   final ScraperLotteryCorner _scraper = ScraperLotteryCorner();
-  late final Actualizador _actualizador =
-      Actualizador(scraper: _scraper);
+  late final Actualizador _actualizador = Actualizador(scraper: _scraper);
 
   List<Sorteo> _datos = <Sorteo>[];
+  Map<String, List<Sorteo>> _porAnioEstado = <String, List<Sorteo>>{};
+  List<int> _aniosInt = <int>[];
+  List<String> _aniosTexto = <String>[];
+  Map<int, int> _conteoPorAnio = <int, int>{};
+  Map<String, int> _conteoPorEstado = <String, int>{};
   List<ReglaColor> _reglas = <ReglaColor>[];
   ColorEngine _motor = ColorEngine(const <ReglaColor>[]);
 
@@ -33,6 +41,10 @@ class AppState extends ChangeNotifier {
   double _zoom = 1;
 
   List<Sorteo>? _cacheFiltrados;
+  TablaExportable? _tablaCache;
+  String _firmaTabla = '';
+  String? _ultimaFecha;
+  int _reglasVersion = 0;
 
   // --- getters -------------------------------------------------------------
 
@@ -46,16 +58,15 @@ class AppState extends ChangeNotifier {
   int get vista => _vista;
   double get zoom => _zoom;
   ColorEngine get motor => _motor;
+  int get totalRegistros => _datos.length;
+  String? get ultimaFecha => _ultimaFecha;
+  int get cantidadAnios => _aniosInt.length;
 
-  List<String> get anios {
-    final conjunto = <int>{};
-    for (final sorteo in _datos) {
-      final fecha = sorteo.fecha;
-      if (fecha != null) conjunto.add(fecha.year);
-    }
-    final lista = conjunto.toList()..sort();
-    return lista.map((a) => '$a').toList();
-  }
+  List<String> get anios => _aniosTexto;
+
+  Map<int, int> get conteoPorAnio => _conteoPorAnio;
+
+  Map<String, int> get conteoPorEstado => _conteoPorEstado;
 
   List<int> get mesesVisibles =>
       _mes == null ? List<int>.generate(12, (i) => i + 1) : <int>[_mes!];
@@ -63,32 +74,13 @@ class AppState extends ChangeNotifier {
   List<Sorteo> get filtrados {
     final cache = _cacheFiltrados;
     if (cache != null) return cache;
-    final anioNum = int.tryParse(_anio ?? '');
-    final salida = <Sorteo>[];
-    for (final sorteo in _datos) {
-      if (sorteo.state != _estado) continue;
-      final fecha = sorteo.fecha;
-      if (fecha == null) continue;
-      if (anioNum != null && fecha.year != anioNum) continue;
-      if (_mes != null && fecha.month != _mes) continue;
-      salida.add(sorteo);
-    }
+
+    final bucket = _porAnioEstado['${_anio ?? ''}|$_estado'] ?? const <Sorteo>[];
+    final salida = _mes == null
+        ? bucket
+        : bucket.where((sorteo) => sorteo.mes == _mes).toList();
     _cacheFiltrados = salida;
     return salida;
-  }
-
-  int get totalRegistros => _datos.length;
-
-  String? get ultimaFecha {
-    DateTime? maxima;
-    for (final sorteo in _datos) {
-      final fecha = sorteo.fecha;
-      if (fecha == null) continue;
-      if (maxima == null || fecha.isAfter(maxima)) maxima = fecha;
-    }
-    if (maxima == null) return null;
-    return '${maxima.day.toString().padLeft(2, '0')}/'
-        '${maxima.month.toString().padLeft(2, '0')}/${maxima.year}';
   }
 
   // --- ciclo de vida -------------------------------------------------------
@@ -97,15 +89,66 @@ class AppState extends ChangeNotifier {
     try {
       _reglas = await _repo.cargarReglas();
       _motor = ColorEngine(_reglas);
+      _reglasVersion++;
+
       _datos = await _repo.cargarDatos();
-      _anio = anios.isEmpty ? null : anios.last;
+      _reindexar();
+
+      _anio = _anioPorDefecto();
       _error = null;
     } catch (e) {
       _error = 'No se pudo cargar la base local: $e';
     }
     _cargando = false;
-    _invalidar();
     notifyListeners();
+  }
+
+  void _reindexar() {
+    final mapa = <String, List<Sorteo>>{};
+    for (final sorteo in _datos) {
+      final clave = '${sorteo.anio}|${sorteo.state}';
+      (mapa[clave] ??= <Sorteo>[]).add(sorteo);
+    }
+    _porAnioEstado = mapa;
+
+    final anios = <int>{};
+    final conteoAnio = <int, int>{};
+    final conteoEstado = <String, int>{};
+    for (final sorteo in _datos) {
+      anios.add(sorteo.anio);
+      conteoAnio[sorteo.anio] = (conteoAnio[sorteo.anio] ?? 0) + 1;
+      conteoEstado[sorteo.state] = (conteoEstado[sorteo.state] ?? 0) + 1;
+    }
+    _aniosInt = anios.toList()..sort();
+    _aniosTexto = _aniosInt.map((a) => '$a').toList();
+    _conteoPorAnio = conteoAnio;
+    _conteoPorEstado = conteoEstado;
+
+    final ultimo = _datos.isEmpty ? null : _datos.last;
+    _ultimaFecha = ultimo == null
+        ? null
+        : '${ultimo.dia.toString().padLeft(2, '0')}/'
+            '${ultimo.mes.toString().padLeft(2, '0')}/${ultimo.anio}';
+
+    _invalidar();
+  }
+
+  /// Año que se muestra al abrir: el más reciente con datos suficientes.
+  ///
+  /// La base suele terminar a mitad de año, así que un año con solo unas
+  /// semanas de sorteos dejaría la tabla casi vacía en el primer arranque.
+  String? _anioPorDefecto() {
+    if (_aniosInt.isEmpty) return null;
+    var maximo = 0;
+    for (final valor in _conteoPorAnio.values) {
+      if (valor > maximo) maximo = valor;
+    }
+    final umbral = maximo * 0.6;
+    for (var i = _aniosInt.length - 1; i >= 0; i--) {
+      final anio = _aniosInt[i];
+      if ((_conteoPorAnio[anio] ?? 0) >= umbral) return '$anio';
+    }
+    return _aniosTexto.last;
   }
 
   // --- filtros -------------------------------------------------------------
@@ -134,6 +177,7 @@ class AppState extends ChangeNotifier {
   void setVista(int valor) {
     if (_vista == valor) return;
     _vista = valor;
+    _invalidar();
     notifyListeners();
   }
 
@@ -149,6 +193,7 @@ class AppState extends ChangeNotifier {
   Future<void> agregarRegla(ReglaColor regla) async {
     _reglas = <ReglaColor>[..._reglas, regla];
     _motor = ColorEngine(_reglas);
+    _reglasVersion++;
     await _repo.guardarReglas(_reglas);
     _invalidar();
     notifyListeners();
@@ -159,6 +204,7 @@ class AppState extends ChangeNotifier {
     final copia = <ReglaColor>[..._reglas]..removeAt(indice);
     _reglas = copia;
     _motor = ColorEngine(_reglas);
+    _reglasVersion++;
     await _repo.guardarReglas(_reglas);
     _invalidar();
     notifyListeners();
@@ -169,23 +215,30 @@ class AppState extends ChangeNotifier {
   TablaExportable? construirTabla() {
     final anioNum = int.tryParse(_anio ?? '');
     if (anioNum == null) return null;
-    final lista = filtrados;
-    if (_vista == 0) {
-      return construirCubabingo(
-        estado: _estado,
-        anio: anioNum,
-        meses: mesesVisibles,
-        sorteos: lista,
-        colorDe: colorDe,
-      );
-    }
-    return construirSensei(
-      estado: _estado,
-      anio: anioNum,
-      meses: mesesVisibles,
-      sorteos: lista,
-      colorDe: colorDe,
-    );
+
+    final firma = '$anioNum|$_mes|$_estado|$_vista|$_reglasVersion';
+    final cache = _tablaCache;
+    if (cache != null && _firmaTabla == firma) return cache;
+
+    final tabla = _vista == 0
+        ? construirCubabingo(
+            estado: _estado,
+            anio: anioNum,
+            meses: mesesVisibles,
+            sorteos: filtrados,
+            colorDe: colorDe,
+          )
+        : construirSensei(
+            estado: _estado,
+            anio: anioNum,
+            meses: mesesVisibles,
+            sorteos: filtrados,
+            colorDe: colorDe,
+          );
+
+    _tablaCache = tabla;
+    _firmaTabla = firma;
+    return tabla;
   }
 
   Color? colorDe(String fijo) => _motor.colorFijo(fijo);
@@ -198,18 +251,21 @@ class AppState extends ChangeNotifier {
       onProgreso: onProgreso,
     );
     _datos = resultado.datos;
-    await _repo.guardarDatos(_datos);
-    if (_anio == null || !anios.contains(_anio)) {
-      _anio = anios.isEmpty ? null : anios.last;
+    _reindexar();
+
+    if (_anio == null || !_aniosTexto.contains(_anio)) {
+      _anio = _anioPorDefecto();
     }
     _error = null;
-    _invalidar();
     notifyListeners();
+    await _repo.guardarDatos(_datos);
     return resultado;
   }
 
   void _invalidar() {
     _cacheFiltrados = null;
+    _tablaCache = null;
+    _firmaTabla = '';
   }
 
   @override

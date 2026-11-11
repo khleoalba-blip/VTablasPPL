@@ -18,47 +18,46 @@ class _ReglasPageState extends State<ReglasPage> {
   String _digito = '0';
   Color _color = const Color(0xFFFF0000);
   final TextEditingController _controlCompleto = TextEditingController();
-  final TextEditingController _controlPareja = TextEditingController();
 
   @override
   void dispose() {
     _controlCompleto.dispose();
-    _controlPareja.dispose();
     super.dispose();
   }
 
-  String? get _digitoActual {
-    switch (_tipo) {
-      case 'completo':
-        return _controlCompleto.text.trim();
-      case 'pareja':
-        return _controlPareja.text.trim();
-      default:
-        return _digito;
-    }
-  }
+  bool get _esPareja => _tipo == 'pareja';
 
   Future<void> _agregar() async {
-    final digito = _digitoActual;
-    if (digito == null || digito.isEmpty) {
-      _avisar('Completa el dígito de la regla.');
-      return;
+    final digito = _esPareja ? '' : _valorDigito();
+
+    if (!_esPareja) {
+      if (digito.isEmpty) {
+        _avisar('Completa el dígito de la regla.');
+        return;
+      }
+      if (_tipo == 'completo' && digito.length != 2) {
+        _avisar('El fijo completo debe tener 2 dígitos.');
+        return;
+      }
     }
-    if (_tipo == 'completo' && digito.length != 2) {
-      _avisar('El fijo completo debe tener 2 dígitos.');
-      return;
-    }
-    if (_tipo == 'pareja' && (digito.length != 1)) {
-      _avisar('La pareja se define con un solo dígito (ej: 2 para 22).');
-      return;
-    }
+
     await widget.state.agregarRegla(
       ReglaColor(tipo: _tipo, digito: digito, color: ReglaColor.hexDe(_color)),
     );
     if (!mounted) return;
     _controlCompleto.clear();
-    _controlPareja.clear();
-    _avisar('Regla agregada.');
+    _avisar(_esPareja
+        ? 'Regla agregada: todas las parejas.'
+        : 'Regla agregada.');
+  }
+
+  String _valorDigito() {
+    switch (_tipo) {
+      case 'completo':
+        return _controlCompleto.text.trim();
+      default:
+        return _digito;
+    }
   }
 
   void _avisar(String texto) {
@@ -95,15 +94,18 @@ class _ReglasPageState extends State<ReglasPage> {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
-                      SizedBox(
-                        width: 210,
-                        height: 44,
-                        child: _desplegableTipo(),
-                      ),
-                      _campoDigito(),
+                      SizedBox(width: 210, height: 44, child: _desplegableTipo()),
+                      if (!_esPareja) _campoDigito(),
                       _botonColor(context),
                     ],
                   ),
+                  if (_esPareja) ...<Widget>[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Se aplicará a 00, 11, 22, 33, 44, 55, 66, 77, 88 y 99.',
+                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -137,6 +139,7 @@ class _ReglasPageState extends State<ReglasPage> {
                   itemBuilder: (context, indice) {
                     final regla = reglas[indice];
                     final color = ReglaColor.colorDe(regla.color);
+                    final esPareja = regla.tipo == 'pareja';
                     return Card(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -153,10 +156,14 @@ class _ReglasPageState extends State<ReglasPage> {
                           ),
                         ),
                         title: Text(
-                          '${regla.etiqueta} · ${regla.digito}',
+                          esPareja
+                              ? 'Pareja · todas'
+                              : '${regla.etiqueta} · ${regla.digito}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: Text(regla.color),
+                        subtitle: Text(
+                          esPareja ? '00, 11, 22 … 99' : regla.color,
+                        ),
                         trailing: IconButton(
                           tooltip: 'Eliminar',
                           icon: const Icon(Icons.delete_outline),
@@ -192,7 +199,7 @@ class _ReglasPageState extends State<ReglasPage> {
             ),
             DropdownMenuItem<String>(
               value: 'pareja',
-              child: Text('Pareja (22, 33…)'),
+              child: Text('Pareja (todas: 00…99)'),
             ),
             DropdownMenuItem<String>(
               value: 'digito',
@@ -223,20 +230,6 @@ class _ReglasPageState extends State<ReglasPage> {
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Fijo (00-99)',
-            counterText: '',
-          ),
-        ),
-      );
-    }
-    if (_tipo == 'pareja') {
-      return SizedBox(
-        width: 130,
-        child: TextField(
-          controller: _controlPareja,
-          maxLength: 1,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Dígito (0-9)',
             counterText: '',
           ),
         ),

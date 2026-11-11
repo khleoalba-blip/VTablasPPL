@@ -16,7 +16,24 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const int _cantidadPaginas = 4;
+
   int _indice = 0;
+  final List<Widget?> _paginas = List<Widget?>.filled(_cantidadPaginas, null);
+
+  Widget _pagina(int indice) {
+    final existente = _paginas[indice];
+    if (existente != null) return existente;
+
+    final creada = switch (indice) {
+      0 => TablaPage(state: widget.state),
+      1 => ReglasPage(state: widget.state),
+      2 => PredictorPage(state: widget.state),
+      _ => DatosPage(state: widget.state),
+    };
+    _paginas[indice] = creada;
+    return creada;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,45 +83,105 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
           ),
-          body: state.cargando
-              ? const Center(child: CircularProgressIndicator())
-              : IndexedStack(
-                  index: _indice,
-                  children: <Widget>[
-                    TablaPage(state: state),
-                    ReglasPage(state: state),
-                    PredictorPage(state: state),
-                    DatosPage(state: state),
+          body: _cuerpo(state),
+          bottomNavigationBar: state.cargando
+              ? null
+              : NavigationBar(
+                  selectedIndex: _indice,
+                  onDestinationSelected: (indice) =>
+                      setState(() => _indice = indice),
+                  destinations: const <NavigationDestination>[
+                    NavigationDestination(
+                      icon: Icon(Icons.grid_on_outlined),
+                      selectedIcon: Icon(Icons.grid_on),
+                      label: 'Tabla',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.palette_outlined),
+                      selectedIcon: Icon(Icons.palette),
+                      label: 'Reglas',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.psychology_outlined),
+                      selectedIcon: Icon(Icons.psychology),
+                      label: 'Predictor',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.cloud_download_outlined),
+                      selectedIcon: Icon(Icons.cloud_download),
+                      label: 'Datos',
+                    ),
                   ],
                 ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _indice,
-            onDestinationSelected: (indice) => setState(() => _indice = indice),
-            destinations: const <NavigationDestination>[
-              NavigationDestination(
-                icon: Icon(Icons.grid_on_outlined),
-                selectedIcon: Icon(Icons.grid_on),
-                label: 'Tabla',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.palette_outlined),
-                selectedIcon: Icon(Icons.palette),
-                label: 'Reglas',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.psychology_outlined),
-                selectedIcon: Icon(Icons.psychology),
-                label: 'Predictor',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.cloud_download_outlined),
-                selectedIcon: Icon(Icons.cloud_download),
-                label: 'Datos',
+        );
+      },
+    );
+  }
+
+  Widget _cuerpo(AppState state) {
+    if (state.cargando) return _pantallaCarga();
+
+    final error = state.error;
+    if (error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(Icons.error_outline, size: 40, color: Color(0xFFDC2626)),
+              const SizedBox(height: 12),
+              Text(error, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => state.init(),
+                child: const Text('Reintentar'),
               ),
             ],
           ),
-        );
-      },
+        ),
+      );
+    }
+
+    // Las pestañas se crean la primera vez que se abren: así el predictor no
+    // se calcula al arrancar y la tabla aparece de inmediato.
+    return IndexedStack(
+      index: _indice,
+      children: <Widget>[
+        for (var i = 0; i < _cantidadPaginas; i++)
+          i == _indice || _paginas[i] != null
+              ? _pagina(i)
+              : const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _pantallaCarga() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              'assets/icon/icono_app.png',
+              width: 88,
+              height: 88,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(height: 22),
+          const SizedBox(
+            width: 170,
+            child: LinearProgressIndicator(minHeight: 5),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Cargando la base local…',
+            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
     );
   }
 }
