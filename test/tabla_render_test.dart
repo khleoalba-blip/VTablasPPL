@@ -86,17 +86,22 @@ void main() {
       final derecha = noBlancos((ancho * 0.8).toInt(), 0, ancho, alto);
       final abajo = noBlancos(0, (alto * 0.8).toInt(), ancho, alto);
 
+      // El pie debe tener la marca de agua (esquinas inferiores derechas).
+      final marca = noBlancos(ancho - 380, alto - 190, ancho, alto);
+
       return <String, Object>{
         'ancho': ancho,
         'alto': alto,
         'derecha': derecha,
         'abajo': abajo,
+        'marca': marca,
       };
     });
 
     debugPrint(
       'PNG ${resultado!['ancho']}x${resultado['alto']} · '
-      'px derecha=${resultado['derecha']} abajo=${resultado['abajo']}',
+      'px derecha=${resultado['derecha']} abajo=${resultado['abajo']} '
+      'marca=${resultado['marca']}',
     );
     expect(resultado['ancho'], greaterThan(1500));
     expect(
@@ -108,6 +113,11 @@ void main() {
       resultado['abajo'] as int,
       greaterThan(100),
       reason: 'la franja inferior quedó vacía: la imagen se cortó',
+    );
+    expect(
+      resultado['marca'] as int,
+      greaterThan(500),
+      reason: 'no se dibujó la marca de agua al pie',
     );
   });
 }

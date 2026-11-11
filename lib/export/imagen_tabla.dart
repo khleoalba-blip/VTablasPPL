@@ -2,9 +2,35 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../logic/color_engine.dart';
 import '../logic/tabla_model.dart';
+
+const double _margen = 18;
+const double _altoTitulo = 42;
+const double _altoPie = 96;
+const double _altoLogo = 58;
+const double _trazo = 0.8;
+
+ui.Image? _logoCache;
+
+/// Carga (una sola vez) el logo que se usa como marca de agua del pie.
+Future<ui.Image?> _cargarLogo() async {
+  final cache = _logoCache;
+  if (cache != null) return cache;
+  try {
+    final datos = await rootBundle.load('assets/icon/marca_agua.png');
+    final codec = await ui.instantiateImageCodec(
+      datos.buffer.asUint8List(datos.offsetInBytes, datos.lengthInBytes),
+    );
+    final frame = await codec.getNextFrame();
+    _logoCache = frame.image;
+    return frame.image;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Genera el PNG de una tabla.
 ///
@@ -12,22 +38,24 @@ import '../logic/tabla_model.dart';
 /// lugar de usar `canvas.scale`), para que el tamaño del lienzo y el de la
 /// imagen coincidan siempre. No se usan clips por celda: el texto se ajusta
 /// con `TextPainter` y `ellipsis`.
+///
+/// Al pie se dibuja la marca de agua, fuera del área de la tabla para no
+/// tapar ningún dato.
 Future<Uint8List> renderizarTablaPng(
   TablaExportable tabla, {
   double escala = 2.0,
 }) async {
-  const double margen = 18;
-  const double altoTitulo = 42;
-  const double trazo = 0.8;
-
-  final anchoLogico = tabla.anchoTotal + margen * 2;
-  final altoLogico =
-      margen * 2 + altoTitulo + tabla.altoFila * tabla.filas.length + 6;
+  final anchoLogico = tabla.anchoTotal + _margen * 2;
+  final altoTabla =
+      _margen + _altoTitulo + tabla.altoFila * tabla.filas.length;
+  final altoLogico = altoTabla + _altoPie;
 
   final ancho = (anchoLogico * escala).round();
   final alto = (altoLogico * escala).round();
 
   double px(double valorLogico) => valorLogico * escala;
+
+  final logo = await _cargarLogo();
 
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -40,15 +68,15 @@ Future<Uint8List> renderizarTablaPng(
   _texto(
     canvas,
     tabla.titulo,
-    Offset(px(anchoLogico / 2), px(margen + altoTitulo / 2)),
+    Offset(px(anchoLogico / 2), px(_margen + _altoTitulo / 2)),
     tamano: px(18),
     color: tabla.colorTitulo ?? const Color(0xFF1A1A1A),
     negrita: true,
   );
 
-  var y = margen + altoTitulo;
+  var y = _margen + _altoTitulo;
   for (final fila in tabla.filas) {
-    var x = margen;
+    var x = _margen;
     var columna = 0;
     for (final celda in fila) {
       var anchoCelda = 0.0;
@@ -72,7 +100,7 @@ Future<Uint8List> renderizarTablaPng(
           rect,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = trazo * escala
+            ..strokeWidth = _trazo * escala
             ..color = const Color(0xFF2B2B2B),
         );
       }
@@ -99,6 +127,15 @@ Future<Uint8List> renderizarTablaPng(
     y += tabla.altoFila;
   }
 
+  _dibujarPie(
+    canvas: canvas,
+    logo: logo,
+    anchoLogico: anchoLogico,
+    altoTabla: altoTabla,
+    px: px,
+    escala: escala,
+  );
+
   final picture = recorder.endRecording();
   final imagen = await picture.toImage(ancho, alto);
   final data = await imagen.toByteData(format: ui.ImageByteFormat.png);
@@ -111,14 +148,65 @@ Future<Uint8List> renderizarTablaPng(
   return data.buffer.asUint8List();
 }
 
+/// Pie de imagen: línea separadora, fecha de generación y logo a la derecha.
+void _dibujarPie({
+  required Canvas canvas,
+  required ui.Image? logo,
+  required double anchoLogico,
+  required double altoTabla,
+  required double Function(double) px,
+  required double escala,
+}) {
+  final yLinea = altoTabla + 6;
+
+  canvas.drawLine(
+    Offset(px(_margen), px(yLinea)),
+    Offset(px(anchoLogico - _margen), px(yLinea)),
+    Paint()
+      ..color = const Color(0xFFE2E8F0)
+      ..strokeWidth = 1 * escala,
+  );
+
+  final centroPie = yLinea + (_altoPie - 6) / 2;
+
+  final hoy = DateTime.now();
+  final fecha = '${hoy.day.toString().padLeft(2, '0')}/'
+      '${hoy.month.toString().padLeft(2, '0')}/${hoy.year}';
+  _texto(
+    canvas,
+    'Generado el $fecha',
+    Offset(px(_margen), px(centroPie)),
+    tamano: px(10),
+    color: const Color(0xFF94A3B8),
+    izquierda: true,
+  );
+
+  if (logo == null) return;
+
+  final altoLogo = _altoLogo;
+  final anchoLogo = altoLogo * logo.width / logo.height;
+  final x = anchoLogico - _margen - anchoLogo;
+  final y = centroPie - altoLogo / 2;
+
+  canvas.drawImageRect(
+    logo,
+    Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+    Rect.fromLTWH(px(x), px(y), px(anchoLogo), px(altoLogo)),
+    Paint()
+      ..filterQuality = FilterQuality.high
+      ..isAntiAlias = true,
+  );
+}
+
 void _texto(
   Canvas canvas,
   String texto,
-  Offset centro, {
+  Offset ancla, {
   required double tamano,
   required Color color,
   bool negrita = false,
   double? anchoMaximo,
+  bool izquierda = false,
 }) {
   final pintor = TextPainter(
     text: TextSpan(
@@ -133,5 +221,9 @@ void _texto(
     maxLines: 1,
     ellipsis: '…',
   )..layout(maxWidth: anchoMaximo ?? double.infinity);
-  pintor.paint(canvas, centro - Offset(pintor.width / 2, pintor.height / 2));
+
+  final desplazamiento = izquierda
+      ? Offset(0, -pintor.height / 2)
+      : Offset(-pintor.width / 2, -pintor.height / 2);
+  pintor.paint(canvas, ancla + desplazamiento);
 }

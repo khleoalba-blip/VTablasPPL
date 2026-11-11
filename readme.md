@@ -14,7 +14,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 
 | Pestaña | Contenido |
 |---|---|
-| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG/XLSX. |
+| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |
@@ -180,6 +180,7 @@ tanda de páginas.
 | Fórmula de los fijos | `lib/data/scraper.dart` (campo `fijos`) |
 | Tamaño de celdas | `lib/logic/tabla_builders.dart` (`anchos`, `altoFila`) |
 | Icono | `assets/icon/icono_app.png` (1024×1024) |
+| Marca de agua del PNG | `assets/icon/marca_agua.png` |
 | Nombre visible | `android/app/src/main/AndroidManifest.xml` (`android:label`) |
 | applicationId | `android/app/build.gradle` |
 
