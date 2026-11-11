@@ -14,6 +14,37 @@ String _clave(DateTime fecha) =>
     '${fecha.year}-${fecha.month.toString().padLeft(2, '0')}-'
     '${fecha.day.toString().padLeft(2, '0')}';
 
+/// Suma (o resta) días de **calendario**, no horas.
+///
+/// `inicio.add(Duration(days: 7))` suma 168 horas; cuando hay cambio de
+/// horario (DST) eso cae en otro día y descuadra o duplica semanas.
+DateTime _dia(DateTime base, int desplazamiento) =>
+    DateTime(base.year, base.month, base.day + desplazamiento);
+
+/// Semanas (empezando en domingo) que cubren los meses pedidos.
+///
+/// Se deduplican por fecha, así una semana que comparten dos meses aparece una
+/// sola vez aunque el cálculo venga de caminos distintos.
+List<DateTime> semanasDelAnio(int anio, List<int> meses) {
+  final semanas = <DateTime>[];
+  final vistas = <String>{};
+
+  for (final mes in meses) {
+    final primero = DateTime(anio, mes, 1);
+    final ultimo = DateTime(anio, mes + 1, 0);
+    var inicio = _dia(primero, -(primero.weekday % 7));
+
+    while (!inicio.isAfter(ultimo)) {
+      if (vistas.add(_clave(inicio))) {
+        semanas.add(inicio);
+      }
+      inicio = _dia(inicio, 7);
+    }
+  }
+
+  return semanas;
+}
+
 /// Tabla clásica: días en filas, meses (con sus turnos) en columnas.
 TablaExportable construirCubabingo({
   required String estado,
@@ -106,20 +137,7 @@ TablaExportable construirSensei({
     mapa[sorteo.draw] = sorteo.fijos.first;
   }
 
-  final semanas = <DateTime>[];
-  DateTime? previa;
-  for (final mes in meses) {
-    final primero = DateTime(anio, mes, 1);
-    final ultimo = DateTime(anio, mes + 1, 0);
-    var inicio = primero.subtract(Duration(days: primero.weekday % 7));
-    while (!inicio.isAfter(ultimo)) {
-      if (previa == null || !inicio.isAtSameMomentAs(previa)) {
-        semanas.add(inicio);
-        previa = inicio;
-      }
-      inicio = inicio.add(const Duration(days: 7));
-    }
-  }
+  final semanas = semanasDelAnio(anio, meses);
 
   const anchoSem = 34.0;
   const anchoMes = 44.0;
@@ -166,7 +184,7 @@ TablaExportable construirSensei({
 
     String? etiquetaMes;
     for (var d = 0; d < 7; d++) {
-      final dia = inicio.add(Duration(days: d));
+      final dia = _dia(inicio, d);
       if (meses.contains(dia.month) && dia.day == 1) {
         etiquetaMes = nombreMes(dia.month).substring(0, 3).toUpperCase();
         break;
@@ -185,7 +203,7 @@ TablaExportable construirSensei({
       );
 
       for (var d = 0; d < 7; d++) {
-        final dia = inicio.add(Duration(days: d));
+        final dia = _dia(inicio, d);
         final enRango = meses.contains(dia.month);
         final delDia = porFecha[_clave(dia)];
         final String? fijo =
