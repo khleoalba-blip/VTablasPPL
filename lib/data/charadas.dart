@@ -48,6 +48,111 @@ class Charadas {
     _cadena = mapa;
     return mapa;
   }
+
+  static List<CharadaPalabra>? _palabras;
+
+  /// Charada por palabra: cada entrada trae la palabra y sus números.
+  static Future<List<CharadaPalabra>> palabras() async {
+    final cache = _palabras;
+    if (cache != null) return cache;
+
+    final crudo = await rootBundle.loadString('assets/data/charada_palabra.json');
+    final datos = jsonDecode(crudo) as Map<String, dynamic>;
+    final salida = <CharadaPalabra>[];
+    datos.forEach((letra, lista) {
+      if (lista is! List) return;
+      for (final item in lista) {
+        if (item is Map) {
+          salida.add(
+            CharadaPalabra(
+              palabra: '${item['palabra'] ?? ''}',
+              numeros: '${item['numeros'] ?? ''}',
+            ),
+          );
+        }
+      }
+    });
+    _palabras = salida;
+    return salida;
+  }
+
+  static List<SeccionExtra>? _extras;
+
+  /// Las siete secciones de adivinanzas del proyecto original.
+  static Future<List<SeccionExtra>> extras() async {
+    final cache = _extras;
+    if (cache != null) return cache;
+
+    final salida = <SeccionExtra>[];
+
+    salida.add(
+      SeccionExtra(
+        titulo: 'Adivinanza',
+        texto: await _textoAdivinanza(),
+      ),
+    );
+
+    const archivos = <String, String>{
+      'pronostico': 'Pronóstico',
+      'numeros_suerte': 'Número de la suerte',
+      'coti_chiquita': 'La Coti Chiquita',
+      'los_pasos': 'Los Pasos',
+      'miami_fla': 'Miami Fla',
+      'otras_adivinanzas': 'Otras adivinanzas',
+    };
+
+    for (final entrada in archivos.entries) {
+      final texto = await _ultimoContenido(entrada.key);
+      if (texto.isEmpty) continue;
+      salida.add(SeccionExtra(titulo: entrada.value, texto: texto));
+    }
+
+    _extras = salida;
+    return salida;
+  }
+
+  static Future<String> _ultimoContenido(String archivo) async {
+    try {
+      final crudo =
+          await rootBundle.loadString('assets/data/$archivo.json');
+      final datos = jsonDecode(crudo) as Map<String, dynamic>;
+      if (datos.isEmpty) return '';
+      final fechas = datos.keys.toList()..sort();
+      final registro = datos[fechas.last];
+      if (registro is Map) {
+        return '(${fechas.last})\n${registro['contenido'] ?? ''}'.trim();
+      }
+      return '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<String> _textoAdivinanza() async {
+    try {
+      final crudo =
+          await rootBundle.loadString('assets/data/adivinanzas.json');
+      final datos = jsonDecode(crudo) as Map<String, dynamic>;
+      if (datos.isEmpty) return '';
+      final fechas = datos.keys.toList()..sort();
+      final registro = datos[fechas.last];
+      if (registro is! Map) return '';
+
+      final probabilidad =
+          (registro['probabilidad'] as List?)?.join(', ') ?? '';
+      final claves =
+          (registro['palabras_claves'] as List?)?.join(', ') ?? '';
+      final dia = '${registro['adivinanza dia'] ?? ''}';
+      final noche = '${registro['adivinanza noche'] ?? ''}';
+
+      return '(${fechas.last})\n'
+          'Probabilidad: $probabilidad\n'
+          'Claves: $claves\n\n'
+          '$dia\n$noche';
+    } catch (_) {
+      return '';
+    }
+  }
 }
 
 class CadenaCharada {
@@ -60,4 +165,18 @@ class CadenaCharada {
   final String numero;
   final String palabra;
   final String icono;
+}
+
+class CharadaPalabra {
+  const CharadaPalabra({required this.palabra, required this.numeros});
+
+  final String palabra;
+  final String numeros;
+}
+
+class SeccionExtra {
+  const SeccionExtra({required this.titulo, required this.texto});
+
+  final String titulo;
+  final String texto;
 }

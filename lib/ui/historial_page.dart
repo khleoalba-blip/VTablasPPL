@@ -7,6 +7,7 @@ import '../data/charadas.dart';
 import '../models/prediccion_guardada.dart';
 import '../models/sorteo.dart';
 import '../state/app_state.dart';
+import 'widgets/iconos.dart';
 
 class HistorialPage extends StatefulWidget {
   const HistorialPage({super.key, required this.state});
@@ -24,12 +25,17 @@ class _HistorialPageState extends State<HistorialPage> {
 
   Map<String, List<String>> _charada = <String, List<String>>{};
   Map<String, List<CadenaCharada>> _cadena = <String, List<CadenaCharada>>{};
+  List<CharadaPalabra> _palabras = <CharadaPalabra>[];
+  List<SeccionExtra> _extras = <SeccionExtra>[];
   bool _cargandoDatos = true;
 
   final TextEditingController _buscarCharada = TextEditingController();
   final TextEditingController _buscarCadena = TextEditingController();
+  final TextEditingController _buscarPalabra = TextEditingController();
   String? _resultadoCharada;
   List<CadenaCharada>? _resultadoCadena;
+  List<CharadaPalabra>? _resultadoPalabras;
+  int _modoCharada = 0;
 
   // Juego de adivinanza
   String? _palabraJuego;
@@ -47,6 +53,7 @@ class _HistorialPageState extends State<HistorialPage> {
   void dispose() {
     _buscarCharada.dispose();
     _buscarCadena.dispose();
+    _buscarPalabra.dispose();
     super.dispose();
   }
 
@@ -54,10 +61,14 @@ class _HistorialPageState extends State<HistorialPage> {
     try {
       final numeros = await Charadas.numeros();
       final cadena = await Charadas.cadena();
+      final palabras = await Charadas.palabras();
+      final extras = await Charadas.extras();
       if (!mounted) return;
       setState(() {
         _charada = numeros;
         _cadena = cadena;
+        _palabras = palabras;
+        _extras = extras;
         _cargandoDatos = false;
       });
       _nuevaAdivinanza();
@@ -131,41 +142,11 @@ class _HistorialPageState extends State<HistorialPage> {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: <Widget>[
-          SizedBox(
-            width: 34,
-            child: Text(
-              sorteo.state,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-            ),
-          ),
-          SizedBox(
-            width: 62,
-            child: Text(
-              nombreTurno(sorteo.draw),
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
-            ),
-          ),
+          IconoEstado(sorteo.state, tamano: 28),
+          const SizedBox(width: 10),
+          IconoTurno(sorteo.draw, tamano: 28),
           const Spacer(),
-          for (final numero in sorteo.numbers.split('-'))
-            Container(
-              margin: const EdgeInsets.only(left: 6),
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFBFDBFE)),
-              ),
-              child: Text(
-                numero,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E40AF),
-                ),
-              ),
-            ),
+          FilaNumeros(sorteo.numbers),
         ],
       ),
     );
@@ -244,41 +225,13 @@ class _HistorialPageState extends State<HistorialPage> {
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             children: <Widget>[
-                              SizedBox(
-                                width: 56,
-                                child: Text(
-                                  sorteo.date,
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 30,
-                                child: Text(
-                                  sorteo.state,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 58,
-                                child: Text(
-                                  nombreTurno(sorteo.draw),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                              ),
+                              IconoDia(sorteo.dia, tamano: 28),
+                              const SizedBox(width: 8),
+                              IconoEstado(sorteo.state, tamano: 22),
+                              const SizedBox(width: 8),
+                              IconoTurno(sorteo.draw, tamano: 22),
                               const Spacer(),
-                              Text(
-                                sorteo.numbers,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              FilaNumeros(sorteo.numbers, tamano: 22),
                             ],
                           ),
                         );
@@ -505,7 +458,40 @@ class _HistorialPageState extends State<HistorialPage> {
       _charadaNumerica(),
       const SizedBox(height: 10),
       _cadenaDeCharada(),
+      const SizedBox(height: 10),
+      _menuAdivinanzas(),
     ];
+  }
+
+  Widget _menuAdivinanzas() {
+    return _tarjeta(
+      titulo: 'Adivinanzas y especiales',
+      hijo: Column(
+        children: <Widget>[
+          for (final seccion in _extras)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 10),
+              title: Text(
+                seccion.titulo,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    seccion.texto,
+                    style: const TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _juegoAdivinanza() {
@@ -588,40 +574,102 @@ class _HistorialPageState extends State<HistorialPage> {
 
   Widget _charadaNumerica() {
     return _tarjeta(
-      titulo: 'Charada numérica',
+      titulo: 'Charada',
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: _buscarCharada,
-                  maxLength: 2,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Número (00-99)',
-                    counterText: '',
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const <ButtonSegment<int>>[
+              ButtonSegment<int>(value: 0, label: Text('Por número')),
+              ButtonSegment<int>(value: 1, label: Text('Por palabra')),
+            ],
+            selected: <int>{_modoCharada},
+            onSelectionChanged: (seleccion) => setState(() {
+              _modoCharada = seleccion.first;
+              _resultadoCharada = null;
+              _resultadoPalabras = null;
+            }),
+          ),
+          const SizedBox(height: 10),
+          if (_modoCharada == 0) ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _buscarCharada,
+                    maxLength: 2,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Número (00-99)',
+                      counterText: '',
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                onPressed: _buscarCharadaNumero,
-                child: const Text('Buscar'),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: _buscarCharadaNumero,
+                  child: const Text('Buscar'),
+                ),
+              ],
+            ),
+            if (_resultadoCharada != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _resultadoCharada!,
+                style: const TextStyle(fontSize: 12.5, height: 1.4),
               ),
             ],
-          ),
-          if (_resultadoCharada != null) ...<Widget>[
-            const SizedBox(height: 10),
-            Text(
-              _resultadoCharada!,
-              style: const TextStyle(fontSize: 12.5, height: 1.4),
+          ] else ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _buscarPalabra,
+                    decoration: const InputDecoration(
+                      labelText: 'Palabra (ej: gato)',
+                    ),
+                    onSubmitted: (_) => _buscarPorPalabra(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: _buscarPorPalabra,
+                  child: const Text('Buscar'),
+                ),
+              ],
             ),
+            if (_resultadoPalabras != null) ...<Widget>[
+              const SizedBox(height: 10),
+              if (_resultadoPalabras!.isEmpty)
+                const Text(
+                  'Sin coincidencias con esa palabra.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                )
+              else
+                for (final item in _resultadoPalabras!.take(20))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      '${item.palabra}: ${item.numeros}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+            ],
           ],
         ],
       ),
     );
+  }
+
+  void _buscarPorPalabra() {
+    final consulta = _buscarPalabra.text.trim().toLowerCase();
+    if (consulta.isEmpty) return;
+    setState(() {
+      _resultadoPalabras = _palabras
+          .where((item) => item.palabra.toLowerCase().contains(consulta))
+          .toList();
+    });
   }
 
   void _buscarCharadaNumero() {

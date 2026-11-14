@@ -1,7 +1,7 @@
 ﻿name: vtablasppl
 description: "VTablasPPL - tablas estadísticas de lotería (Pick 3, Cash 3, Numbers)."
 publish_to: 'none'
-version: 1.3.1+11
+version: 1.3.2+12
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -34,6 +34,15 @@ flutter:
     - assets/data/sorteos_seed.json
     - assets/data/charada.json
     - assets/data/cadena_charada.json
+    - assets/data/charada_palabra.json
+    - assets/data/adivinanzas.json
+    - assets/data/pronostico.json
+    - assets/data/numeros_suerte.json
+    - assets/data/coti_chiquita.json
+    - assets/data/los_pasos.json
+    - assets/data/miami_fla.json
+    - assets/data/otras_adivinanzas.json
+    - assets/icons/
     - assets/icon/icono_app.png
     - assets/icon/marca_agua.png
 

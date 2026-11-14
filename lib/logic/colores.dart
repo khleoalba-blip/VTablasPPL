@@ -49,7 +49,7 @@ class PatronesColor {
     required this.porPosicion,
     required this.sugerencia,
     required this.rotaciones,
-    required this.repeticionesCiclicas,
+    required this.repeticiones,
     required this.totalSorteos,
   });
 
@@ -62,9 +62,25 @@ class PatronesColor {
   final List<({List<ColorLoteria> colores, int veces})> rotaciones;
 
   /// Pares de sorteos separados por 3 o 7 días con la misma secuencia de color.
-  final int repeticionesCiclicas;
+  final List<RepeticionCiclica> repeticiones;
 
   final int totalSorteos;
+
+  int get repeticionesCiclicas => repeticiones.length;
+}
+
+class RepeticionCiclica {
+  const RepeticionCiclica({
+    required this.fechaDesde,
+    required this.fechaHasta,
+    required this.colores,
+    required this.dias,
+  });
+
+  final String fechaDesde;
+  final String fechaHasta;
+  final List<ColorLoteria> colores;
+  final int dias;
 }
 
 class MotorColores {
@@ -204,39 +220,46 @@ class MotorColores {
       ..sort((a, b) => b.veces.compareTo(a.veces));
 
     // Repeticiones cíclicas: misma secuencia de colores a 3 o 7 días.
-    final porFirma = <String, Map<int, int>>{};
-    final entradas = <({int dia, String firma})>[];
-    final epoca = DateTime(2000);
+    final porDia = <int, ({String fecha, String firma, List<ColorLoteria> colores})>{};
 
     for (final sorteo in sorteos) {
       if (!sorteo.fechaValida) continue;
       final digitos = fijos
           ? (sorteo.fijos.isEmpty ? '' : sorteo.fijos.first)
           : sorteo.numbers.replaceAll('-', '');
-      final firma = digitos
-          .split('')
-          .map((d) => ColorLoteria.deDigito(d).name)
-          .join(',');
-      final dia = sorteo.fecha!.difference(epoca).inDays;
-      (porFirma[firma] ??= <int, int>{})[dia] =
-          ((porFirma[firma]![dia]) ?? 0) + 1;
-      entradas.add((dia: dia, firma: firma));
+      final colores = <ColorLoteria>[
+        for (final digito in digitos.split('')) ColorLoteria.deDigito(digito),
+      ];
+      final dia = sorteo.fecha!.difference(DateTime(2000)).inDays;
+      porDia[dia] = (
+        fecha: sorteo.date,
+        firma: colores.map((c) => c.name).join(','),
+        colores: colores,
+      );
     }
 
-    var ciclicas = 0;
-    for (final entrada in entradas) {
-      final dias = porFirma[entrada.firma];
-      if (dias == null) continue;
+    final repeticiones = <RepeticionCiclica>[];
+    for (final entrada in porDia.entries) {
       for (final delta in <int>[3, 7]) {
-        ciclicas += dias[entrada.dia - delta] ?? 0;
+        final previo = porDia[entrada.key - delta];
+        if (previo == null || previo.firma != entrada.value.firma) continue;
+        repeticiones.add(
+          RepeticionCiclica(
+            fechaDesde: previo.fecha,
+            fechaHasta: entrada.value.fecha,
+            colores: entrada.value.colores,
+            dias: delta,
+          ),
+        );
       }
     }
+    repeticiones.sort((a, b) => b.fechaHasta.compareTo(a.fechaHasta));
 
     return PatronesColor(
       porPosicion: porPosicion,
       sugerencia: sugerencia,
       rotaciones: topRotaciones.take(5).toList(),
-      repeticionesCiclicas: ciclicas,
+      repeticiones: repeticiones,
       totalSorteos: sorteos.length,
     );
   }

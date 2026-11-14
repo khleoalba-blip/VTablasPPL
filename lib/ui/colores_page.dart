@@ -78,6 +78,8 @@ class _ColoresPageState extends State<ColoresPage> {
             _resultados(),
             const SizedBox(height: 10),
           ],
+          _leyenda(),
+          const SizedBox(height: 10),
           _patrones(patrones),
         ],
       ),
@@ -339,6 +341,38 @@ class _ColoresPageState extends State<ColoresPage> {
     );
   }
 
+  Widget _leyenda() {
+    const digitos = <ColorLoteria, String>{
+      ColorLoteria.amarillo: '0 · 5',
+      ColorLoteria.morado: '1 · 6',
+      ColorLoteria.verde: '2 · 7',
+      ColorLoteria.rojo: '3 · 8',
+      ColorLoteria.azul: '4 · 9',
+    };
+
+    return _tarjeta(
+      titulo: 'Leyenda de colores',
+      hijo: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        children: <Widget>[
+          for (final entrada in digitos.entries)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _punto(entrada.key, 14),
+                const SizedBox(width: 6),
+                Text(
+                  '${entrada.key.nombre}: ${entrada.value}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _patrones(PatronesColor patrones) {
     return _tarjeta(
       titulo: 'Patrones (${patrones.totalSorteos} sorteos)',
@@ -367,13 +401,13 @@ class _ColoresPageState extends State<ColoresPage> {
             ],
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Colores por posición',
-            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          Text(
+            'Colores por posición (${_fijos ? 'decena y terminal' : 'centena, decena y terminal'})',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 6),
           for (var posicion = 0;
-              posicion < patrones.porPosicion.length;
+              posicion < (_fijos ? 2 : 3);
               posicion++)
             _filaPosicion(posicion, patrones.porPosicion[posicion]),
           const SizedBox(height: 10),
@@ -382,6 +416,21 @@ class _ColoresPageState extends State<ColoresPage> {
             '${patrones.repeticionesCiclicas}',
             style: const TextStyle(fontSize: 11.5),
           ),
+          for (final repeticion in patrones.repeticiones.take(8))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    '${repeticion.fechaDesde} → ${repeticion.fechaHasta} '
+                    '(${repeticion.dias} días)',
+                    style: const TextStyle(fontSize: 10.5),
+                  ),
+                  const SizedBox(width: 8),
+                  for (final color in repeticion.colores) _punto(color, 11),
+                ],
+              ),
+            ),
           const SizedBox(height: 14),
           const Text(
             'Rotaciones más frecuentes',
@@ -413,7 +462,9 @@ class _ColoresPageState extends State<ColoresPage> {
   Widget _filaPosicion(int posicion, Map<ColorLoteria, int> conteo) {
     final entradas = conteo.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final nombres = <String>['Centena', 'Decena', 'Terminal'];
+    final nombres = _fijos
+        ? const <String>['Decena', 'Terminal']
+        : const <String>['Centena', 'Decena', 'Terminal'];
     final etiqueta =
         posicion < nombres.length ? nombres[posicion] : 'Posición $posicion';
 

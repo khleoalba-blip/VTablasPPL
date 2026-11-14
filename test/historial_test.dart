@@ -67,6 +67,8 @@ void main() {
     await tester.runAsync(() async {
       await Charadas.numeros();
       await Charadas.cadena();
+      await Charadas.palabras();
+      await Charadas.extras();
     });
 
     await tester.pumpWidget(
@@ -94,9 +96,13 @@ void main() {
     // Extras
     await tester.tap(find.text('Extras'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(find.text('Charada numérica'), findsOneWidget);
+    expect(find.text('Charada'), findsOneWidget);
     expect(find.text('Cadena de charada'), findsOneWidget);
     expect(find.text('Adivinanza lúdica'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Adivinanzas y especiales'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

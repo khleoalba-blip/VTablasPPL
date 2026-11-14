@@ -316,8 +316,9 @@ con dos partes:
   (números) y el modo normal o inverso. Devuelve las secuencias de colores que
   vinieron después, ordenadas por frecuencia.
 - **Patrones**: sugerencia por frecuencia de los últimos 10 sorteos, colores por
-  posición (centena/decena/terminal), rotaciones de tres colores más repetidas y
-  repeticiones cíclicas a 3 o 7 días.
+  posición (centena, decena y terminal con números; decena y terminal con fijos),
+  rotaciones de tres colores más repetidas y el listado de repeticiones cíclicas
+  a 3 o 7 días. Incluye una leyenda que asocia cada color con sus dígitos.
 
 ### Historial
 
@@ -325,13 +326,14 @@ Cuatro vistas dentro de la misma pestaña:
 
 | Vista | Contenido |
 |---|---|
-| **Hoy** | Resultados del último día de la base, por estado y turno |
-| **Mes** | Selector de año y mes con la lista de sorteos |
+| **Hoy** | Resultados del último día de la base, con iconos de lotería, turno y dígitos |
+| **Mes** | Selector de año y mes con la lista de sorteos, también con iconos |
 | **Predicciones** | Predicciones guardadas con su resultado (ACIERTO / FALLO / PENDIENTE) |
-| **Extras** | Adivinanza lúdica, charada numérica y cadena de charada |
+| **Extras** | Adivinanza lúdica, charada por número y por palabra, cadena de charada y las siete secciones de adivinanzas |
 
-Los extras usan los datos reales del proyecto: 4.524 palabras de charada y las
-100 cadenas de `assets/data/`.
+Los extras usan los datos reales del proyecto: 4.524 palabras de charada, 100 cadenas
+y los textos de pronóstico, número de la suerte, Coti Chiquita, Los Pasos, Miami Fla
+y otras adivinanzas.
 
 ---
 
