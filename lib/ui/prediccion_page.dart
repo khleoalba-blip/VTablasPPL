@@ -257,7 +257,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
               Text(
                 top == null
                     ? 'sin coincidencias'
-                    : 'sec ${top.tamanio} · ${top.observaciones} obs',
+                    : 'sec ${top.tamanio} · '
+                        '${top.entrada.map((f) => f.toString().padLeft(2, '0')).join('-')} · '
+                        '${top.observaciones} obs',
                 style: TextStyle(
                   fontSize: 10.5,
                   color: top == null
@@ -517,16 +519,37 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
   Widget _filaMetodo(ResultadoMetodo resultado) {
     final top = resultado.predicciones.take(3).toList();
+    final secuencia = resultado.entrada
+        .map((fijo) => fijo.toString().padLeft(2, '0'))
+        .join('-');
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: 60,
-            child: Text(
-              'Sec. ${resultado.tamanio}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+            width: 96,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Sec. ${resultado.tamanio}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+                if (secuencia.isNotEmpty)
+                  Text(
+                    secuencia,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -553,6 +576,17 @@ class _PrediccionPageState extends State<PrediccionPage> {
                     ],
                   ),
           ),
+          if (!resultado.vacio)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Text(
+                '${resultado.observaciones} obs',
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ),
         ],
       ),
     );

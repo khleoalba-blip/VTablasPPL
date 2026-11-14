@@ -145,6 +145,18 @@ void main() {
     expect(vistos, contains('Detalle por método'));
     expect(tester.takeException(), isNull);
 
+    // Al abrir un método se ve la secuencia numérica que se usó.
+    await tester.ensureVisible(find.text('Por horario · EH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Por horario · EH'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining(RegExp(r'\d{2}-\d{2}')),
+      findsWidgets,
+      reason: 'no se muestra la secuencia junto al tamaño',
+    );
+
     // Guardar desde el estado (el botón puede quedar fuera de pantalla).
     final convergencia = MotorPrediccion(datos: sorteos)
         .calcular(estado: 'FL', turno: 'M');
