@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
 import 'datos_page.dart';
+import 'estadisticas_page.dart';
 import 'predictor_page.dart';
 import 'reglas_page.dart';
 import 'tabla_page.dart';
@@ -16,7 +17,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const int _cantidadPaginas = 4;
+  static const int _cantidadPaginas = 5;
 
   int _indice = 0;
 
@@ -30,8 +31,10 @@ class _HomeShellState extends State<HomeShell> {
       case 0:
         return TablaPage(state: widget.state);
       case 1:
-        return ReglasPage(state: widget.state);
+        return EstadisticasPage(state: widget.state);
       case 2:
+        return ReglasPage(state: widget.state);
+      case 3:
         return PredictorPage(state: widget.state);
       default:
         return DatosPage(state: widget.state);
@@ -98,6 +101,11 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icon(Icons.grid_on_outlined),
                       selectedIcon: Icon(Icons.grid_on),
                       label: 'Tabla',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.insights_outlined),
+                      selectedIcon: Icon(Icons.insights),
+                      label: 'Análisis',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.palette_outlined),

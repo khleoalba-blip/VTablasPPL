@@ -71,8 +71,7 @@ class AppState extends ChangeNotifier {
   List<int> get mesesVisibles =>
       _mes == null ? List<int>.generate(12, (i) => i + 1) : <int>[_mes!];
 
-  List<Sorteo> get filtrados {
-    final cache = _cacheFiltrados;
+  List<Sorteo> get filtrados {    final cache = _cacheFiltrados;
     if (cache != null) return cache;
 
     final bucket = _porAnioEstado['${_anio ?? ''}|$_estado'] ?? const <Sorteo>[];
@@ -80,6 +79,31 @@ class AppState extends ChangeNotifier {
         ? bucket
         : bucket.where((sorteo) => sorteo.mes == _mes).toList();
     _cacheFiltrados = salida;
+    return salida;
+  }
+
+  /// Sorteos de un estado y turno, en orden cronológico.
+  ///
+  /// Usa el índice por año para no recorrer toda la base desde la pantalla de
+  /// estadísticas.
+  List<Sorteo> registrosDe(String estado, String turno, {int? anio}) {
+    final salida = <Sorteo>[];
+    if (anio != null) {
+      final bucket = _porAnioEstado['$anio|$estado'];
+      if (bucket == null) return salida;
+      for (final sorteo in bucket) {
+        if (sorteo.draw == turno) salida.add(sorteo);
+      }
+      return salida;
+    }
+
+    for (final anioActual in _aniosInt) {
+      final bucket = _porAnioEstado['$anioActual|$estado'];
+      if (bucket == null) continue;
+      for (final sorteo in bucket) {
+        if (sorteo.draw == turno) salida.add(sorteo);
+      }
+    }
     return salida;
   }
 

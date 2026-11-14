@@ -15,6 +15,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | Pestaña | Contenido |
 |---|---|
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
+| **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |
@@ -230,7 +231,43 @@ del predictor ≈ 0,1 s.
 
 ---
 
-## 8. Diferencias con la versión de escritorio
+## 8. Estadísticas (sistema FFG)
+
+La pestaña **Análisis** porta el motor de la app de referencia (Biblia FFG).
+
+Filtros: **estado** (FL/GA/NY), **sorteo** (M/E/N según el estado), **año** y
+**ventana** de los últimos N sorteos (50, 100, 200, 500, 1000 o todo).
+
+Secciones:
+
+| Sección | Qué muestra |
+|---|---|
+| Dobles en general | Cuántos dobles salieron, % real vs 10% esperado, atraso, skip máximo y promedio, DC y último doble |
+| Puntaje FFG · Top 10 | Fijos ordenados por puntaje (frecuencia + atraso + DC + base 20) |
+| Top 20 frecuentes | Los 20 fijos más repetidos en la ventana |
+| Análisis de dígitos | Cada dígito en decena o terminal, con % y escala propia |
+| Dobles individuales | 00, 11, 22 … 99 con veces, % y atraso |
+| Análisis por posición | Centena, decena y terminal por separado, con DC y estado |
+| Fijos críticos | Fijos con DC ≥ 50 %, ordenados por riesgo |
+
+Fórmulas (idénticas a la app original):
+
+- **DC acumulado** = `1 - (1 - p)^atraso` × 100, con `p = 0.01` para fijos,
+  `0.10` para posiciones y dobles, `0.19` para dígitos.
+- **Atraso**: sorteos desde la última aparición.
+- **Skip máximo / promedio**: separación entre apariciones consecutivas.
+- **Puntaje**: `min(veces/esperado×20, 25) + atraso + min(DC/50×25, 25) + 20`,
+  acotado a 100.
+
+Escala de estado por DC: FRÍO (<10), NORMAL (10-25), ALTO (25-50),
+CRÍTICO (50-75) y EXTREMO (≥75).
+
+Todo se ajusta en `lib/logic/estadisticas.dart`: `ConfigFfg` (probabilidades y
+medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
+
+---
+
+## 9. Diferencias con la versión de escritorio
 
 - La base ya no se baja como `.txt` ni requiere cuenta: scraping público.
 - Desaparecen `EMAIL`/`PASSWORD` del código.
