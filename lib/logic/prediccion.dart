@@ -9,7 +9,6 @@ import '../models/sorteo.dart';
 /// - `derecho` (LD): salto de 6.
 enum MetodoPrediccion {
   horario('Por horario', 'EH', 1),
-  estado('Por estado', 'EST', 1),
   arriba('Hacia arriba', 'ARR', 7),
   izquierdo('Lateral izquierdo', 'LI', 8),
   derecho('Lateral derecho', 'LD', 6);
@@ -19,8 +18,6 @@ enum MetodoPrediccion {
   final String nombre;
   final String sigla;
   final int paso;
-
-  bool get esPorEstado => this == MetodoPrediccion.estado;
 }
 
 class PrediccionFijo {
@@ -111,7 +108,6 @@ class Convergencia {
     required this.ordenUltimo,
     required this.reciente,
     required this.registrosTurno,
-    required this.registrosEstado,
   });
 
   final List<FijoConvergido> top;
@@ -126,9 +122,8 @@ class Convergencia {
   /// Últimos fijos del turno elegido, para el patrón de colores.
   final List<int> reciente;
 
-  /// Sorteos usados por los métodos: el turno completo y todo el estado.
+  /// Sorteos del turno usados por todos los métodos.
   final int registrosTurno;
-  final int registrosEstado;
 
   bool get vacio => top.isEmpty;
 }
@@ -148,7 +143,6 @@ class MotorPrediccion {
     List<int> tamanios = tamaniosPorDefecto,
   }) {
     final porTurno = _entradasTurno(estado, turno);
-    final porEstado = _entradasEstado(estado);
 
     // La secuencia de entrada sale siempre del turno elegido (los últimos 4
     // sorteos), y la misma se usa para los cinco métodos, igual que en la app
@@ -164,8 +158,7 @@ class MotorPrediccion {
     var combinaciones = 0;
 
     for (final metodo in MetodoPrediccion.values) {
-      final lista = metodo.esPorEstado ? porEstado : porTurno;
-      if (lista.isEmpty) continue;
+      if (porTurno.isEmpty) break;
 
       for (final tamanio in tamanios) {
         if (valores.length < tamanio) continue;
@@ -174,7 +167,7 @@ class MotorPrediccion {
         final secuencia = valores.sublist(valores.length - tamanio);
         final resultado = _buscar(
           metodo: metodo,
-          historico: lista,
+          historico: porTurno,
           secuencia: secuencia,
           tamanio: tamanio,
           turnoObjetivo: turno,
@@ -224,7 +217,6 @@ class MotorPrediccion {
           .map((e) => e.fijo)
           .toList(),
       registrosTurno: porTurno.length,
-      registrosEstado: porEstado.length,
     );
   }
 
@@ -236,14 +228,6 @@ class MotorPrediccion {
         if (sorteo.state == estado &&
             sorteo.draw == turno &&
             sorteo.fijos.isNotEmpty)
-          _Entrada.deSorteo(sorteo),
-    ];
-  }
-
-  List<_Entrada> _entradasEstado(String estado) {
-    return <_Entrada>[
-      for (final sorteo in datos)
-        if (sorteo.state == estado && sorteo.fijos.isNotEmpty)
           _Entrada.deSorteo(sorteo),
     ];
   }

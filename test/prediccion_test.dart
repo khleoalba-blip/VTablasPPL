@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
 import 'package:vtablasppl/data/parser_sorteos.dart';
@@ -86,8 +86,7 @@ void main() {
 
       expect(convergencia.top, isNotEmpty);
       expect(convergencia.top.first.fijo, 30);
-      // Horario y estado encuentran el mismo patrón (4 cada uno).
-      expect(convergencia.top.first.frecuencia, 8);
+      expect(convergencia.top.first.frecuencia, 4);
       expect(convergencia.decenas.first.digito, 3);
       expect(convergencia.terminales.first.digito, 0);
       expect(convergencia.ultimaFecha, '05/05/26');
@@ -194,10 +193,9 @@ void main() {
           (x) => x.metodo == metodo && x.tamanio == tamanio,
         );
 
-    expect(convergencia.combinaciones, 15);
-    // Se usa todo el historial filtrado, sin ventana.
+    expect(convergencia.combinaciones, 12);
+    // Se usa todo el historial del turno, sin ventana ni otros turnos.
     expect(convergencia.registrosTurno, 6460);
-    expect(convergencia.registrosEstado, greaterThan(6460));
     expect(convergencia.ultimaFecha, '24/01/26');
 
     // Con la misma data, el script original no encuentra coincidencias con
@@ -214,15 +212,6 @@ void main() {
     expect(eh.predicciones[0].frecuencia, 4);
     expect(eh.predicciones[1].fijo, 33);
     expect(eh.predicciones[1].frecuencia, 3);
-
-    final est = r(MetodoPrediccion.estado, 2);
-    expect(est.entrada, <int>[3, 61]);
-    expect(est.observaciones, 9);
-    expect(
-      est.predicciones.take(3).map((p) => p.fijo).toList(),
-      <int>[31, 45, 82],
-    );
-    expect(est.predicciones.first.frecuencia, 2);
 
     final arr = r(MetodoPrediccion.arriba, 2);
     expect(arr.predicciones.first.fijo, 48);

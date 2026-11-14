@@ -135,9 +135,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'Cinco métodos (horario, estado, arriba, lateral izquierdo y '
-            'derecho) con secuencias de 4, 3 y 2. Los pesos de todas las '
-            'combinaciones se suman por fijo.',
+            'Cuatro métodos (horario, arriba, lateral izquierdo y derecho) con '
+            'secuencias de 4, 3 y 2. Todos buscan únicamente en los sorteos del '
+            'estado y turno elegidos, y los pesos se suman por fijo.',
             style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 12),
@@ -199,19 +199,22 @@ class _PrediccionPageState extends State<PrediccionPage> {
             const SizedBox(height: 6),
             Text(
               'Se predice el sorteo que sigue después del ${c.ultimaFecha ?? '—'} '
-              'usando todo el historial filtrado, sin ventana de tiempo.',
+              'usando solo los sorteos de este estado y turno, sin ventana.',
               style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 10),
             Row(
               children: <Widget>[
                 Expanded(
-                  child: _metrica('${c.registrosTurno}', 'sorteos del turno'),
-                ),
-                Expanded(
-                  child: _metrica('${c.registrosEstado}', 'sorteos del estado'),
+                  child: _metrica('${c.registrosTurno}', 'sorteos usados'),
                 ),
                 Expanded(child: _metrica('${c.combinaciones}', 'corridas')),
+                Expanded(
+                  child: _metrica(
+                    _turno,
+                    'turno',
+                  ),
+                ),
               ],
             ),
           ],

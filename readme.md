@@ -281,16 +281,17 @@ la app de referencia (Biblia FFG).
 
 | Método | Sigla | Qué compara |
 |---|---|---|
-| Por horario | EH | Sorteos consecutivos del mismo estado y turno |
-| Por estado | EST | Todos los turnos del estado en orden cronológico |
+| Por horario | EH | Sorteos consecutivos del turno elegido |
 | Hacia arriba | ARR | Mismo turno con salto de 7 (misma fecha de la semana siguiente) |
 | Lateral izquierdo | LI | Salto de 8 |
 | Lateral derecho | LD | Salto de 6 |
 
+Todos trabajan **solo con los sorteos del estado y turno seleccionados** (por
+ejemplo FL Midday), sin mezclar otros turnos.
+
 Cada método se ejecuta con **las tres secuencias (4, 3 y 2)** y sus pesos se
 suman; la secuencia de entrada sale siempre de los **últimos 4 sorteos del turno
-elegido** y se comparte entre los cinco métodos, igual que en la app original.
-Siempre con `vire = No` y `modo = normal`:
+elegido**. Siempre con `vire = No` y `modo = normal`:
 
 1. Se toman los últimos 4 fijos del turno y se recortan a 4, 3 o 2 según la corrida.
 2. Se busca esa secuencia (o su invertida) en el historial según el salto del método.
@@ -298,7 +299,7 @@ Siempre con `vire = No` y `modo = normal`:
    y suma 1 cuando el sorteo predicho es del mismo turno.
 4. Se descartan los fijos que ya forman parte de la secuencia.
 
-Los pesos de las 15 corridas se suman por fijo: de ahí sale el **top 10**,
+Los pesos de las 12 corridas se suman por fijo: de ahí sale el **top 10**,
 la **decena** y el **terminal** con más peso. La pantalla muestra además el
 detalle por método y un patrón de colores de los últimos 20 sorteos.
 
