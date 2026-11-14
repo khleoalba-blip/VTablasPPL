@@ -90,6 +90,8 @@ class Convergencia {
     required this.ultimaFecha,
     required this.ordenUltimo,
     required this.reciente,
+    required this.registrosTurno,
+    required this.registrosEstado,
   });
 
   final List<FijoConvergido> top;
@@ -103,6 +105,10 @@ class Convergencia {
 
   /// Últimos fijos del turno elegido, para el patrón de colores.
   final List<int> reciente;
+
+  /// Sorteos usados por los métodos: el turno completo y todo el estado.
+  final int registrosTurno;
+  final int registrosEstado;
 
   bool get vacio => top.isEmpty;
 }
@@ -197,6 +203,8 @@ class MotorPrediccion {
           .skip(porTurno.length > 20 ? porTurno.length - 20 : 0)
           .map((e) => e.fijo)
           .toList(),
+      registrosTurno: porTurno.length,
+      registrosEstado: porEstado.length,
     );
   }
 

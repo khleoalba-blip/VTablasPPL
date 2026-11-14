@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../data/charadas.dart';
-import '../data/extras_parser.dart';
-import '../data/extras_service.dart';
+import 'adivinanzas_page.dart';
 import '../models/prediccion_guardada.dart';
 import '../models/sorteo.dart';
 import '../state/app_state.dart';
@@ -28,10 +27,7 @@ class _HistorialPageState extends State<HistorialPage> {
   Map<String, List<String>> _charada = <String, List<String>>{};
   Map<String, List<CadenaCharada>> _cadena = <String, List<CadenaCharada>>{};
   List<CharadaPalabra> _palabras = <CharadaPalabra>[];
-  List<SeccionExtra> _extras = <SeccionExtra>[];
   bool _cargandoDatos = true;
-  final ExtrasService _extrasService = ExtrasService();
-  final Set<String> _actualizando = <String>{};
 
   final TextEditingController _buscarCharada = TextEditingController();
   final TextEditingController _buscarCadena = TextEditingController();
@@ -55,7 +51,6 @@ class _HistorialPageState extends State<HistorialPage> {
 
   @override
   void dispose() {
-    _extrasService.cerrar();
     _buscarCharada.dispose();
     _buscarCadena.dispose();
     _buscarPalabra.dispose();
@@ -67,13 +62,11 @@ class _HistorialPageState extends State<HistorialPage> {
       final numeros = await Charadas.numeros();
       final cadena = await Charadas.cadena();
       final palabras = await Charadas.palabras();
-      final extras = await _extrasService.cargar();
       if (!mounted) return;
       setState(() {
         _charada = numeros;
         _cadena = cadena;
         _palabras = palabras;
-        _extras = extras;
         _cargandoDatos = false;
       });
       _nuevaAdivinanza();
@@ -464,113 +457,61 @@ class _HistorialPageState extends State<HistorialPage> {
       const SizedBox(height: 10),
       _cadenaDeCharada(),
       const SizedBox(height: 10),
-      _menuAdivinanzas(),
+      _accesoAdivinanzas(),
     ];
   }
 
-  Widget _menuAdivinanzas() {
-    return _tarjeta(
-      titulo: 'Adivinanzas y especiales',
-      hijo: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+  Widget _accesoAdivinanzas() {
+    return Card(
+      shape: _forma(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AdivinanzasPage()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
             children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.auto_awesome, color: Color(0xFF2563EB)),
+              ),
+              const SizedBox(width: 12),
               const Expanded(
-                child: Text(
-                  'Se actualizan desde bolitadivinanza.com',
-                  style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Adivinanzas y especiales',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Adivinanza, pronóstico, número de la suerte, Coti '
+                      'Chiquita, Los Pasos, Miami Fla y más.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              TextButton.icon(
-                onPressed: _actualizando.isEmpty ? _actualizarTodas : null,
-                icon: const Icon(Icons.cloud_download_outlined, size: 16),
-                label: const Text('Actualizar todas'),
-              ),
+              const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
             ],
           ),
-          for (final seccion in _extras)
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: 10),
-              title: Text(
-                seccion.titulo,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              trailing: _actualizando.contains(seccion.clave)
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : IconButton(
-                      tooltip: 'Actualizar',
-                      icon: const Icon(Icons.refresh, size: 18),
-                      onPressed: _actualizando.isEmpty
-                          ? () => _actualizarExtra(seccion.clave)
-                          : null,
-                    ),
-              children: <Widget>[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    seccion.texto,
-                    style: const TextStyle(fontSize: 11.5, height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-        ],
+        ),
       ),
     );
-  }
-
-  Future<void> _actualizarExtra(String clave) async {
-    setState(() => _actualizando.add(clave));
-    try {
-      await _extrasService.actualizar(clave);
-      final lista = await _extrasService.cargar();
-      if (!mounted) return;
-      setState(() {
-        _extras = lista;
-        _actualizando.remove(clave);
-      });
-      _avisar('Sección actualizada.');
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _actualizando.remove(clave));
-      _avisar('No se pudo actualizar: $error');
-    }
-  }
-
-  Future<void> _actualizarTodas() async {
-    setState(() {
-      _actualizando.addAll(
-        fuentesExtra.map((fuente) => fuente.clave),
-      );
-    });
-
-    final errores = await _extrasService.actualizarTodas();
-    final lista = await _extrasService.cargar();
-    if (!mounted) return;
-    setState(() {
-      _extras = lista;
-      _actualizando.clear();
-    });
-    _avisar(
-      errores.isEmpty
-          ? 'Todas las secciones se actualizaron.'
-          : 'Actualizadas con avisos: ${errores.join(' | ')}',
-    );
-  }
-
-  void _avisar(String texto) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(texto)));
   }
 
   Widget _juegoAdivinanza() {

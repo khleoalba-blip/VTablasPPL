@@ -64,22 +64,43 @@ const List<FuenteExtra> fuentesExtra = <FuenteExtra>[
 ];
 
 class ExtraParseado {
-  const ExtraParseado({required this.fecha, required this.texto});
+  const ExtraParseado({
+    required this.fecha,
+    required this.texto,
+    this.imagenUrl,
+  });
 
   final String fecha;
   final String texto;
+  final String? imagenUrl;
 }
 
 /// Convierte el HTML de una de esas páginas en texto plano.
 ExtraParseado? parsearExtra(FuenteExtra fuente, String html) {
-  switch (fuente.tipo) {
-    case 'adivinanza':
-      return _parsearAdivinanza(html);
-    case 'pronostico':
-      return _parsearPronostico(html);
-    default:
-      return _parsearSummary(html);
-  }
+  final imagen = _imagenPrincipal(html);
+
+  final resultado = switch (fuente.tipo) {
+    'adivinanza' => _parsearAdivinanza(html),
+    'pronostico' => _parsearPronostico(html),
+    _ => _parsearSummary(html),
+  };
+  if (resultado == null || imagen == null) return resultado;
+  return ExtraParseado(
+    fecha: resultado.fecha,
+    texto: resultado.texto,
+    imagenUrl: imagen,
+  );
+}
+
+String? _imagenPrincipal(String html) {
+  final etiqueta = RegExp(
+    r'<img[^>]*class="[^"]*wp-post-image[^"]*"[^>]*>',
+    caseSensitive: false,
+  ).firstMatch(html);
+  if (etiqueta == null) return null;
+
+  final src = RegExp(r'src="([^"]+)"').firstMatch(etiqueta.group(0)!);
+  return src?.group(1);
 }
 
 ExtraParseado? _parsearSummary(String html) {

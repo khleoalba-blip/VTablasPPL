@@ -99,6 +99,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
           const SizedBox(height: 10),
           _topDiez(resultado),
           const SizedBox(height: 10),
+          _porModelo(resultado),
+          const SizedBox(height: 10),
           _digitos(resultado),
           const SizedBox(height: 10),
           _botonGuardar(),
@@ -175,13 +177,125 @@ class _PrediccionPageState extends State<PrediccionPage> {
       shape: _forma(),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: _metrica('${c.combinaciones}', 'combinaciones')),
-            Expanded(child: _metrica('${c.total}', 'peso total')),
-            Expanded(child: _metrica(c.ultimaFecha ?? '—', 'último sorteo')),
+            Row(
+              children: <Widget>[
+                const Icon(Icons.flag_outlined, size: 18, color: Color(0xFF2563EB)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Objetivo: próximo ${nombreEstado(_estado)} '
+                    '${nombreTurno(_turno)}',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Se predice el sorteo que sigue después del ${c.ultimaFecha ?? '—'} '
+              'usando todo el historial filtrado, sin ventana de tiempo.',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _metrica('${c.registrosTurno}', 'sorteos del turno'),
+                ),
+                Expanded(
+                  child: _metrica('${c.registrosEstado}', 'sorteos del estado'),
+                ),
+                Expanded(child: _metrica('${c.combinaciones}', 'corridas')),
+              ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _porModelo(Convergencia c) {
+    return _tarjeta(
+      titulo: 'Resultado por modelo',
+      hijo: Column(
+        children: <Widget>[
+          for (final metodo in MetodoPrediccion.values)
+            _filaModelo(metodo, c),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaModelo(MetodoPrediccion metodo, Convergencia c) {
+    final resultados =
+        c.metodos.where((r) => r.metodo == metodo).toList();
+    final conDatos = resultados.where((r) => !r.vacio).toList();
+    final top = conDatos.isEmpty ? null : conDatos.first;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  '${metodo.sigla} · ${metodo.nombre}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                top == null
+                    ? 'sin coincidencias'
+                    : 'sec ${top.tamanio} · ${top.observaciones} obs',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: top == null
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+          if (top != null) ...<Widget>[
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final prediccion in top.predicciones.take(4))
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      '${prediccion.etiqueta} · ${prediccion.frecuencia}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

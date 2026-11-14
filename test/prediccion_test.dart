@@ -183,6 +183,10 @@ void main() {
         );
 
     expect(convergencia.combinaciones, 15);
+    // Se usa todo el historial filtrado, sin ventana.
+    expect(convergencia.registrosTurno, 6460);
+    expect(convergencia.registrosEstado, greaterThan(6460));
+    expect(convergencia.ultimaFecha, '24/01/26');
 
     // Con la misma data, el script original no encuentra coincidencias con
     // secuencias de 4 ni de 3 en ninguno de los cinco métodos.

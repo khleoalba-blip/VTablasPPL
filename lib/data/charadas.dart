@@ -103,12 +103,13 @@ class Charadas {
     };
 
     for (final entrada in archivos.entries) {
-      final texto = await _ultimoContenido(entrada.key);
-      if (texto.isEmpty) continue;
+      final datos = await _ultimoContenido(entrada.key);
+      if (datos.texto.isEmpty) continue;
       salida.add(SeccionExtra(
         clave: entrada.key,
         titulo: entrada.value,
-        texto: texto,
+        texto: datos.texto,
+        imagen: datos.imagen,
       ));
     }
 
@@ -116,20 +117,27 @@ class Charadas {
     return salida;
   }
 
-  static Future<String> _ultimoContenido(String archivo) async {
+  static Future<({String texto, String? imagen})> _ultimoContenido(
+    String archivo,
+  ) async {
     try {
       final crudo =
           await rootBundle.loadString('assets/data/$archivo.json');
       final datos = jsonDecode(crudo) as Map<String, dynamic>;
-      if (datos.isEmpty) return '';
+      if (datos.isEmpty) return (texto: '', imagen: null);
       final fechas = datos.keys.toList()..sort();
       final registro = datos[fechas.last];
       if (registro is Map) {
-        return '(${fechas.last})\n${registro['contenido'] ?? ''}'.trim();
+        return (
+          texto: '(${fechas.last})\n${registro['contenido'] ?? ''}'.trim(),
+          imagen: registro['imagen_url'] is String
+              ? registro['imagen_url'] as String
+              : null,
+        );
       }
-      return '';
+      return (texto: '', imagen: null);
     } catch (_) {
-      return '';
+      return (texto: '', imagen: null);
     }
   }
 
@@ -184,9 +192,13 @@ class SeccionExtra {
     required this.clave,
     required this.titulo,
     required this.texto,
+    this.imagen,
   });
 
   final String clave;
   final String titulo;
   final String texto;
+
+  /// Ruta local o URL de la imagen de la sección (número de la suerte).
+  final String? imagen;
 }

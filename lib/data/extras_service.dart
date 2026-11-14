@@ -34,6 +34,7 @@ class ExtrasService {
           salida['$clave'] = <String, String>{
             'fecha': '${valor['fecha'] ?? ''}',
             'texto': '${valor['texto'] ?? ''}',
+            'imagen': '${valor['imagen'] ?? ''}',
           };
         }
       });
@@ -70,10 +71,16 @@ class ExtrasService {
             titulo: seccion.titulo,
             texto: '(${overrides[seccion.clave]!['fecha']})\n'
                 '${overrides[seccion.clave]!['texto']}',
+            imagen: _imagenDe(overrides[seccion.clave]!),
           )
         else
           seccion,
     ];
+  }
+
+  String? _imagenDe(Map<String, String> datos) {
+    final imagen = datos['imagen'];
+    return imagen == null || imagen.isEmpty ? null : imagen;
   }
 
   /// Descarga una sección y la guarda como copia local.
@@ -86,9 +93,15 @@ class ExtrasService {
     }
 
     final overrides = await _leerOverrides();
+    String? imagen = parseado.imagenUrl;
+    if (parseado.imagenUrl != null) {
+      imagen = await _guardarImagen(clave, parseado.imagenUrl!) ??
+          parseado.imagenUrl;
+    }
     overrides[clave] = <String, String>{
       'fecha': parseado.fecha,
       'texto': parseado.texto,
+      'imagen': imagen ?? '',
     };
     await _guardarOverrides(overrides);
 
@@ -96,7 +109,27 @@ class ExtrasService {
       clave: clave,
       titulo: fuente.titulo,
       texto: '(${parseado.fecha})\n${parseado.texto}',
+      imagen: imagen,
     );
+  }
+
+  Future<String?> _guardarImagen(String clave, String url) async {
+    try {
+      final respuesta = await _cliente
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 25));
+      if (respuesta.statusCode != 200) return null;
+
+      final dir = await getApplicationDocumentsDirectory();
+      final carpeta = Directory('${dir.path}${Platform.pathSeparator}extras');
+      if (!await carpeta.exists()) await carpeta.create(recursive: true);
+
+      final archivo = File('${carpeta.path}${Platform.pathSeparator}$clave.jpg');
+      await archivo.writeAsBytes(respuesta.bodyBytes, flush: true);
+      return archivo.path;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Actualiza todas las secciones y devuelve los errores encontrados.

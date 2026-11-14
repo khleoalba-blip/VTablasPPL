@@ -65,4 +65,22 @@ void main() {
     final fuente = fuentesExtra.firstWhere((f) => f.clave == 'los_pasos');
     expect(parsearExtra(fuente, '<html><body>vacío</body></html>'), isNull);
   });
+
+  test('extrae la imagen del número de la suerte', () {
+    const html = '''
+<div class="entry-content">
+  <p>14/11/25</p>
+  <img class="wp-post-image" src="https://bolitadivinanza.com/img/suerte.jpg" />
+  <details><summary>Número 45 · la suerte te acompaña</summary></details>
+</div>
+''';
+    final fuente =
+        fuentesExtra.firstWhere((f) => f.clave == 'numeros_suerte');
+    final extra = parsearExtra(fuente, html);
+
+    expect(extra, isNotNull);
+    expect(extra!.fecha, '14/11/25');
+    expect(extra.imagenUrl, 'https://bolitadivinanza.com/img/suerte.jpg');
+    expect(extra.texto, contains('la suerte'));
+  });
 }
