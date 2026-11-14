@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../data/charadas.dart';
+import '../data/extras_parser.dart';
+import '../data/extras_service.dart';
 import '../models/prediccion_guardada.dart';
 import '../models/sorteo.dart';
 import '../state/app_state.dart';
@@ -28,6 +30,8 @@ class _HistorialPageState extends State<HistorialPage> {
   List<CharadaPalabra> _palabras = <CharadaPalabra>[];
   List<SeccionExtra> _extras = <SeccionExtra>[];
   bool _cargandoDatos = true;
+  final ExtrasService _extrasService = ExtrasService();
+  final Set<String> _actualizando = <String>{};
 
   final TextEditingController _buscarCharada = TextEditingController();
   final TextEditingController _buscarCadena = TextEditingController();
@@ -51,6 +55,7 @@ class _HistorialPageState extends State<HistorialPage> {
 
   @override
   void dispose() {
+    _extrasService.cerrar();
     _buscarCharada.dispose();
     _buscarCadena.dispose();
     _buscarPalabra.dispose();
@@ -62,7 +67,7 @@ class _HistorialPageState extends State<HistorialPage> {
       final numeros = await Charadas.numeros();
       final cadena = await Charadas.cadena();
       final palabras = await Charadas.palabras();
-      final extras = await Charadas.extras();
+      final extras = await _extrasService.cargar();
       if (!mounted) return;
       setState(() {
         _charada = numeros;
@@ -467,7 +472,23 @@ class _HistorialPageState extends State<HistorialPage> {
     return _tarjeta(
       titulo: 'Adivinanzas y especiales',
       hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'Se actualizan desde bolitadivinanza.com',
+                  style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _actualizando.isEmpty ? _actualizarTodas : null,
+                icon: const Icon(Icons.cloud_download_outlined, size: 16),
+                label: const Text('Actualizar todas'),
+              ),
+            ],
+          ),
           for (final seccion in _extras)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -479,6 +500,19 @@ class _HistorialPageState extends State<HistorialPage> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              trailing: _actualizando.contains(seccion.clave)
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : IconButton(
+                      tooltip: 'Actualizar',
+                      icon: const Icon(Icons.refresh, size: 18),
+                      onPressed: _actualizando.isEmpty
+                          ? () => _actualizarExtra(seccion.clave)
+                          : null,
+                    ),
               children: <Widget>[
                 Align(
                   alignment: Alignment.centerLeft,
@@ -492,6 +526,51 @@ class _HistorialPageState extends State<HistorialPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _actualizarExtra(String clave) async {
+    setState(() => _actualizando.add(clave));
+    try {
+      await _extrasService.actualizar(clave);
+      final lista = await _extrasService.cargar();
+      if (!mounted) return;
+      setState(() {
+        _extras = lista;
+        _actualizando.remove(clave);
+      });
+      _avisar('Sección actualizada.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _actualizando.remove(clave));
+      _avisar('No se pudo actualizar: $error');
+    }
+  }
+
+  Future<void> _actualizarTodas() async {
+    setState(() {
+      _actualizando.addAll(
+        fuentesExtra.map((fuente) => fuente.clave),
+      );
+    });
+
+    final errores = await _extrasService.actualizarTodas();
+    final lista = await _extrasService.cargar();
+    if (!mounted) return;
+    setState(() {
+      _extras = lista;
+      _actualizando.clear();
+    });
+    _avisar(
+      errores.isEmpty
+          ? 'Todas las secciones se actualizaron.'
+          : 'Actualizadas con avisos: ${errores.join(' | ')}',
+    );
+  }
+
+  void _avisar(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(texto)));
   }
 
   Widget _juegoAdivinanza() {

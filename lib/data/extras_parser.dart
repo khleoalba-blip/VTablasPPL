@@ -1,0 +1,245 @@
+/// Fuentes y parseo de las adivinanzas que se actualizan desde la web.
+///
+/// Réplica de los scripts `core/adivinanza.py`, `numero_suerte.py`, etc. del
+/// proyecto original: se descarga la página, se toma el bloque `<summary>`
+/// (o los párrafos, en el caso de la adivinanza) y se guarda con la fecha.
+library;
+
+class FuenteExtra {
+  const FuenteExtra({
+    required this.clave,
+    required this.titulo,
+    required this.url,
+    this.tipo = 'summary',
+  });
+
+  final String clave;
+  final String titulo;
+  final String url;
+
+  /// `summary` = bloque `<summary>` dentro de la entrada.
+  /// `adivinanza` = párrafos con "Probabilidad:" y "Palabras claves:".
+  /// `pronostico` = `<article>` de la portada que contiene "Pronosticando".
+  final String tipo;
+}
+
+const List<FuenteExtra> fuentesExtra = <FuenteExtra>[
+  FuenteExtra(
+    clave: 'adivinanza',
+    titulo: 'Adivinanza',
+    url: 'https://bolitadivinanza.com/adivinanza/',
+    tipo: 'adivinanza',
+  ),
+  FuenteExtra(
+    clave: 'pronostico',
+    titulo: 'Pronóstico',
+    url: 'https://bolitadivinanza.com/',
+    tipo: 'pronostico',
+  ),
+  FuenteExtra(
+    clave: 'numeros_suerte',
+    titulo: 'Número de la suerte',
+    url: 'https://bolitadivinanza.com/numeros-de-la-suerte-%f0%9f%8d%80/',
+  ),
+  FuenteExtra(
+    clave: 'coti_chiquita',
+    titulo: 'La Coti Chiquita',
+    url: 'https://bolitadivinanza.com/la-coti-chiquita/',
+  ),
+  FuenteExtra(
+    clave: 'los_pasos',
+    titulo: 'Los Pasos',
+    url: 'https://bolitadivinanza.com/los-pasos/',
+  ),
+  FuenteExtra(
+    clave: 'miami_fla',
+    titulo: 'Miami Fla',
+    url: 'https://bolitadivinanza.com/miami-fla/',
+  ),
+  FuenteExtra(
+    clave: 'otras_adivinanzas',
+    titulo: 'Otras adivinanzas',
+    url: 'https://bolitadivinanza.com/otras-adivinanzas/',
+  ),
+];
+
+class ExtraParseado {
+  const ExtraParseado({required this.fecha, required this.texto});
+
+  final String fecha;
+  final String texto;
+}
+
+/// Convierte el HTML de una de esas páginas en texto plano.
+ExtraParseado? parsearExtra(FuenteExtra fuente, String html) {
+  switch (fuente.tipo) {
+    case 'adivinanza':
+      return _parsearAdivinanza(html);
+    case 'pronostico':
+      return _parsearPronostico(html);
+    default:
+      return _parsearSummary(html);
+  }
+}
+
+ExtraParseado? _parsearSummary(String html) {
+  final match = RegExp(r'<summary[^>]*>(.*?)</summary>', dotAll: true)
+      .firstMatch(html);
+  if (match == null) return null;
+
+  final texto = _aTexto(match.group(1)!);
+  if (texto.isEmpty) return null;
+
+  return ExtraParseado(
+    fecha: _fechaDePagina(html) ?? _fechaEn(texto) ?? _hoy(),
+    texto: texto,
+  );
+}
+
+/// Busca la fecha en los primeros párrafos de la página (donde el sitio la
+/// publica), no solo dentro del `<summary>`.
+String? _fechaDePagina(String html) {
+  final parrafos = RegExp(r'<p[^>]*>(.*?)</p>', dotAll: true)
+      .allMatches(html)
+      .map((m) => _aTexto(m.group(1)!))
+      .take(12);
+
+  for (final parrafo in parrafos) {
+    final fecha = _fechaEn(parrafo);
+    if (fecha != null) return fecha;
+  }
+  return null;
+}
+
+ExtraParseado? _parsearPronostico(String html) {
+  final articulos = RegExp(
+    r'<article[^>]*class="[^"]*entry-card[^"]*"[^>]*>(.*?)</article>',
+    dotAll: true,
+  ).allMatches(html);
+
+  for (final articulo in articulos) {
+    final cuerpo = articulo.group(1)!;
+    if (!cuerpo.contains('Pronosticando')) continue;
+    final summary =
+        RegExp(r'<summary[^>]*>(.*?)</summary>', dotAll: true).firstMatch(cuerpo);
+    if (summary == null) continue;
+    final texto = _aTexto(summary.group(1)!);
+    if (texto.isEmpty) continue;
+    return ExtraParseado(fecha: _fechaEn(texto) ?? _hoy(), texto: texto);
+  }
+  return null;
+}
+
+ExtraParseado? _parsearAdivinanza(String html) {
+  final parrafos = <String>[
+    for (final m in RegExp(r'<p[^>]*>(.*?)</p>', dotAll: true).allMatches(html))
+      _aTexto(m.group(1)!),
+  ].where((p) => p.isNotEmpty).toList();
+
+  final probabilidad =
+      parrafos.where((p) => p.startsWith('Probabilidad:')).toList();
+  final claves =
+      parrafos.where((p) => p.startsWith('Palabras claves:')).toList();
+  if (probabilidad.isEmpty && claves.isEmpty) return null;
+
+  final indiceClaves = parrafos.indexWhere(
+    (p) => p.startsWith('Palabras claves:'),
+  );
+  final adivinanzas = indiceClaves >= 0
+      ? parrafos.skip(indiceClaves + 1).where((p) => p.length > 15).take(2)
+      : const Iterable<String>.empty();
+
+  final texto = <String>[
+    if (probabilidad.isNotEmpty) probabilidad.first,
+    if (claves.isNotEmpty) claves.first,
+    ...adivinanzas,
+  ].join('\n');
+
+  return ExtraParseado(fecha: _fechaEn(parrafos.take(6).join(' ')) ?? _hoy(), texto: texto);
+}
+
+String _aTexto(String html) {
+  var texto = html
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(
+        RegExp(r'</(p|div|li|summary|h\d|tr)>', caseSensitive: false),
+        '\n',
+      )
+      .replaceAll(RegExp(r'<[^>]+>'), '');
+
+  texto = _entidades(texto);
+  texto = texto.replaceAll(RegExp(r'[ \t]+'), ' ');
+  texto = texto.replaceAll(RegExp(r'\n[ \t]+'), '\n');
+  texto = texto.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+  return texto.trim();
+}
+
+String _entidades(String texto) {
+  const mapa = <String, String>{
+    '&nbsp;': ' ',
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#039;': "'",
+    '&#8217;': '’',
+    '&#8216;': '‘',
+    '&#8211;': '–',
+    '&#8212;': '—',
+    '&#8230;': '…',
+  };
+
+  var salida = texto;
+  mapa.forEach((clave, valor) {
+    salida = salida.replaceAll(clave, valor);
+  });
+  salida = salida.replaceAllMapped(
+    RegExp(r'&#(\d+);'),
+    (m) => String.fromCharCode(int.tryParse(m.group(1)!) ?? 63),
+  );
+  return salida;
+}
+
+String? _fechaEn(String texto) {
+  final normal = RegExp(r'(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})').firstMatch(texto);
+  if (normal != null) {
+    final dia = normal.group(1)!.padLeft(2, '0');
+    final mes = normal.group(2)!.padLeft(2, '0');
+    final anio = normal.group(3)!;
+    return '$dia/$mes/${anio.substring(anio.length - 2)}';
+  }
+
+  final larga = RegExp(
+    r'(\d{1,2})\s+de\s+([a-zA-Záéíóú]+)\s+de\s+(\d{4})',
+    caseSensitive: false,
+  ).firstMatch(texto);
+  if (larga == null) return null;
+
+  const meses = <String, int>{
+    'enero': 1,
+    'febrero': 2,
+    'marzo': 3,
+    'abril': 4,
+    'mayo': 5,
+    'junio': 6,
+    'julio': 7,
+    'agosto': 8,
+    'septiembre': 9,
+    'setiembre': 9,
+    'octubre': 10,
+    'noviembre': 11,
+    'diciembre': 12,
+  };
+  final mes = meses[larga.group(2)!.toLowerCase()];
+  if (mes == null) return null;
+  final anio = larga.group(3)!;
+  return '${larga.group(1)!.padLeft(2, '0')}/'
+      '${mes.toString().padLeft(2, '0')}/${anio.substring(2)}';
+}
+
+String _hoy() {
+  final ahora = DateTime.now();
+  return '${ahora.day.toString().padLeft(2, '0')}/'
+      '${ahora.month.toString().padLeft(2, '0')}/'
+      '${ahora.year.toString().substring(2)}';
+}

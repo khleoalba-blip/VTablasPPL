@@ -87,6 +87,7 @@ class Charadas {
 
     salida.add(
       SeccionExtra(
+        clave: 'adivinanza',
         titulo: 'Adivinanza',
         texto: await _textoAdivinanza(),
       ),
@@ -104,7 +105,11 @@ class Charadas {
     for (final entrada in archivos.entries) {
       final texto = await _ultimoContenido(entrada.key);
       if (texto.isEmpty) continue;
-      salida.add(SeccionExtra(titulo: entrada.value, texto: texto));
+      salida.add(SeccionExtra(
+        clave: entrada.key,
+        titulo: entrada.value,
+        texto: texto,
+      ));
     }
 
     _extras = salida;
@@ -175,8 +180,13 @@ class CharadaPalabra {
 }
 
 class SeccionExtra {
-  const SeccionExtra({required this.titulo, required this.texto});
+  const SeccionExtra({
+    required this.clave,
+    required this.titulo,
+    required this.texto,
+  });
 
+  final String clave;
   final String titulo;
   final String texto;
 }

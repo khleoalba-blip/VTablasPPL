@@ -134,8 +134,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
         children: <Widget>[
           const Text(
             'Cinco métodos (horario, estado, arriba, lateral izquierdo y '
-            'derecho) con secuencias de 4, 3 y 2. Los aciertos se suman por '
-            'fijo.',
+            'derecho). Cada uno usa la secuencia más larga que tenga '
+            'coincidencias (4 → 3 → 2) y los pesos se suman por fijo.',
             style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 12),

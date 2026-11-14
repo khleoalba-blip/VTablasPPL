@@ -287,8 +287,9 @@ la app de referencia (Biblia FFG).
 | Lateral izquierdo | LI | Salto de 8 |
 | Lateral derecho | LD | Salto de 6 |
 
-Cada método se ejecuta con secuencias de **4, 3 y 2** fijos (15 combinaciones),
-siempre con `vire = No` y `modo = normal`:
+Cada método prueba la secuencia de **4**, luego la de **3** y por último la de **2**,
+y se queda con la primera que tenga coincidencias (nunca baja de 2). Siempre con
+`vire = No` y `modo = normal`:
 
 1. Toma los últimos N fijos del turno elegido como secuencia de entrada.
 2. Busca esa secuencia (o su invertida) en el historial según el salto del método.
@@ -296,9 +297,10 @@ siempre con `vire = No` y `modo = normal`:
    y suma 1 cuando el sorteo predicho es del mismo turno.
 4. Descarta los fijos que ya forman parte de la secuencia.
 
-Los pesos de las 15 combinaciones se suman por fijo: de ahí sale el **top 10**,
+Los pesos de los cinco métodos se suman por fijo: de ahí sale el **top 10**,
 la **decena** y el **terminal** con más peso. La pantalla muestra además el
-detalle por método y un patrón de colores de los últimos 20 sorteos.
+detalle por método (con la longitud usada) y un patrón de colores de los últimos
+20 sorteos.
 
 **Historial**: al pulsar «Guardar», la predicción queda registrada con el último
 sorteo analizado. Cuando llega el sorteo siguiente, la app compara su fijo con el
@@ -333,7 +335,9 @@ Cuatro vistas dentro de la misma pestaña:
 
 Los extras usan los datos reales del proyecto: 4.524 palabras de charada, 100 cadenas
 y los textos de pronóstico, número de la suerte, Coti Chiquita, Los Pasos, Miami Fla
-y otras adivinanzas.
+y otras adivinanzas. Cada sección tiene su **botón de actualizar** (y hay un
+«Actualizar todas») que descarga la página de bolitadivinanza.com y guarda la
+copia nueva en el almacenamiento local, igual que los scripts del proyecto.
 
 ---
 

@@ -133,20 +133,32 @@ class MotorPrediccion {
       final lista = metodo.esPorEstado ? porEstado : porTurno;
       if (lista.isEmpty) continue;
 
+      // Se prueba de mayor a menor y se usa la primera longitud que tenga
+      // coincidencias: 4 → 3 → 2 (nunca menos de 2).
+      ResultadoMetodo? elegido;
       for (final tamanio in tamanios) {
-        combinaciones++;
         final resultado = _buscar(
           metodo: metodo,
           historico: lista,
           tamanio: tamanio,
           turnoObjetivo: turno,
         );
-        resultados.add(resultado);
-        for (final prediccion in resultado.predicciones) {
-          acumulado[prediccion.fijo] =
-              (acumulado[prediccion.fijo] ?? 0) + prediccion.frecuencia;
-          total += prediccion.frecuencia;
+        if (!resultado.vacio) {
+          elegido = resultado;
+          break;
         }
+        elegido ??= resultado;
+      }
+      if (elegido == null) continue;
+
+      resultados.add(elegido);
+      if (elegido.vacio) continue;
+      combinaciones++;
+
+      for (final prediccion in elegido.predicciones) {
+        acumulado[prediccion.fijo] =
+            (acumulado[prediccion.fijo] ?? 0) + prediccion.frecuencia;
+        total += prediccion.frecuencia;
       }
     }
 
