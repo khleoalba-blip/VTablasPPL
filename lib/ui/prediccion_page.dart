@@ -294,6 +294,20 @@ class _PrediccionPageState extends State<PrediccionPage> {
                   ),
               ],
             ),
+            if (top.coincidencias.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'Coincidencias: '
+                '${top.coincidencias.take(3).map((c) => "${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}").join(' · ')}'
+                '${top.coincidencias.length > 3 ? " …" : ""}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
           ],
         ],
       ),

@@ -44,6 +44,7 @@ class ResultadoMetodo {
     required this.entrada,
     required this.observaciones,
     required this.predicciones,
+    this.coincidencias = const <Coincidencia>[],
     this.error,
   });
 
@@ -52,9 +53,28 @@ class ResultadoMetodo {
   final List<int> entrada;
   final int observaciones;
   final List<PrediccionFijo> predicciones;
+  final List<Coincidencia> coincidencias;
   final String? error;
 
   bool get vacio => predicciones.isEmpty;
+}
+
+/// Una coincidencia encontrada: qué fecha cerró la secuencia y qué sorteo se
+/// predijo después, con el peso aplicado.
+class Coincidencia {
+  const Coincidencia({
+    required this.fechaSecuencia,
+    required this.fechaPredicha,
+    required this.fijo,
+    required this.peso,
+  });
+
+  final String fechaSecuencia;
+  final String fechaPredicha;
+  final int fijo;
+  final int peso;
+
+  String get etiqueta => fijo.toString().padLeft(2, '0');
 }
 
 class FijoConvergido {
@@ -250,6 +270,7 @@ class MotorPrediccion {
     final invertida = secuencia.reversed.toList();
 
     final conteo = <int, int>{};
+    final coincidencias = <Coincidencia>[];
     var total = 0;
 
     final maxInicio = historico.length - tamanio * metodo.paso - 1;
@@ -282,6 +303,14 @@ class MotorPrediccion {
 
       final p = candidato.turno == turnoObjetivo ? peso + 1 : peso;
       conteo[candidato.fijo] = (conteo[candidato.fijo] ?? 0) + p;
+      coincidencias.add(
+        Coincidencia(
+          fechaSecuencia: historico[indicePeso].fecha,
+          fechaPredicha: candidato.fecha,
+          fijo: candidato.fijo,
+          peso: p,
+        ),
+      );
       total += p;
     }
 
@@ -308,20 +337,21 @@ class MotorPrediccion {
       return (orden[a.key] ?? 0).compareTo(orden[b.key] ?? 0);
     });
 
-    return ResultadoMetodo(
-      metodo: metodo,
-      tamanio: tamanio,
-      entrada: secuencia,
-      observaciones: total,
-      predicciones: <PrediccionFijo>[
-        for (final e in entradas)
-          PrediccionFijo(
-            fijo: e.key,
-            frecuencia: e.value,
-            confianza: total > 0 ? e.value / total * 100 : 0,
-          ),
-      ],
-    );
+      return ResultadoMetodo(
+        metodo: metodo,
+        tamanio: tamanio,
+        entrada: secuencia,
+        observaciones: total,
+        predicciones: <PrediccionFijo>[
+          for (final e in entradas)
+            PrediccionFijo(
+              fijo: e.key,
+              frecuencia: e.value,
+              confianza: total > 0 ? e.value / total * 100 : 0,
+            ),
+        ],
+        coincidencias: coincidencias,
+      );
   }
 
   static List<ConteoDigito> _conteoPorDigito(
