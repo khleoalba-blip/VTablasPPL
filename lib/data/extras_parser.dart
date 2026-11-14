@@ -142,12 +142,16 @@ ExtraParseado? _parsearAdivinanza(String html) {
       parrafos.where((p) => p.startsWith('Palabras claves:')).toList();
   if (probabilidad.isEmpty && claves.isEmpty) return null;
 
-  final indiceClaves = parrafos.indexWhere(
-    (p) => p.startsWith('Palabras claves:'),
-  );
-  final adivinanzas = indiceClaves >= 0
-      ? parrafos.skip(indiceClaves + 1).where((p) => p.length > 15).take(2)
-      : const Iterable<String>.empty();
+  // El sitio puede no publicar "Palabras claves": en ese caso se toman los
+  // párrafos con texto real (se descartan los de solo emojis o navegación).
+  final adivinanzas = parrafos
+      .where(_esTextoUtil)
+      .where((p) => !p.startsWith('Probabilidad:'))
+      .where((p) => !p.startsWith('Palabras claves:'))
+      .where((p) => !p.contains('Probabilidad y Adivinanzas'))
+      .where((p) => !p.contains('Sin resultados'))
+      .where((p) => !p.contains('Bolita Adivinanza'))
+      .take(2);
 
   final texto = <String>[
     if (probabilidad.isNotEmpty) probabilidad.first,
@@ -155,7 +159,17 @@ ExtraParseado? _parsearAdivinanza(String html) {
     ...adivinanzas,
   ].join('\n');
 
-  return ExtraParseado(fecha: _fechaEn(parrafos.take(6).join(' ')) ?? _hoy(), texto: texto);
+  return ExtraParseado(
+    fecha: _fechaEn(parrafos.take(6).join(' ')) ?? _hoy(),
+    texto: texto,
+  );
+}
+
+bool _esTextoUtil(String parrafo) {
+  if (parrafo.length > 600) return false;
+  final letras =
+      RegExp(r'[A-Za-zÁÉÍÓÚáéíóúÑñ]').allMatches(parrafo).length;
+  return letras >= 8;
 }
 
 String _aTexto(String html) {
