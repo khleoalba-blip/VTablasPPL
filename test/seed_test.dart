@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/parser_sorteos.dart';
-import 'package:vtablasppl/logic/predictor.dart';
-import 'package:vtablasppl/models/regla_color.dart';
+import 'package:vtablasppl/logic/prediccion.dart';
 
 void main() {
   final archivo = File('assets/data/sorteos_seed.json');
@@ -40,24 +39,22 @@ void main() {
     expect(fueraDeOrden, 0, reason: 'la lista no quedó ordenada por fecha');
   });
 
-  test('el predictor con la base completa responde rápido', () {
+  test('el motor de predicción con la base completa responde rápido', () {
     final datos = parsearSorteos(crudo);
 
     final reloj = Stopwatch()..start();
-    final prediccion = Predictor(
-      datos: datos,
-      reglas: const <ReglaColor>[],
-      estado: 'FL',
-    ).calcular();
+    final convergencia = MotorPrediccion(datos: datos)
+        .calcular(estado: 'FL', turno: 'M');
     reloj.stop();
 
     // ignore: avoid_print
-    print('predictor FL: ${reloj.elapsedMilliseconds} ms');
+    print('prediccion FL M: ${reloj.elapsedMilliseconds} ms · '
+        'top ${convergencia.top.length} · combinaciones '
+        '${convergencia.combinaciones}');
 
-    expect(prediccion, isNotNull);
-    expect(prediccion!.fMidday.length, 2);
-    expect(prediccion.fEvening.length, 2);
-    // Con el bucle O(n²) anterior esto tardaba minutos.
+    expect(convergencia.top, isNotEmpty);
+    expect(convergencia.combinaciones, 15);
+    // Con el bucle O(n²) de la versión anterior esto tardaba minutos.
     expect(reloj.elapsedMilliseconds, lessThan(5000));
   });
 }

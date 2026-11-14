@@ -8,6 +8,7 @@ import '../data/scraper.dart';
 import '../logic/color_engine.dart';
 import '../logic/tabla_builders.dart';
 import '../logic/tabla_model.dart';
+import '../models/prediccion_guardada.dart';
 import '../models/regla_color.dart';
 import '../models/sorteo.dart';
 
@@ -30,6 +31,7 @@ class AppState extends ChangeNotifier {
   Map<int, int> _conteoPorAnio = <int, int>{};
   Map<String, int> _conteoPorEstado = <String, int>{};
   List<ReglaColor> _reglas = <ReglaColor>[];
+  List<PrediccionGuardada> _historial = <PrediccionGuardada>[];
   ColorEngine _motor = ColorEngine(const <ReglaColor>[]);
 
   bool _cargando = true;
@@ -50,6 +52,7 @@ class AppState extends ChangeNotifier {
 
   List<Sorteo> get datos => _datos;
   List<ReglaColor> get reglas => _reglas;
+  List<PrediccionGuardada> get historial => _historial;
   bool get cargando => _cargando;
   String? get error => _error;
   String? get anio => _anio;
@@ -114,6 +117,8 @@ class AppState extends ChangeNotifier {
       _reglas = await _repo.cargarReglas();
       _motor = ColorEngine(_reglas);
       _reglasVersion++;
+
+      _historial = await _repo.cargarHistorial();
 
       _datos = await _repo.cargarDatos();
       _reindexar();
@@ -266,6 +271,23 @@ class AppState extends ChangeNotifier {
   }
 
   Color? colorDe(String fijo) => _motor.colorFijo(fijo);
+
+  // --- historial de predicciones -------------------------------------------
+
+  Future<void> registrarPrediccion(PrediccionGuardada prediccion) async {
+    _historial = <PrediccionGuardada>[prediccion, ..._historial];
+    if (_historial.length > 100) {
+      _historial = _historial.sublist(0, 100);
+    }
+    await _repo.guardarHistorial(_historial);
+    notifyListeners();
+  }
+
+  Future<void> borrarHistorial() async {
+    _historial = <PrediccionGuardada>[];
+    await _repo.guardarHistorial(_historial);
+    notifyListeners();
+  }
 
   // --- actualización -------------------------------------------------------
 

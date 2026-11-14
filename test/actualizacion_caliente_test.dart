@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/core/constants.dart';
 import 'package:vtablasppl/data/repositorio.dart';
+import 'package:vtablasppl/models/prediccion_guardada.dart';
 import 'package:vtablasppl/models/regla_color.dart';
 import 'package:vtablasppl/models/sorteo.dart';
 import 'package:vtablasppl/state/app_state.dart';
@@ -25,6 +26,13 @@ class _RepoFalso extends Repositorio {
 
   @override
   Future<void> guardarReglas(List<ReglaColor> reglas) async {}
+  @override
+  Future<List<PrediccionGuardada>> cargarHistorial() async =>
+      <PrediccionGuardada>[];
+
+  @override
+  Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {}
+
 }
 
 /// Dos loterías en el mismo año, con un fijo repetido (`23`) para poder

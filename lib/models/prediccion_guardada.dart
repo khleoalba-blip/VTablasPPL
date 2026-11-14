@@ -1,0 +1,77 @@
+/// Predicción guardada en el historial.
+///
+/// Guarda el top de fijos y el último sorteo analizado, para poder comprobar
+/// después si el resultado real cayó dentro del top.
+class PrediccionGuardada {
+  const PrediccionGuardada({
+    required this.fecha,
+    required this.estado,
+    required this.turno,
+    required this.ultimaFecha,
+    required this.ordenUltimo,
+    required this.top,
+    required this.decena,
+    required this.terminal,
+    required this.total,
+  });
+
+  /// Momento en que se generó (ISO 8601).
+  final String fecha;
+  final String estado;
+  final String turno;
+
+  /// Fecha del último sorteo usado como entrada (`dd/MM/aa`).
+  final String ultimaFecha;
+  final int ordenUltimo;
+
+  /// Fijos del top, en orden.
+  final List<int> top;
+  final int? decena;
+  final int? terminal;
+  final int total;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'fecha': fecha,
+        'estado': estado,
+        'turno': turno,
+        'ultimaFecha': ultimaFecha,
+        'ordenUltimo': ordenUltimo,
+        'top': top,
+        'decena': decena,
+        'terminal': terminal,
+        'total': total,
+      };
+
+  static PrediccionGuardada? fromJson(Map<String, dynamic> json) {
+    final fecha = json['fecha'];
+    final estado = json['estado'];
+    final turno = json['turno'];
+    final ultimaFecha = json['ultimaFecha'];
+    final ordenUltimo = json['ordenUltimo'];
+    final top = json['top'];
+
+    if (fecha is! String ||
+        estado is! String ||
+        turno is! String ||
+        ultimaFecha is! String ||
+        ordenUltimo is! int ||
+        top is! List) {
+      return null;
+    }
+
+    return PrediccionGuardada(
+      fecha: fecha,
+      estado: estado,
+      turno: turno,
+      ultimaFecha: ultimaFecha,
+      ordenUltimo: ordenUltimo,
+      top: <int>[
+        for (final item in top)
+          if (item is int) item,
+      ],
+      decena: json['decena'] is int ? json['decena'] as int : null,
+      terminal: json['terminal'] is int ? json['terminal'] as int : null,
+      total: json['total'] is int ? json['total'] as int : 0,
+    );
+  }
+}

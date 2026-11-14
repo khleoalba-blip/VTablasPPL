@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/data/repositorio.dart';
+import 'package:vtablasppl/logic/prediccion.dart';
+import 'package:vtablasppl/models/prediccion_guardada.dart';
+import 'package:vtablasppl/models/regla_color.dart';
+import 'package:vtablasppl/models/sorteo.dart';
+import 'package:vtablasppl/state/app_state.dart';
+import 'package:vtablasppl/ui/home_shell.dart';
+import 'package:vtablasppl/ui/theme.dart';
+
+Sorteo _sorteo(int dia, String fijo, {String turno = 'M'}) => Sorteo(
+      date: '${dia.toString().padLeft(2, '0')}/05/26',
+      state: 'FL',
+      draw: turno,
+      numbers: '${fijo[0]}-${fijo[0]}-${fijo[1]}',
+      fijos: <String>[fijo, '${fijo[1]}${fijo[0]}'],
+    );
+
+class _RepoFalso extends Repositorio {
+  _RepoFalso(this.sorteos);
+
+  final List<Sorteo> sorteos;
+  List<PrediccionGuardada> guardadas = <PrediccionGuardada>[];
+
+  @override
+  Future<List<Sorteo>> cargarDatos({bool sembrarSiNoExiste = true}) async =>
+      sorteos;
+
+  @override
+  Future<List<ReglaColor>> cargarReglas() async => <ReglaColor>[];
+
+  @override
+  Future<List<PrediccionGuardada>> cargarHistorial() async => guardadas;
+
+  @override
+  Future<void> guardarDatos(List<Sorteo> datos) async {}
+
+  @override
+  Future<void> guardarReglas(List<ReglaColor> reglas) async {}
+
+  @override
+  Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {
+    guardadas = historial;
+  }
+}
+
+void main() {
+  group('MotorPrediccion', () {
+    // Secuencia: 10, 20, 30, 10, 20. Con tamaño 2 la entrada es [10, 20],
+    // que ya apareció en i=0 y predice el 30 que vino después.
+    final serie = <Sorteo>[
+      _sorteo(1, '10'),
+      _sorteo(2, '20'),
+      _sorteo(3, '30'),
+      _sorteo(4, '10'),
+      _sorteo(5, '20'),
+    ];
+
+    test('por horario encuentra el patrón y pondera el año', () {
+      final convergencia = MotorPrediccion(datos: serie)
+          .calcular(estado: 'FL', turno: 'M', tamanios: <int>[2]);
+
+      final horario = convergencia.metodos.firstWhere(
+        (r) => r.metodo == MetodoPrediccion.horario && r.tamanio == 2,
+      );
+
+      expect(horario.entrada, <int>[10, 20]);
+      expect(horario.predicciones, isNotEmpty);
+      expect(horario.predicciones.first.fijo, 30);
+      // Peso del año 2026 = 3, más 1 por ser el mismo turno.
+      expect(horario.predicciones.first.frecuencia, 4);
+    });
+
+    test('la convergencia suma frecuencias y arma el top', () {
+      final convergencia = MotorPrediccion(datos: serie)
+          .calcular(estado: 'FL', turno: 'M', tamanios: <int>[2]);
+
+      expect(convergencia.top, isNotEmpty);
+      expect(convergencia.top.first.fijo, 30);
+      // Horario y estado encuentran el mismo patrón (4 cada uno).
+      expect(convergencia.top.first.frecuencia, 8);
+      expect(convergencia.decenas.first.digito, 3);
+      expect(convergencia.terminales.first.digito, 0);
+      expect(convergencia.ultimaFecha, '05/05/26');
+      expect(convergencia.ordenUltimo, 20260505);
+    });
+
+    test('sin datos suficientes devuelve una convergencia vacía', () {
+      final convergencia = MotorPrediccion(datos: const <Sorteo>[])
+          .calcular(estado: 'FL', turno: 'M');
+      expect(convergencia.vacio, isTrue);
+      expect(convergencia.top, isEmpty);
+    });
+  });
+
+  testWidgets('la pestaña Predicción converge y guarda historial',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    // Serie larga y variada para que los cinco métodos tengan coincidencias.
+    final sorteos = <Sorteo>[];
+    for (var dia = 1; dia <= 120; dia++) {
+      final d1 = (dia * 3) % 10;
+      final d2 = (dia * 7) % 10;
+      sorteos.add(_sorteo(dia, '$d1$d2'));
+    }
+
+    final repo = _RepoFalso(sorteos);
+    final estado = AppState(repo);
+    await estado.init();
+
+    await tester.pumpWidget(
+      MaterialApp(theme: construirTema(), home: HomeShell(state: estado)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Predicción'));
+    await tester.pumpAndSettle();
+
+    var vistos = <String>{};
+    for (var paso = 0; paso < 10; paso++) {
+      for (final titulo in <String>[
+        'Top 10 por convergencia',
+        'Decena y terminal con más peso',
+        'Detalle por método',
+        'Patrón de colores reciente',
+      ]) {
+        if (find.text(titulo).evaluate().isNotEmpty) vistos.add(titulo);
+      }
+      await tester.drag(find.byType(ListView).last, const Offset(0, -420));
+      await tester.pumpAndSettle();
+    }
+
+    expect(vistos, contains('Top 10 por convergencia'));
+    expect(vistos, contains('Detalle por método'));
+    expect(tester.takeException(), isNull);
+
+    // Guardar desde el estado (el botón puede quedar fuera de pantalla).
+    final convergencia = MotorPrediccion(datos: sorteos)
+        .calcular(estado: 'FL', turno: 'M');
+    await estado.registrarPrediccion(
+      PrediccionGuardada(
+        fecha: DateTime.now().toIso8601String(),
+        estado: 'FL',
+        turno: 'M',
+        ultimaFecha: convergencia.ultimaFecha ?? '—',
+        ordenUltimo: convergencia.ordenUltimo,
+        top: <int>[for (final f in convergencia.top) f.fijo],
+        decena: convergencia.decenas.isEmpty
+            ? null
+            : convergencia.decenas.first.digito,
+        terminal: convergencia.terminales.isEmpty
+            ? null
+            : convergencia.terminales.first.digito,
+        total: convergencia.total,
+      ),
+    );
+
+    expect(estado.historial.length, 1);
+    expect(repo.guardadas.length, 1);
+  });
+}

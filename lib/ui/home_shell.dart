@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../state/app_state.dart';
 import 'datos_page.dart';
 import 'estadisticas_page.dart';
-import 'predictor_page.dart';
+import 'historial_page.dart';
+import 'prediccion_page.dart';
 import 'reglas_page.dart';
 import 'tabla_page.dart';
 
@@ -33,11 +34,11 @@ class _HomeShellState extends State<HomeShell> {
       case 1:
         return EstadisticasPage(state: widget.state);
       case 2:
-        return ReglasPage(state: widget.state);
+        return PrediccionPage(state: widget.state);
       case 3:
-        return PredictorPage(state: widget.state);
+        return HistorialPage(state: widget.state);
       default:
-        return DatosPage(state: widget.state);
+        return ReglasPage(state: widget.state);
     }
   }
 
@@ -88,6 +89,13 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ],
             ),
+            actions: <Widget>[
+              IconButton(
+                tooltip: 'Actualizar base',
+                icon: const Icon(Icons.cloud_download_outlined),
+                onPressed: () => _abrirDatos(context),
+              ),
+            ],
           ),
           body: _cuerpo(state),
           bottomNavigationBar: state.cargando
@@ -108,24 +116,35 @@ class _HomeShellState extends State<HomeShell> {
                       label: 'Análisis',
                     ),
                     NavigationDestination(
+                      icon: Icon(Icons.auto_awesome_outlined),
+                      selectedIcon: Icon(Icons.auto_awesome),
+                      label: 'Predicción',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.history_outlined),
+                      selectedIcon: Icon(Icons.history),
+                      label: 'Historial',
+                    ),
+                    NavigationDestination(
                       icon: Icon(Icons.palette_outlined),
                       selectedIcon: Icon(Icons.palette),
                       label: 'Reglas',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.psychology_outlined),
-                      selectedIcon: Icon(Icons.psychology),
-                      label: 'Predictor',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.cloud_download_outlined),
-                      selectedIcon: Icon(Icons.cloud_download),
-                      label: 'Datos',
                     ),
                   ],
                 ),
         );
       },
+    );
+  }
+
+  void _abrirDatos(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Actualizar base')),
+          body: DatosPage(state: widget.state),
+        ),
+      ),
     );
   }
 

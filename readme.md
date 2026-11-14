@@ -16,9 +16,11 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 |---|---|
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
+| **Predicción** | Convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2; top 10, decena y terminal dominantes, detalle por método y patrón de colores. |
+| **Historial** | Predicciones guardadas con su resultado (acierto/fallo/pendiente) y extras del día. |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
-| **Datos** | Estado de la base local y botón para actualizarla desde LotteryCorner con registro de progreso. |
+| **Datos** | Se abre con el icono de nube en la barra superior: estado de la base local y actualización desde LotteryCorner. |
 
 Las dos vistas de tabla son las mismas de la versión de escritorio:
 
@@ -272,7 +274,42 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ---
 
-## 9. Diferencias con la versión de escritorio
+## 9. Predicción por convergencia
+
+La pestaña **Predicción** sustituye al predictor anterior y porta los métodos de
+la app de referencia (Biblia FFG).
+
+| Método | Sigla | Qué compara |
+|---|---|---|
+| Por horario | EH | Sorteos consecutivos del mismo estado y turno |
+| Por estado | EST | Todos los turnos del estado en orden cronológico |
+| Hacia arriba | ARR | Mismo turno con salto de 7 (misma fecha de la semana siguiente) |
+| Lateral izquierdo | LI | Salto de 8 |
+| Lateral derecho | LD | Salto de 6 |
+
+Cada método se ejecuta con secuencias de **4, 3 y 2** fijos (15 combinaciones),
+siempre con `vire = No` y `modo = normal`:
+
+1. Toma los últimos N fijos del turno elegido como secuencia de entrada.
+2. Busca esa secuencia (o su invertida) en el historial según el salto del método.
+3. Pondera cada aparición: **3** si es de 2023 en adelante, **2** desde 2015, **1** antes;
+   y suma 1 cuando el sorteo predicho es del mismo turno.
+4. Descarta los fijos que ya forman parte de la secuencia.
+
+Los pesos de las 15 combinaciones se suman por fijo: de ahí sale el **top 10**,
+la **decena** y el **terminal** con más peso. La pantalla muestra además el
+detalle por método y un patrón de colores de los últimos 20 sorteos.
+
+**Historial**: al pulsar «Guardar», la predicción queda registrada con el último
+sorteo analizado. Cuando llega el sorteo siguiente, la app compara su fijo con el
+top guardado y marca **ACIERTO**, **FALLO** o **PENDIENTE**.
+
+Los umbrales y saltos se ajustan en `lib/logic/prediccion.dart`
+(`MetodoPrediccion.paso` y `_peso`).
+
+---
+
+## 10. Diferencias con la versión de escritorio
 
 - La base ya no se baja como `.txt` ni requiere cuenta: scraping público.
 - Desaparecen `EMAIL`/`PASSWORD` del código.

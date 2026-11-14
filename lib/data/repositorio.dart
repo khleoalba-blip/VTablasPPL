@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
+import '../models/prediccion_guardada.dart';
 import '../models/regla_color.dart';
 import '../models/sorteo.dart';
 import 'parser_sorteos.dart';
@@ -17,6 +18,7 @@ import 'parser_sorteos.dart';
 class Repositorio {
   static const String archivoDatos = 'sorteos_unificados_con_fijos.json';
   static const String archivoReglas = 'reglas_color.json';
+  static const String archivoHistorial = 'historial_predicciones.json';
 
   /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
   /// para que las instalaciones existentes la vuelvan a fusionar.
@@ -102,6 +104,35 @@ class Repositorio {
     final archivo = await _archivo(archivoReglas);
     await archivo.writeAsString(
       jsonEncode(reglas.map((r) => r.toJson()).toList()),
+    );
+  }
+
+  Future<List<PrediccionGuardada>> cargarHistorial() async {
+    final archivo = await _archivo(archivoHistorial);
+    if (!await archivo.exists()) return <PrediccionGuardada>[];
+    try {
+      final crudo = await archivo.readAsString();
+      if (crudo.trim().isEmpty) return <PrediccionGuardada>[];
+      final decodificado = jsonDecode(crudo);
+      if (decodificado is! List) return <PrediccionGuardada>[];
+      final salida = <PrediccionGuardada>[];
+      for (final item in decodificado) {
+        if (item is Map) {
+          final prediccion =
+              PrediccionGuardada.fromJson(Map<String, dynamic>.from(item));
+          if (prediccion != null) salida.add(prediccion);
+        }
+      }
+      return salida;
+    } catch (_) {
+      return <PrediccionGuardada>[];
+    }
+  }
+
+  Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {
+    final archivo = await _archivo(archivoHistorial);
+    await archivo.writeAsString(
+      jsonEncode(historial.map((p) => p.toJson()).toList()),
     );
   }
 }
