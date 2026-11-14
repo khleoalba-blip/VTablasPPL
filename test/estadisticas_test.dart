@@ -156,20 +156,26 @@ void main() {
       'Análisis por posición',
       'Fijos críticos (DC ≥ 50%)',
     ];
+    const columnas = <String>['Frec', 'Atr.', 'Máx', 'Prom', 'DC', 'Estado'];
 
-    // La lista es perezosa: se recorre y se van recogiendo los títulos.
-    final encontrados = <String>{};
-    for (var paso = 0; paso < 10; paso++) {
+    // La lista es perezosa: se recorre y se van recogiendo títulos y columnas.
+    final vistosTitulos = <String>{};
+    final vistasColumnas = <String>{};
+    for (var paso = 0; paso < 12; paso++) {
       for (final titulo in titulos) {
-        if (find.text(titulo).evaluate().isNotEmpty) {
-          encontrados.add(titulo);
+        if (find.text(titulo).evaluate().isNotEmpty) vistosTitulos.add(titulo);
+      }
+      for (final columna in columnas) {
+        if (find.text(columna).evaluate().isNotEmpty) {
+          vistasColumnas.add(columna);
         }
       }
       await tester.drag(find.byType(ListView).last, const Offset(0, -420));
       await tester.pumpAndSettle();
     }
 
-    expect(encontrados, containsAll(titulos));
+    expect(vistosTitulos, containsAll(titulos));
+    expect(vistasColumnas, containsAll(columnas));
     expect(tester.takeException(), isNull);
   });
 }

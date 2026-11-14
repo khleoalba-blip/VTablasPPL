@@ -250,6 +250,11 @@ Secciones:
 | Análisis por posición | Centena, decena y terminal por separado, con DC y estado |
 | Fijos críticos | Fijos con DC ≥ 50 %, ordenados por riesgo |
 
+Todas las tablas comparten las mismas columnas: **Frec** (veces), **Atr.**
+(atraso actual), **Máx** (atraso máximo), **Prom** (atraso promedio), **DC** y
+**Estado**. Las de puntaje añaden **Punt.**; si la pantalla es muy angosta, la
+tabla se desplaza en horizontal.
+
 Fórmulas (idénticas a la app original):
 
 - **DC acumulado** = `1 - (1 - p)^atraso` × 100, con `p = 0.01` para fijos,

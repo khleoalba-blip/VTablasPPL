@@ -73,17 +73,69 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _doblesGeneral(analisis),
           const SizedBox(height: 10),
-          _topPuntaje(analisis),
+          _tarjeta(
+            titulo: 'Puntaje FFG · Top 10 fijos',
+            hijo: _TablaMetricas(
+              encabezado: 'Fijo',
+              conPuntaje: true,
+              filas: <FilaMetrica>[
+                for (final fijo in analisis.topPuntaje)
+                  FilaMetrica.deFijo(fijo),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
-          _topFrecuentes(analisis),
+          _tarjeta(
+            titulo: 'Top 20 frecuentes',
+            hijo: _TablaMetricas(
+              encabezado: 'Fijo',
+              filas: <FilaMetrica>[
+                for (final fijo in analisis.topFrecuentes)
+                  FilaMetrica.deFijo(fijo),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
-          _digitos(analisis),
+          _tarjeta(
+            titulo: 'Análisis de dígitos (decena o terminal)',
+            hijo: _TablaMetricas(
+              encabezado: 'Dig',
+              filas: <FilaMetrica>[
+                for (final digito in analisis.digitos)
+                  FilaMetrica.deDigito(digito),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
-          _doblesIndividuales(analisis),
+          _tarjeta(
+            titulo: 'Dobles individuales',
+            hijo: _TablaMetricas(
+              encabezado: 'Fijo',
+              filas: <FilaMetrica>[
+                for (final doble in analisis.dobles)
+                  FilaMetrica.deDoble(doble),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
           _posiciones(analisis),
           const SizedBox(height: 10),
-          _fijosCriticos(analisis),
+          _tarjeta(
+            titulo: 'Fijos críticos (DC ≥ 50%)',
+            hijo: analisis.fijosCriticos.isEmpty
+                ? const Text(
+                    'Ningún fijo alcanza el umbral crítico con estos filtros.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  )
+                : _TablaMetricas(
+                    encabezado: 'Fijo',
+                    conPuntaje: true,
+                    filas: <FilaMetrica>[
+                      for (final fijo in analisis.fijosCriticos.take(20))
+                        FilaMetrica.deFijo(fijo),
+                    ],
+                  ),
+          ),
         ],
       ],
     );
@@ -236,9 +288,10 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
             spacing: 18,
             runSpacing: 10,
             children: <Widget>[
+              _dato('Frec', '${d.totalDobles}'),
               _dato('Atraso', '${d.atraso}'),
-              _dato('Skip máx.', '${d.skipMaximo}'),
-              _dato('Skip prom.', d.skipPromedio.toStringAsFixed(2)),
+              _dato('Atraso máx.', '${d.skipMaximo}'),
+              _dato('Atraso prom.', d.skipPromedio.toStringAsFixed(2)),
               _dato('DC', '${d.dc.toStringAsFixed(1)}%'),
               _dato(
                 'Último doble',
@@ -247,237 +300,6 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
                     : d.ultimoDoble.toString().padLeft(2, '0'),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _topPuntaje(AnalisisEstadistico a) {
-    return _tarjeta(
-      titulo: 'Puntaje FFG · Top 10 fijos',
-      hijo: Column(
-        children: <Widget>[
-          for (var i = 0; i < a.topPuntaje.length; i++)
-            _filaPuntaje(i + 1, a.topPuntaje[i]),
-        ],
-      ),
-    );
-  }
-
-  Widget _filaPuntaje(int posicion, AnalisisFijo fijo) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 24,
-            child: Text(
-              '$posicion',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF94A3B8),
-              ),
-            ),
-          ),
-          _fijoEtiqueta(fijo.fijo, destacado: fijo.esDoble),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (fijo.puntaje / 100).clamp(0, 1),
-                minHeight: 7,
-                backgroundColor: const Color(0xFFE2E8F0),
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  Color(fijo.estado.color),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 44,
-            child: Text(
-              fijo.puntaje.toStringAsFixed(1),
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _topFrecuentes(AnalisisEstadistico a) {
-    return _tarjeta(
-      titulo: 'Top 20 frecuentes',
-      hijo: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: <Widget>[
-          for (var i = 0; i < a.topFrecuentes.length; i++)
-            _fichaFrecuencia(i + 1, a.topFrecuentes[i]),
-        ],
-      ),
-    );
-  }
-
-  Widget _fichaFrecuencia(int posicion, AnalisisFijo fijo) {
-    final color = Color(fijo.estado.color);
-    return Container(
-      width: 78,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                fijo.etiqueta,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '#$posicion',
-                style: const TextStyle(
-                  fontSize: 9,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${fijo.veces}× · ${fijo.porcentajeReal.toStringAsFixed(1)}%',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: color),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _digitos(AnalisisEstadistico a) {
-    return _tarjeta(
-      titulo: 'Análisis de dígitos (decena o terminal)',
-      hijo: Column(
-        children: <Widget>[
-          for (final digito in a.digitos) _filaDigito(digito),
-        ],
-      ),
-    );
-  }
-
-  Widget _filaDigito(AnalisisDigito d) {
-    final color = Color(d.estado.color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 22,
-            child: Text(
-              '${d.digito}',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (d.porcentajeReal / 30).clamp(0, 1),
-                minHeight: 8,
-                backgroundColor: const Color(0xFFE2E8F0),
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 42,
-            child: Text(
-              '${d.porcentajeReal.toStringAsFixed(1)}%',
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 11),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 92,
-            child: Text(
-              d.estado.etiqueta,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _doblesIndividuales(AnalisisEstadistico a) {
-    return _tarjeta(
-      titulo: 'Dobles individuales',
-      hijo: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: <Widget>[
-          for (final doble in a.dobles) _fichaDoble(doble),
-        ],
-      ),
-    );
-  }
-
-  Widget _fichaDoble(AnalisisDoble d) {
-    final color = Color(d.estado.color);
-    return Container(
-      width: 78,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            d.etiqueta,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${d.veces}× · ${d.porcentajeReal.toStringAsFixed(1)}%',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: color),
-          ),
-          Text(
-            'atr ${d.atraso}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
           ),
         ],
       ),
@@ -508,131 +330,18 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
                 setState(() => _posicion = seleccion.first),
           ),
           const SizedBox(height: 10),
-          const Row(
-            children: <Widget>[
-              SizedBox(width: 28, child: Text('Dig', style: _estiloCabecera)),
-              SizedBox(width: 46, child: Text('Veces', style: _estiloCabecera)),
-              SizedBox(width: 46, child: Text('%', style: _estiloCabecera)),
-              SizedBox(width: 50, child: Text('Atraso', style: _estiloCabecera)),
-              SizedBox(width: 46, child: Text('DC', style: _estiloCabecera)),
-              Expanded(
-                child: Text(
-                  'Estado',
-                  textAlign: TextAlign.end,
-                  style: _estiloCabecera,
-                ),
-              ),
+          _TablaMetricas(
+            encabezado: 'Dig',
+            filas: <FilaMetrica>[
+              for (final posicion in lista) FilaMetrica.dePosicion(posicion),
             ],
           ),
-          const Divider(height: 12),
-          for (final posicion in lista) _filaPosicion(posicion),
         ],
       ),
-    );
-  }
-
-  Widget _filaPosicion(AnalisisPosicion p) {
-    final color = Color(p.estado.color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 28,
-            child: Text(
-              '${p.digito}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-          ),
-          SizedBox(
-            width: 46,
-            child: Text('${p.veces}', style: const TextStyle(fontSize: 12)),
-          ),
-          SizedBox(
-            width: 46,
-            child: Text(
-              '${p.porcentajeReal.toStringAsFixed(1)}%',
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          SizedBox(
-            width: 50,
-            child: Text('${p.atraso}', style: const TextStyle(fontSize: 12)),
-          ),
-          SizedBox(
-            width: 46,
-            child: Text(
-              '${p.dc.toStringAsFixed(0)}%',
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              p.estado.etiqueta,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fijosCriticos(AnalisisEstadistico a) {
-    return _tarjeta(
-      titulo: 'Fijos críticos (DC ≥ 50%)',
-      hijo: a.fijosCriticos.isEmpty
-          ? const Text(
-              'Ningún fijo alcanza el umbral crítico con estos filtros.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            )
-          : Column(
-              children: <Widget>[
-                for (final fijo in a.fijosCriticos.take(20))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: <Widget>[
-                        _fijoEtiqueta(fijo.fijo, destacado: fijo.esDoble),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'atraso ${fijo.atraso} · '
-                            '${fijo.veces} veces · '
-                            'puntaje ${fijo.puntaje.toStringAsFixed(1)}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${fijo.dc.toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(fijo.estado.color),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
     );
   }
 
   // --- piezas de UI --------------------------------------------------------
-
-  static const TextStyle _estiloCabecera = TextStyle(
-    fontSize: 10,
-    fontWeight: FontWeight.w700,
-    color: Color(0xFF94A3B8),
-  );
 
   RoundedRectangleBorder _forma() => RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -649,7 +358,8 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           children: <Widget>[
             Text(
               titulo,
-              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+              style:
+                  const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             hijo,
@@ -713,26 +423,6 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
     );
   }
 
-  Widget _fijoEtiqueta(int fijo, {bool destacado = false}) {
-    final texto = fijo.toString().padLeft(2, '0');
-    return Container(
-      width: 42,
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: destacado ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: destacado ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      child: Text(
-        texto,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
   Widget _aviso(String texto) {
     return Card(
       shape: _forma(),
@@ -772,6 +462,230 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
             items: items,
             onChanged: onChanged,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fila normalizada: todas las tablas muestran las mismas columnas.
+class FilaMetrica {
+  const FilaMetrica({
+    required this.etiqueta,
+    required this.veces,
+    required this.atraso,
+    required this.atrasoMaximo,
+    required this.atrasoPromedio,
+    required this.dc,
+    required this.estado,
+    required this.colorEstado,
+    this.puntaje,
+  });
+
+  factory FilaMetrica.deFijo(AnalisisFijo fijo) => FilaMetrica(
+        etiqueta: fijo.etiqueta,
+        veces: fijo.veces,
+        atraso: fijo.atraso,
+        atrasoMaximo: fijo.skipMaximo,
+        atrasoPromedio: fijo.skipPromedio,
+        dc: fijo.dc,
+        estado: fijo.estado.etiqueta,
+        colorEstado: Color(fijo.estado.color),
+        puntaje: fijo.puntaje,
+      );
+
+  factory FilaMetrica.deDoble(AnalisisDoble doble) => FilaMetrica(
+        etiqueta: doble.etiqueta,
+        veces: doble.veces,
+        atraso: doble.atraso,
+        atrasoMaximo: doble.skipMaximo,
+        atrasoPromedio: doble.skipPromedio,
+        dc: doble.dc,
+        estado: doble.estado.etiqueta,
+        colorEstado: Color(doble.estado.color),
+      );
+
+  factory FilaMetrica.dePosicion(AnalisisPosicion posicion) => FilaMetrica(
+        etiqueta: '${posicion.digito}',
+        veces: posicion.veces,
+        atraso: posicion.atraso,
+        atrasoMaximo: posicion.skipMaximo,
+        atrasoPromedio: posicion.skipPromedio,
+        dc: posicion.dc,
+        estado: posicion.estado.etiqueta,
+        colorEstado: Color(posicion.estado.color),
+      );
+
+  factory FilaMetrica.deDigito(AnalisisDigito digito) => FilaMetrica(
+        etiqueta: '${digito.digito}',
+        veces: digito.veces,
+        atraso: digito.atraso,
+        atrasoMaximo: digito.skipMaximo,
+        atrasoPromedio: digito.skipPromedio,
+        dc: digito.dc,
+        estado: digito.estado.etiqueta,
+        colorEstado: Color(digito.estado.color),
+      );
+
+  final String etiqueta;
+  final int veces;
+  final int atraso;
+  final int atrasoMaximo;
+  final double atrasoPromedio;
+  final double dc;
+  final String estado;
+  final Color colorEstado;
+  final double? puntaje;
+}
+
+class _TablaMetricas extends StatelessWidget {
+  const _TablaMetricas({
+    required this.encabezado,
+    required this.filas,
+    this.conPuntaje = false,
+  });
+
+  final String encabezado;
+  final List<FilaMetrica> filas;
+  final bool conPuntaje;
+
+  // Anchos pensados para entrar en 360 dp; si la pantalla es menor, la tabla
+  // se desplaza horizontalmente.
+  static const double _wEtiqueta = 34;
+  static const double _wFrec = 36;
+  static const double _wAtraso = 38;
+  static const double _wMax = 36;
+  static const double _wProm = 46;
+  static const double _wDc = 44;
+  static const double _wPuntaje = 42;
+  static const double _wEstado = 76;
+
+  @override
+  Widget build(BuildContext context) {
+    final anchos = <double>[
+      _wEtiqueta,
+      _wFrec,
+      _wAtraso,
+      _wMax,
+      _wProm,
+      _wDc,
+      if (conPuntaje) _wPuntaje,
+      _wEstado,
+    ];
+    final total = anchos.fold<double>(0, (a, b) => a + b);
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: total),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _cabecera(anchos),
+            for (var i = 0; i < filas.length; i++)
+              _fila(filas[i], i, anchos),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cabecera(List<double> anchos) {
+    const estilo = TextStyle(
+      fontSize: 9.5,
+      fontWeight: FontWeight.w700,
+      color: Color(0xFF94A3B8),
+    );
+
+    return Container(
+      padding: const EdgeInsets.only(bottom: 6),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: Row(
+        children: <Widget>[
+          _celda(encabezado, anchos[0], estilo: estilo, centrado: true),
+          _celda('Frec', anchos[1], estilo: estilo, derecha: true),
+          _celda('Atr.', anchos[2], estilo: estilo, derecha: true),
+          _celda('Máx', anchos[3], estilo: estilo, derecha: true),
+          _celda('Prom', anchos[4], estilo: estilo, derecha: true),
+          _celda('DC', anchos[5], estilo: estilo, derecha: true),
+          if (conPuntaje)
+            _celda('Punt.', anchos[6], estilo: estilo, derecha: true),
+          _celda('Estado', anchos.last, estilo: estilo, derecha: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _fila(FilaMetrica fila, int indice, List<double> anchos) {
+    const estilo = TextStyle(fontSize: 10.5, color: Color(0xFF1E293B));
+
+    return Container(
+      color: indice.isEven ? const Color(0xFFF8FAFC) : Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: <Widget>[
+          _celda(
+            fila.etiqueta,
+            anchos[0],
+            estilo: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+            centrado: true,
+          ),
+          _celda('${fila.veces}', anchos[1], estilo: estilo, derecha: true),
+          _celda('${fila.atraso}', anchos[2], estilo: estilo, derecha: true),
+          _celda('${fila.atrasoMaximo}', anchos[3], estilo: estilo, derecha: true),
+          _celda(fila.atrasoPromedio.toStringAsFixed(2), anchos[4],
+              estilo: estilo, derecha: true),
+          _celda('${fila.dc.toStringAsFixed(0)}%', anchos[5],
+              estilo: estilo, derecha: true),
+          if (conPuntaje)
+            _celda(
+              fila.puntaje == null ? '—' : fila.puntaje!.toStringAsFixed(1),
+              anchos[6],
+              estilo: estilo,
+              derecha: true,
+            ),
+          _celda(
+            fila.estado,
+            anchos.last,
+            estilo: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: fila.colorEstado,
+            ),
+            derecha: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _celda(
+    String texto,
+    double ancho, {
+    required TextStyle estilo,
+    bool derecha = false,
+    bool centrado = false,
+  }) {
+    return SizedBox(
+      width: ancho,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Text(
+          texto,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: derecha
+              ? TextAlign.right
+              : centrado
+                  ? TextAlign.center
+                  : TextAlign.left,
+          style: estilo,
         ),
       ),
     );
