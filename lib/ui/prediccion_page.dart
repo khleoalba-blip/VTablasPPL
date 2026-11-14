@@ -4,6 +4,7 @@ import '../core/constants.dart';
 import '../logic/prediccion.dart';
 import '../models/prediccion_guardada.dart';
 import '../state/app_state.dart';
+import 'colores_page.dart';
 
 const Map<int, Color> _colorPorDigito = <int, Color>{
   0: Color(0xFFEAB308),
@@ -105,6 +106,19 @@ class _PrediccionPageState extends State<PrediccionPage> {
           _detalle(resultado),
           const SizedBox(height: 10),
           _colores(resultado),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ColoresPage(state: widget.state),
+                ),
+              ),
+              icon: const Icon(Icons.palette_outlined, size: 18),
+              label: const Text('Predicción por colores y patrones'),
+            ),
+          ),
         ],
       ],
     );

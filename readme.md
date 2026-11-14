@@ -17,7 +17,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
 | **Predicción** | Convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2; top 10, decena y terminal dominantes, detalle por método y patrón de colores. |
-| **Historial** | Predicciones guardadas con su resultado (acierto/fallo/pendiente) y extras del día. |
+| **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Datos** | Se abre con el icono de nube en la barra superior: estado de la base local y actualización desde LotteryCorner. |
@@ -306,6 +306,32 @@ top guardado y marca **ACIERTO**, **FALLO** o **PENDIENTE**.
 
 Los umbrales y saltos se ajustan en `lib/logic/prediccion.dart`
 (`MetodoPrediccion.paso` y `_peso`).
+
+### Colores y patrones
+
+Desde Predicción, el botón «Predicción por colores y patrones» abre una pantalla
+con dos partes:
+
+- **Constructor de secuencia**: eliges 2, 4, 6 u 8 colores (fijos) o 3, 6, 9 o 12
+  (números) y el modo normal o inverso. Devuelve las secuencias de colores que
+  vinieron después, ordenadas por frecuencia.
+- **Patrones**: sugerencia por frecuencia de los últimos 10 sorteos, colores por
+  posición (centena/decena/terminal), rotaciones de tres colores más repetidas y
+  repeticiones cíclicas a 3 o 7 días.
+
+### Historial
+
+Cuatro vistas dentro de la misma pestaña:
+
+| Vista | Contenido |
+|---|---|
+| **Hoy** | Resultados del último día de la base, por estado y turno |
+| **Mes** | Selector de año y mes con la lista de sorteos |
+| **Predicciones** | Predicciones guardadas con su resultado (ACIERTO / FALLO / PENDIENTE) |
+| **Extras** | Adivinanza lúdica, charada numérica y cadena de charada |
+
+Los extras usan los datos reales del proyecto: 4.524 palabras de charada y las
+100 cadenas de `assets/data/`.
 
 ---
 

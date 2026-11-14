@@ -1,9 +1,9 @@
-import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/constants.dart';
+import '../data/charadas.dart';
 import '../models/prediccion_guardada.dart';
 import '../models/sorteo.dart';
 import '../state/app_state.dart';
@@ -18,97 +18,340 @@ class HistorialPage extends StatefulWidget {
 }
 
 class _HistorialPageState extends State<HistorialPage> {
+  int _modo = 0;
+  int? _anio;
+  int? _mes;
+
   Map<String, List<String>> _charada = <String, List<String>>{};
-  bool _cargando = true;
+  Map<String, List<CadenaCharada>> _cadena = <String, List<CadenaCharada>>{};
+  bool _cargandoDatos = true;
+
+  final TextEditingController _buscarCharada = TextEditingController();
+  final TextEditingController _buscarCadena = TextEditingController();
+  String? _resultadoCharada;
+  List<CadenaCharada>? _resultadoCadena;
+
+  // Juego de adivinanza
+  String? _palabraJuego;
+  String? _numeroCorrecto;
+  List<String> _opciones = <String>[];
+  String? _mensajeJuego;
 
   @override
   void initState() {
     super.initState();
-    _cargarCharada();
+    _cargarDatos();
   }
 
-  Future<void> _cargarCharada() async {
+  @override
+  void dispose() {
+    _buscarCharada.dispose();
+    _buscarCadena.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargarDatos() async {
     try {
-      final crudo = await rootBundle.loadString('assets/data/charada.json');
-      final datos = jsonDecode(crudo) as Map<String, dynamic>;
-      final mapa = <String, List<String>>{};
-      datos.forEach((clave, valor) {
-        if (valor is List) {
-          mapa[clave] = valor.whereType<String>().toList();
-        }
-      });
+      final numeros = await Charadas.numeros();
+      final cadena = await Charadas.cadena();
       if (!mounted) return;
       setState(() {
-        _charada = mapa;
-        _cargando = false;
+        _charada = numeros;
+        _cadena = cadena;
+        _cargandoDatos = false;
       });
+      _nuevaAdivinanza();
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _cargando = false);
+      if (mounted) setState(() => _cargandoDatos = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final historial = widget.state.historial;
+    final children = <Widget>[
+      _selectorModo(),
+      const SizedBox(height: 10),
+      ...switch (_modo) {
+        0 => _contenidoHoy(),
+        1 => _contenidoMes(),
+        2 => _contenidoPredicciones(),
+        _ => _contenidoExtras(),
+      },
+    ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-      children: <Widget>[
-        _extras(),
-        const SizedBox(height: 10),
-        if (historial.isEmpty)
-          _aviso('Todavía no has guardado predicciones.\n'
-              'Genera una en la pestaña Predicción y pulsa "Guardar".')
-        else ...<Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                'Historial (${historial.length})',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: _confirmarBorrado,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Borrar'),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFDC2626),
-                ),
-              ),
-            ],
-          ),
-          for (final prediccion in historial) ...<Widget>[
-            _entrada(prediccion),
-            const SizedBox(height: 8),
-          ],
-        ],
-      ],
+      children: children,
     );
   }
 
-  // --- historial -----------------------------------------------------------
+  Widget _selectorModo() {
+    return SegmentedButton<int>(
+      showSelectedIcon: false,
+      segments: const <ButtonSegment<int>>[
+        ButtonSegment<int>(value: 0, label: Text('Hoy')),
+        ButtonSegment<int>(value: 1, label: Text('Mes')),
+        ButtonSegment<int>(value: 2, label: Text('Predicciones')),
+        ButtonSegment<int>(value: 3, label: Text('Extras')),
+      ],
+      selected: <int>{_modo},
+      onSelectionChanged: (seleccion) =>
+          setState(() => _modo = seleccion.first),
+    );
+  }
+
+  // --- historial de hoy ----------------------------------------------------
+
+  List<Widget> _contenidoHoy() {
+    final datos = widget.state.datos;
+    if (datos.isEmpty) {
+      return <Widget>[_aviso('La base está vacía.')];
+    }
+
+    final ultimo = datos.last;
+    final delDia = <Sorteo>[
+      for (final sorteo in datos)
+        if (sorteo.orden == ultimo.orden) sorteo,
+    ];
+
+    return <Widget>[
+      _tarjeta(
+        titulo: 'Historial del día: ${ultimo.date}',
+        hijo: Column(
+          children: <Widget>[
+            for (final sorteo in delDia) _filaSorteo(sorteo),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _filaSorteo(Sorteo sorteo) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 34,
+            child: Text(
+              sorteo.state,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+            ),
+          ),
+          SizedBox(
+            width: 62,
+            child: Text(
+              nombreTurno(sorteo.draw),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+            ),
+          ),
+          const Spacer(),
+          for (final numero in sorteo.numbers.split('-'))
+            Container(
+              margin: const EdgeInsets.only(left: 6),
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Text(
+                numero,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E40AF),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // --- historial por mes ---------------------------------------------------
+
+  List<Widget> _contenidoMes() {
+    final anios = widget.state.anios.reversed.toList();
+    if (anios.isEmpty) return <Widget>[_aviso('La base está vacía.')];
+
+    final anio = _anio ?? int.parse(anios.first);
+    final mes = _mes ?? _mesPorDefecto(anio);
+
+    final filas = <Sorteo>[
+      for (final sorteo in widget.state.datos)
+        if (sorteo.anio == anio && sorteo.mes == mes) sorteo,
+    ];
+
+    return <Widget>[
+      _tarjeta(
+        titulo: 'Historial por mes',
+        hijo: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                _desplegable<int>(
+                  ancho: 110,
+                  valor: anio,
+                  items: <DropdownMenuItem<int>>[
+                    for (final a in anios)
+                      DropdownMenuItem<int>(
+                        value: int.parse(a),
+                        child: Text(a),
+                      ),
+                  ],
+                  onChanged: (valor) => setState(() => _anio = valor),
+                ),
+                _desplegable<int>(
+                  ancho: 150,
+                  valor: mes,
+                  items: <DropdownMenuItem<int>>[
+                    for (var m = 1; m <= 12; m++)
+                      DropdownMenuItem<int>(
+                        value: m,
+                        child: Text(nombreMes(m)),
+                      ),
+                  ],
+                  onChanged: (valor) => setState(() => _mes = valor),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${filas.length} sorteos',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 430,
+              child: filas.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Sin sorteos en ese mes.',
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: filas.length,
+                      itemBuilder: (context, indice) {
+                        final sorteo = filas[indice];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: <Widget>[
+                              SizedBox(
+                                width: 56,
+                                child: Text(
+                                  sorteo.date,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 30,
+                                child: Text(
+                                  sorteo.state,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 58,
+                                child: Text(
+                                  nombreTurno(sorteo.draw),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                sorteo.numbers,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// Último mes con datos del año elegido, para no abrir en enero vacío.
+  int _mesPorDefecto(int anio) {
+    var mes = 1;
+    for (final sorteo in widget.state.datos) {
+      if (sorteo.anio == anio) mes = sorteo.mes;
+    }
+    return mes;
+  }
+
+  // --- predicciones guardadas ---------------------------------------------
+
+  List<Widget> _contenidoPredicciones() {
+    final historial = widget.state.historial;
+    if (historial.isEmpty) {
+      return <Widget>[
+        _aviso('Todavía no has guardado predicciones.\n'
+            'Genera una en la pestaña Predicción y pulsa "Guardar".'),
+      ];
+    }
+
+    return <Widget>[
+      Row(
+        children: <Widget>[
+          Text(
+            'Guardadas (${historial.length})',
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+          ),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: _confirmarBorrado,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Borrar'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
+          ),
+        ],
+      ),
+      for (final prediccion in historial) ...<Widget>[
+        _entradaPrediccion(prediccion),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
 
   Sorteo? _siguienteSorteo(PrediccionGuardada prediccion) {
-    for (final sorteo in widget.state.datos) {
-      if (sorteo.state == prediccion.estado &&
-          sorteo.draw == prediccion.turno &&
-          sorteo.orden > prediccion.ordenUltimo) {
-        return sorteo;
-      }
+    final lista =
+        widget.state.registrosDe(prediccion.estado, prediccion.turno);
+    for (final sorteo in lista) {
+      if (sorteo.orden > prediccion.ordenUltimo) return sorteo;
     }
     return null;
   }
 
-  Widget _entrada(PrediccionGuardada prediccion) {
+  Widget _entradaPrediccion(PrediccionGuardada prediccion) {
     final siguiente = _siguienteSorteo(prediccion);
     final fijoReal = siguiente == null || siguiente.fijos.isEmpty
         ? null
         : int.tryParse(siguiente.fijos.first);
-    final acierto = fijoReal == null ? null : prediccion.top.contains(fijoReal);
+    final acierto =
+        fijoReal == null ? null : prediccion.top.contains(fijoReal);
 
     final Color color;
     final String etiqueta;
@@ -124,10 +367,7 @@ class _HistorialPageState extends State<HistorialPage> {
     }
 
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
+      shape: _forma(),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -209,13 +449,9 @@ class _HistorialPageState extends State<HistorialPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Último sorteo analizado: ${prediccion.ultimaFecha} · '
-              'top ${prediccion.top.length} · peso ${prediccion.total}'
-              '${prediccion.decena == null ? '' : ' · decena ${prediccion.decena} e terminal ${prediccion.terminal}'}',
-              style: const TextStyle(
-                fontSize: 10,
-                color: Color(0xFF64748B),
-              ),
+              'Último sorteo: ${prediccion.ultimaFecha} · '
+              'top ${prediccion.top.length} · peso ${prediccion.total}',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
           ],
         ),
@@ -258,131 +494,277 @@ class _HistorialPageState extends State<HistorialPage> {
 
   // --- extras --------------------------------------------------------------
 
-  Widget _extras() {
-    final hoy = DateTime.now();
-    final diaDelAnio = hoy.difference(DateTime(hoy.year)).inDays;
-    final clave = ((diaDelAnio * 7 + hoy.year) % 100).toString().padLeft(2, '0');
-    final palabras = _charada[clave] ?? const <String>[];
-    final suerte = (diaDelAnio * 13 + hoy.month * 7) % 100;
+  List<Widget> _contenidoExtras() {
+    if (_cargandoDatos) {
+      return <Widget>[_aviso('Cargando charadas…')];
+    }
 
-    return Card(
-      shape: RoundedRectangleBorder(
+    return <Widget>[
+      _juegoAdivinanza(),
+      const SizedBox(height: 10),
+      _charadaNumerica(),
+      const SizedBox(height: 10),
+      _cadenaDeCharada(),
+    ];
+  }
+
+  Widget _juegoAdivinanza() {
+    return _tarjeta(
+      titulo: 'Adivinanza lúdica',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '¿Qué número corresponde a esta palabra?',
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _palabraJuego ?? '—',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final opcion in _opciones)
+                OutlinedButton(
+                  onPressed: () => _responder(opcion),
+                  child: Text(opcion),
+                ),
+            ],
+          ),
+          if (_mensajeJuego != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              _mensajeJuego!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _mensajeJuego!.startsWith('¡Bien')
+                    ? const Color(0xFF16A34A)
+                    : const Color(0xFFDC2626),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _nuevaAdivinanza() {
+    if (_charada.isEmpty) return;
+    final numeros = _charada.keys.toList();
+    final azar = Random();
+    final correcto = numeros[azar.nextInt(numeros.length)];
+    final palabras = _charada[correcto] ?? const <String>[];
+    if (palabras.isEmpty) return;
+
+    final opciones = <String>{correcto};
+    while (opciones.length < 4 && numeros.length >= 4) {
+      opciones.add(numeros[azar.nextInt(numeros.length)]);
+    }
+    final lista = opciones.toList()..shuffle(azar);
+
+    setState(() {
+      _numeroCorrecto = correcto;
+      _palabraJuego = palabras[azar.nextInt(palabras.length)];
+      _opciones = lista;
+      _mensajeJuego = null;
+    });
+  }
+
+  void _responder(String opcion) {
+    if (opcion == _numeroCorrecto) {
+      setState(() => _mensajeJuego = '¡Bien! Era el $_numeroCorrecto.');
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) _nuevaAdivinanza();
+      });
+    } else {
+      setState(() => _mensajeJuego = 'No era $opcion. Intenta otra vez.');
+    }
+  }
+
+  Widget _charadaNumerica() {
+    return _tarjeta(
+      titulo: 'Charada numérica',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _buscarCharada,
+                  maxLength: 2,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Número (00-99)',
+                    counterText: '',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _buscarCharadaNumero,
+                child: const Text('Buscar'),
+              ),
+            ],
+          ),
+          if (_resultadoCharada != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              _resultadoCharada!,
+              style: const TextStyle(fontSize: 12.5, height: 1.4),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _buscarCharadaNumero() {
+    final texto = _buscarCharada.text.trim().padLeft(2, '0');
+    final palabras = _charada[texto];
+    setState(() {
+      _resultadoCharada = palabras == null || palabras.isEmpty
+          ? 'Sin palabras para el $texto.'
+          : '$texto · ${palabras.take(8).join(', ')}';
+    });
+  }
+
+  Widget _cadenaDeCharada() {
+    final items = _resultadoCadena;
+    return _tarjeta(
+      titulo: 'Cadena de charada',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _buscarCadena,
+                  maxLength: 2,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Número (00-99)',
+                    counterText: '',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _buscarCadenaNumero,
+                child: const Text('Ver cadena'),
+              ),
+            ],
+          ),
+          if (items != null) ...<Widget>[
+            const SizedBox(height: 10),
+            if (items.isEmpty)
+              const Text(
+                'Sin cadena para ese número.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              )
+            else ...<Widget>[
+              Text(
+                'Después de ${items.first.numero} · ${items.first.palabra} '
+                '${items.first.icono}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final item in items.skip(1))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${item.numero} · ${item.palabra} ${item.icono}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _buscarCadenaNumero() {
+    final texto = _buscarCadena.text.trim().padLeft(2, '0');
+    setState(() => _resultadoCadena = _cadena[texto] ?? <CadenaCharada>[]);
+  }
+
+  // --- piezas --------------------------------------------------------------
+
+  RoundedRectangleBorder _forma() => RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
+      );
+
+  Widget _tarjeta({required String titulo, required Widget hijo}) {
+    return Card(
+      shape: _forma(),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Row(
-              children: <Widget>[
-                Icon(Icons.auto_awesome, size: 18, color: Color(0xFFF59E0B)),
-                SizedBox(width: 8),
-                Text(
-                  'Extras del día',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+            Text(
+              titulo,
+              style:
+                  const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
-            if (_cargando)
-              const Text(
-                'Cargando charadas…',
-                style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
-              )
-            else ...<Widget>[
-              Row(
-                children: <Widget>[
-                  _ficha('Charada', clave),
-                  const SizedBox(width: 10),
-                  _ficha('Suerte', suerte.toString().padLeft(2, '0')),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      palabras.isEmpty
-                          ? 'Sin palabras para hoy'
-                          : palabras.take(3).join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF475569),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Color del día: ${_colorDelDia(suerte)}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ],
+            const SizedBox(height: 10),
+            hijo,
           ],
         ),
       ),
     );
   }
 
-  Widget _ficha(String etiqueta, String valor) {
-    return Container(
-      width: 64,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: <Widget>[
-          Text(
-            valor,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          Text(
-            etiqueta,
-            style: const TextStyle(fontSize: 9, color: Color(0xFFCBD5E1)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _colorDelDia(int numero) {
-    const colores = <String>[
-      'Amarillo',
-      'Morado',
-      'Verde',
-      'Rojo',
-      'Azul',
-    ];
-    final decena = numero ~/ 10;
-    final terminal = numero % 10;
-    return '${colores[decena % 5]} y ${colores[terminal % 5]}';
-  }
-
   Widget _aviso(String texto) {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
+      shape: _forma(),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
           texto,
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFF64748B)),
+        ),
+      ),
+    );
+  }
+
+  Widget _desplegable<T>({
+    required double ancho,
+    required T valor,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return SizedBox(
+      width: ancho,
+      height: 44,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFCBD5E1)),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<T>(
+            value: valor,
+            isExpanded: true,
+            icon: const Icon(Icons.expand_more, size: 20),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF1E293B)),
+            items: items,
+            onChanged: onChanged,
+          ),
         ),
       ),
     );
