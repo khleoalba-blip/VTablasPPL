@@ -86,7 +86,7 @@ void main() {
 
       expect(convergencia.top, isNotEmpty);
       expect(convergencia.top.first.fijo, 30);
-      expect(convergencia.top.first.frecuencia, 4);
+      expect(convergencia.top.first.frecuencia, 8);
       expect(convergencia.decenas.first.digito, 3);
       expect(convergencia.terminales.first.digito, 0);
       expect(convergencia.ultimaFecha, '05/05/26');
@@ -193,9 +193,11 @@ void main() {
           (x) => x.metodo == metodo && x.tamanio == tamanio,
         );
 
-    expect(convergencia.combinaciones, 12);
-    // Se usa todo el historial del turno, sin ventana ni otros turnos.
+    expect(convergencia.combinaciones, 15);
+
+    // Se usa todo el historial del turno (y del estado para EST).
     expect(convergencia.registrosTurno, 6460);
+    expect(convergencia.registrosEstado, greaterThan(6460));
     expect(convergencia.ultimaFecha, '24/01/26');
 
     // Con la misma data, el script original no encuentra coincidencias con
@@ -205,6 +207,7 @@ void main() {
       expect(r(metodo, 3).vacio, isTrue, reason: '3 · ${metodo.sigla}');
     }
 
+    // Cada método usa la secuencia de su propia columna.
     final eh = r(MetodoPrediccion.horario, 2);
     expect(eh.entrada, <int>[3, 61]);
     expect(eh.observaciones, 7);
@@ -213,14 +216,29 @@ void main() {
     expect(eh.predicciones[1].fijo, 33);
     expect(eh.predicciones[1].frecuencia, 3);
 
+    final est = r(MetodoPrediccion.estado, 2);
+    expect(est.entrada, <int>[61, 62]);
+    expect(est.observaciones, 14);
+    expect(
+      est.predicciones.take(3).map((p) => p.fijo).toList(),
+      <int>[34, 88, 69],
+    );
+    expect(est.predicciones.first.frecuencia, 3);
+
     final arr = r(MetodoPrediccion.arriba, 2);
-    expect(arr.predicciones.first.fijo, 48);
-    expect(arr.predicciones.first.frecuencia, 3);
+    expect(arr.entrada, <int>[22, 11]);
+    expect(arr.observaciones, 6);
+    expect(arr.predicciones.first.fijo, 62);
+    expect(arr.predicciones.first.frecuencia, 4);
 
     final li = r(MetodoPrediccion.izquierdo, 2);
-    expect(li.predicciones.first.fijo, 53);
-    expect(li.predicciones.first.frecuencia, 3);
+    expect(li.entrada, <int>[60, 14]);
+    expect(li.observaciones, 12);
+    expect(li.predicciones.first.fijo, 93);
+    expect(li.predicciones.first.frecuencia, 4);
 
-    expect(r(MetodoPrediccion.derecho, 2).vacio, isTrue);
+    final ld = r(MetodoPrediccion.derecho, 2);
+    expect(ld.entrada, <int>[90, 63]);
+    expect(ld.vacio, isTrue);
   });
 }

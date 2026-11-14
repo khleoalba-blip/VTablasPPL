@@ -9,6 +9,7 @@ import '../models/sorteo.dart';
 /// - `derecho` (LD): salto de 6.
 enum MetodoPrediccion {
   horario('Por horario', 'EH', 1),
+  estado('Por estado', 'EST', 1),
   arriba('Hacia arriba', 'ARR', 7),
   izquierdo('Lateral izquierdo', 'LI', 8),
   derecho('Lateral derecho', 'LD', 6);
@@ -18,6 +19,8 @@ enum MetodoPrediccion {
   final String nombre;
   final String sigla;
   final int paso;
+
+  bool get esPorEstado => this == MetodoPrediccion.estado;
 }
 
 class PrediccionFijo {
@@ -108,6 +111,7 @@ class Convergencia {
     required this.ordenUltimo,
     required this.reciente,
     required this.registrosTurno,
+    required this.registrosEstado,
   });
 
   final List<FijoConvergido> top;
@@ -122,8 +126,9 @@ class Convergencia {
   /// Últimos fijos del turno elegido, para el patrón de colores.
   final List<int> reciente;
 
-  /// Sorteos del turno usados por todos los métodos.
+  /// Sorteos del turno y del estado disponibles para los métodos.
   final int registrosTurno;
+  final int registrosEstado;
 
   bool get vacio => top.isEmpty;
 }
@@ -143,14 +148,7 @@ class MotorPrediccion {
     List<int> tamanios = tamaniosPorDefecto,
   }) {
     final porTurno = _entradasTurno(estado, turno);
-
-    // La secuencia de entrada sale siempre del turno elegido (los últimos 4
-    // sorteos), y la misma se usa para los cinco métodos, igual que en la app
-    // original.
-    final desde = porTurno.length > 4 ? porTurno.length - 4 : 0;
-    final valores = <int>[
-      for (var i = desde; i < porTurno.length; i++) porTurno[i].fijo,
-    ];
+    final porEstado = _entradasEstado(estado);
 
     final acumulado = <int, int>{};
     final resultados = <ResultadoMetodo>[];
@@ -158,17 +156,19 @@ class MotorPrediccion {
     var combinaciones = 0;
 
     for (final metodo in MetodoPrediccion.values) {
-      if (porTurno.isEmpty) break;
+      final lista = metodo.esPorEstado ? porEstado : porTurno;
+      if (lista.isEmpty) continue;
 
+      // Cada método toma su propia secuencia: los últimos valores de SU
+      // columna, separados por su paso y terminando un paso antes del
+      // sorteo objetivo.
       for (final tamanio in tamanios) {
-        if (valores.length < tamanio) continue;
+        if (lista.length < tamanio * metodo.paso) continue;
         combinaciones++;
 
-        final secuencia = valores.sublist(valores.length - tamanio);
         final resultado = _buscar(
           metodo: metodo,
-          historico: porTurno,
-          secuencia: secuencia,
+          historico: lista,
           tamanio: tamanio,
           turnoObjetivo: turno,
         );
@@ -217,6 +217,7 @@ class MotorPrediccion {
           .map((e) => e.fijo)
           .toList(),
       registrosTurno: porTurno.length,
+      registrosEstado: porEstado.length,
     );
   }
 
@@ -232,25 +233,37 @@ class MotorPrediccion {
     ];
   }
 
+  List<_Entrada> _entradasEstado(String estado) {
+    return <_Entrada>[
+      for (final sorteo in datos)
+        if (sorteo.state == estado && sorteo.fijos.isNotEmpty)
+          _Entrada.deSorteo(sorteo),
+    ];
+  }
+
   ResultadoMetodo _buscar({
     required MetodoPrediccion metodo,
     required List<_Entrada> historico,
-    required List<int> secuencia,
     required int tamanio,
     required String turnoObjetivo,
   }) {
-    final minimo = tamanio * metodo.paso + 1;
-    if (historico.length < minimo || secuencia.length < tamanio) {
+    if (historico.length < tamanio * metodo.paso) {
       return ResultadoMetodo(
         metodo: metodo,
         tamanio: tamanio,
-        entrada: secuencia,
+        entrada: const <int>[],
         observaciones: 0,
         predicciones: const <PrediccionFijo>[],
         error: 'Sin datos suficientes',
       );
     }
 
+    // Secuencia propia del método: últimas `tamanio` posiciones separadas por
+    // su paso, terminando un paso antes del sorteo objetivo.
+    final secuencia = <int>[
+      for (var j = 0; j < tamanio; j++)
+        historico[historico.length - (tamanio - j) * metodo.paso].fijo,
+    ];
     final invertida = secuencia.reversed.toList();
 
     final conteo = <int, int>{};

@@ -282,43 +282,40 @@ la app de referencia (Biblia FFG).
 | Método | Sigla | Qué compara |
 |---|---|---|
 | Por horario | EH | Sorteos consecutivos del turno elegido |
+| Por estado | EST | Todos los turnos del estado en orden cronológico |
 | Hacia arriba | ARR | Mismo turno con salto de 7 (misma fecha de la semana siguiente) |
 | Lateral izquierdo | LI | Salto de 8 |
 | Lateral derecho | LD | Salto de 6 |
 
-Todos trabajan **solo con los sorteos del estado y turno seleccionados** (por
-ejemplo FL Midday), sin mezclar otros turnos.
+**Cada método toma la secuencia de su propia columna**: los últimos valores
+separados por su paso y terminando un paso antes del sorteo objetivo. Con FL
+Midday y secuencia de 2, EH usa los dos últimos sorteos del turno, ARR los que
+están a 14 y 7 sorteos, LI a 16 y 8, LD a 12 y 6, y EST los dos últimos de la
+línea completa del estado.
 
 Cada método se ejecuta con **las tres secuencias (4, 3 y 2)** y sus pesos se
-suman; la secuencia de entrada sale siempre de los **últimos 4 sorteos del turno
-elegido**. Siempre con `vire = No` y `modo = normal`:
+suman. Siempre con `vire = No` y `modo = normal`:
 
-1. Se toman los últimos 4 fijos del turno y se recortan a 4, 3 o 2 según la corrida.
+1. Se toma la secuencia propia del método en su columna (4, 3 o 2 valores).
 2. Se busca esa secuencia (o su invertida) en el historial según el salto del método.
 3. Se pondera cada aparición: **3** si es de 2023 en adelante, **2** desde 2015, **1** antes;
    y suma 1 cuando el sorteo predicho es del mismo turno.
 4. Se descartan los fijos que ya forman parte de la secuencia.
 
-Los pesos de las 12 corridas se suman por fijo: de ahí sale el **top 10**,
+Los pesos de las 15 corridas se suman por fijo: de ahí sale el **top 10**,
 la **decena** y el **terminal** con más peso. La pantalla muestra además el
-detalle por método y un patrón de colores de los últimos 20 sorteos.
+detalle por método (con la secuencia numérica usada) y un patrón de colores de
+los últimos 20 sorteos.
 
 El motor se verificó contra los scripts Python del proyecto con la misma base:
 para FL Midday devuelve exactamente los mismos fijos, frecuencias y
 observaciones.
 
 La pantalla muestra arriba el **objetivo** («próximo Florida Midday», después del
-último sorteo) y cuántos sorteos se usaron: todo el historial filtrado del turno
-y del estado, sin ventana de tiempo. Debajo, el top 10 de la convergencia y una
+último sorteo) y cuántos sorteos se usaron: todo el historial del turno y del
+estado, sin ventana de tiempo. Debajo, el top 10 de la convergencia y una
 tarjeta con el **resultado de cada modelo** (secuencia usada, observaciones y sus
 mejores fijos), además del detalle por tamaño.
-
-**Historial**: al pulsar «Guardar», la predicción queda registrada con el último
-sorteo analizado. Cuando llega el sorteo siguiente, la app compara su fijo con el
-top guardado y marca **ACIERTO**, **FALLO** o **PENDIENTE**.
-
-Los umbrales y saltos se ajustan en `lib/logic/prediccion.dart`
-(`MetodoPrediccion.paso` y `_peso`).
 
 ### Colores y patrones
 
@@ -332,28 +329,6 @@ con dos partes:
   posición (centena, decena y terminal con números; decena y terminal con fijos),
   rotaciones de tres colores más repetidas y el listado de repeticiones cíclicas
   a 3 o 7 días. Incluye una leyenda que asocia cada color con sus dígitos.
-
-### Historial
-
-Cuatro vistas dentro de la misma pestaña:
-
-| Vista | Contenido |
-|---|---|
-| **Hoy** | Resultados del último día de la base, con iconos de lotería, turno y dígitos |
-| **Mes** | Selector de año y mes con la lista de sorteos, también con iconos |
-| **Predicciones** | Predicciones guardadas con su resultado (ACIERTO / FALLO / PENDIENTE) |
-| **Extras** | Adivinanza lúdica, charada por número y por palabra, cadena de charada y las siete secciones de adivinanzas |
-
-Los extras usan los datos reales del proyecto: 4.524 palabras de charada, 100 cadenas
-y los textos de pronóstico, número de la suerte, Coti Chiquita, Los Pasos, Miami Fla
-y otras adivinanzas. Cada sección tiene su **botón de actualizar** (y hay un
-«Actualizar todas») que descarga la página de bolitadivinanza.com y guarda la
-copia nueva en el almacenamiento local, igual que los scripts del proyecto.
-
-Las siete secciones se abren en una pantalla propia con tarjetas (título,
-resumen e imagen cuando existe). El **número de la suerte** descarga y muestra la
-imagen que publica el sitio, y se guarda en el dispositivo para verla sin
-conexión.
 
 ---
 
