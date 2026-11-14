@@ -124,6 +124,14 @@ class MotorPrediccion {
     final porTurno = _entradasTurno(estado, turno);
     final porEstado = _entradasEstado(estado);
 
+    // La secuencia de entrada sale siempre del turno elegido (los últimos 4
+    // sorteos), y la misma se usa para los cinco métodos, igual que en la app
+    // original.
+    final desde = porTurno.length > 4 ? porTurno.length - 4 : 0;
+    final valores = <int>[
+      for (var i = desde; i < porTurno.length; i++) porTurno[i].fijo,
+    ];
+
     final acumulado = <int, int>{};
     final resultados = <ResultadoMetodo>[];
     var total = 0;
@@ -133,32 +141,26 @@ class MotorPrediccion {
       final lista = metodo.esPorEstado ? porEstado : porTurno;
       if (lista.isEmpty) continue;
 
-      // Se prueba de mayor a menor y se usa la primera longitud que tenga
-      // coincidencias: 4 → 3 → 2 (nunca menos de 2).
-      ResultadoMetodo? elegido;
       for (final tamanio in tamanios) {
+        if (valores.length < tamanio) continue;
+        combinaciones++;
+
+        final secuencia = valores.sublist(valores.length - tamanio);
         final resultado = _buscar(
           metodo: metodo,
           historico: lista,
+          secuencia: secuencia,
           tamanio: tamanio,
           turnoObjetivo: turno,
         );
-        if (!resultado.vacio) {
-          elegido = resultado;
-          break;
+        resultados.add(resultado);
+        if (resultado.vacio) continue;
+
+        for (final prediccion in resultado.predicciones) {
+          acumulado[prediccion.fijo] =
+              (acumulado[prediccion.fijo] ?? 0) + prediccion.frecuencia;
+          total += prediccion.frecuencia;
         }
-        elegido ??= resultado;
-      }
-      if (elegido == null) continue;
-
-      resultados.add(elegido);
-      if (elegido.vacio) continue;
-      combinaciones++;
-
-      for (final prediccion in elegido.predicciones) {
-        acumulado[prediccion.fijo] =
-            (acumulado[prediccion.fijo] ?? 0) + prediccion.frecuencia;
-        total += prediccion.frecuencia;
       }
     }
 
@@ -221,25 +223,22 @@ class MotorPrediccion {
   ResultadoMetodo _buscar({
     required MetodoPrediccion metodo,
     required List<_Entrada> historico,
+    required List<int> secuencia,
     required int tamanio,
     required String turnoObjetivo,
   }) {
     final minimo = tamanio * metodo.paso + 1;
-    if (historico.length < minimo) {
+    if (historico.length < minimo || secuencia.length < tamanio) {
       return ResultadoMetodo(
         metodo: metodo,
         tamanio: tamanio,
-        entrada: const <int>[],
+        entrada: secuencia,
         observaciones: 0,
         predicciones: const <PrediccionFijo>[],
         error: 'Sin datos suficientes',
       );
     }
 
-    final secuencia = <int>[
-      for (var i = historico.length - tamanio; i < historico.length; i++)
-        historico[i].fijo,
-    ];
     final invertida = secuencia.reversed.toList();
 
     final conteo = <int, int>{};
@@ -289,11 +288,17 @@ class MotorPrediccion {
       );
     }
 
-    final predicciones = conteo.entries.toList()
-      ..sort((a, b) {
-        final cmp = b.value.compareTo(a.value);
-        return cmp != 0 ? cmp : a.key.compareTo(b.key);
-      });
+    // Se conserva el orden de aparición para desempatar (igual que Python).
+    final entradas = conteo.entries.toList();
+    final orden = <int, int>{};
+    for (var i = 0; i < entradas.length; i++) {
+      orden[entradas[i].key] = i;
+    }
+    entradas.sort((a, b) {
+      final cmp = b.value.compareTo(a.value);
+      if (cmp != 0) return cmp;
+      return (orden[a.key] ?? 0).compareTo(orden[b.key] ?? 0);
+    });
 
     return ResultadoMetodo(
       metodo: metodo,
@@ -301,7 +306,7 @@ class MotorPrediccion {
       entrada: secuencia,
       observaciones: total,
       predicciones: <PrediccionFijo>[
-        for (final e in predicciones)
+        for (final e in entradas)
           PrediccionFijo(
             fijo: e.key,
             frecuencia: e.value,

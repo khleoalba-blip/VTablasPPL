@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 
+import '../core/constants.dart';
 import '../data/actualizador.dart';
 import '../data/repositorio.dart';
 import '../data/scraper.dart';
@@ -47,6 +49,7 @@ class AppState extends ChangeNotifier {
   String _firmaTabla = '';
   String? _ultimaFecha;
   int _reglasVersion = 0;
+  Timer? _guardadoFiltros;
 
   // --- getters -------------------------------------------------------------
 
@@ -124,6 +127,7 @@ class AppState extends ChangeNotifier {
       _reindexar();
 
       _anio = _anioPorDefecto();
+      await _cargarFiltros();
       _error = null;
     } catch (e) {
       _error = 'No se pudo cargar la base local: $e';
@@ -162,8 +166,7 @@ class AppState extends ChangeNotifier {
     _invalidar();
   }
 
-  /// Año que se muestra al abrir: el más reciente con datos suficientes.
-  ///
+  /// Año que se muestra al abrir: el más reciente con datos suficientes.  ///
   /// La base suele terminar a mitad de año, así que un año con solo unas
   /// semanas de sorteos dejaría la tabla casi vacía en el primer arranque.
   String? _anioPorDefecto() {
@@ -186,6 +189,7 @@ class AppState extends ChangeNotifier {
     if (_anio == valor) return;
     _anio = valor;
     _invalidar();
+    _persistirFiltros();
     notifyListeners();
   }
 
@@ -193,6 +197,7 @@ class AppState extends ChangeNotifier {
     if (_mes == valor) return;
     _mes = valor;
     _invalidar();
+    _persistirFiltros();
     notifyListeners();
   }
 
@@ -200,6 +205,7 @@ class AppState extends ChangeNotifier {
     if (_estado == valor) return;
     _estado = valor;
     _invalidar();
+    _persistirFiltros();
     notifyListeners();
   }
 
@@ -207,6 +213,7 @@ class AppState extends ChangeNotifier {
     if (_vista == valor) return;
     _vista = valor;
     _invalidar();
+    _persistirFiltros();
     notifyListeners();
   }
 
@@ -214,6 +221,7 @@ class AppState extends ChangeNotifier {
     final nuevo = valor.clamp(0.6, 2.0);
     if ((_zoom - nuevo).abs() < 0.001) return;
     _zoom = nuevo;
+    _persistirFiltros();
     notifyListeners();
   }
 
@@ -314,8 +322,52 @@ class AppState extends ChangeNotifier {
     _firmaTabla = '';
   }
 
+  Future<void> _cargarFiltros() async {
+    Map<String, dynamic>? guardado;
+    try {
+      guardado = await _repo.cargarFiltros();
+    } catch (_) {
+      return;
+    }
+    if (guardado == null) return;
+
+    final anio = guardado['anio'];
+    if (anio is String && _aniosTexto.contains(anio)) _anio = anio;
+
+    final mes = guardado['mes'];
+    if (mes is int && mes >= 1 && mes <= 12) _mes = mes;
+
+    final estado = guardado['estado'];
+    if (estado is String && kEstados.contains(estado)) _estado = estado;
+
+    final vista = guardado['vista'];
+    if (vista is int && (vista == 0 || vista == 1)) _vista = vista;
+
+    final zoom = guardado['zoom'];
+    if (zoom is num && zoom >= 0.6 && zoom <= 2.0) {
+      _zoom = zoom.toDouble();
+    }
+
+    _invalidar();
+  }
+
+  /// Guarda el filtro con un pequeño retardo (el zoom cambia muchas veces).
+  void _persistirFiltros() {
+    _guardadoFiltros?.cancel();
+    _guardadoFiltros = Timer(const Duration(milliseconds: 400), () {
+      _repo.guardarFiltros(<String, dynamic>{
+        'anio': _anio,
+        'mes': _mes,
+        'estado': _estado,
+        'vista': _vista,
+        'zoom': _zoom,
+      });
+    });
+  }
+
   @override
   void dispose() {
+    _guardadoFiltros?.cancel();
     _scraper.cerrar();
     super.dispose();
   }

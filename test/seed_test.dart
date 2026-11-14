@@ -54,7 +54,7 @@ void main() {
 
     expect(convergencia.top, isNotEmpty);
     expect(convergencia.combinaciones, greaterThan(0));
-    expect(convergencia.combinaciones, lessThanOrEqualTo(5));
+    expect(convergencia.combinaciones, lessThanOrEqualTo(15));
     // Con el bucle O(n²) de la versión anterior esto tardaba minutos.
     expect(reloj.elapsedMilliseconds, lessThan(5000));
   });

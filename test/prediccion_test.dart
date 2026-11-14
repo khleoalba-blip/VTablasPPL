@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+import 'package:vtablasppl/data/parser_sorteos.dart';
 import 'package:vtablasppl/data/repositorio.dart';
 import 'package:vtablasppl/logic/prediccion.dart';
 import 'package:vtablasppl/models/prediccion_guardada.dart';
@@ -43,6 +45,12 @@ class _RepoFalso extends Repositorio {
   Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {
     guardadas = historial;
   }
+  @override
+  Future<Map<String, dynamic>?> cargarFiltros() async => null;
+
+  @override
+  Future<void> guardarFiltros(Map<String, dynamic> datos) async {}
+
 }
 
 void main() {
@@ -95,8 +103,7 @@ void main() {
   });
 
   testWidgets('la pestaña Predicción converge y guarda historial',
-      (tester) async {
-    tester.view.physicalSize = const Size(360, 740);
+      (tester) async {    tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -161,5 +168,54 @@ void main() {
 
     expect(estado.historial.length, 1);
     expect(repo.guardadas.length, 1);
+  });
+
+  test('paridad con el código Python original (FL Midday)', () {
+    final datos = parsearSorteos(
+      File('assets/data/sorteos_seed.json').readAsStringSync(),
+    );
+    final convergencia =
+        MotorPrediccion(datos: datos).calcular(estado: 'FL', turno: 'M');
+
+    ResultadoMetodo r(MetodoPrediccion metodo, int tamanio) =>
+        convergencia.metodos.firstWhere(
+          (x) => x.metodo == metodo && x.tamanio == tamanio,
+        );
+
+    expect(convergencia.combinaciones, 15);
+
+    // Con la misma data, el script original no encuentra coincidencias con
+    // secuencias de 4 ni de 3 en ninguno de los cinco métodos.
+    for (final metodo in MetodoPrediccion.values) {
+      expect(r(metodo, 4).vacio, isTrue, reason: '4 · ${metodo.sigla}');
+      expect(r(metodo, 3).vacio, isTrue, reason: '3 · ${metodo.sigla}');
+    }
+
+    final eh = r(MetodoPrediccion.horario, 2);
+    expect(eh.entrada, <int>[3, 61]);
+    expect(eh.observaciones, 7);
+    expect(eh.predicciones[0].fijo, 2);
+    expect(eh.predicciones[0].frecuencia, 4);
+    expect(eh.predicciones[1].fijo, 33);
+    expect(eh.predicciones[1].frecuencia, 3);
+
+    final est = r(MetodoPrediccion.estado, 2);
+    expect(est.entrada, <int>[3, 61]);
+    expect(est.observaciones, 9);
+    expect(
+      est.predicciones.take(3).map((p) => p.fijo).toList(),
+      <int>[31, 45, 82],
+    );
+    expect(est.predicciones.first.frecuencia, 2);
+
+    final arr = r(MetodoPrediccion.arriba, 2);
+    expect(arr.predicciones.first.fijo, 48);
+    expect(arr.predicciones.first.frecuencia, 3);
+
+    final li = r(MetodoPrediccion.izquierdo, 2);
+    expect(li.predicciones.first.fijo, 53);
+    expect(li.predicciones.first.frecuencia, 3);
+
+    expect(r(MetodoPrediccion.derecho, 2).vacio, isTrue);
   });
 }

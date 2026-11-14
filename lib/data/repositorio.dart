@@ -19,6 +19,7 @@ class Repositorio {
   static const String archivoDatos = 'sorteos_unificados_con_fijos.json';
   static const String archivoReglas = 'reglas_color.json';
   static const String archivoHistorial = 'historial_predicciones.json';
+  static const String archivoFiltros = 'filtros_tabla.json';
 
   /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
   /// para que las instalaciones existentes la vuelvan a fusionar.
@@ -134,6 +135,24 @@ class Repositorio {
     await archivo.writeAsString(
       jsonEncode(historial.map((p) => p.toJson()).toList()),
     );
+  }
+
+  Future<Map<String, dynamic>?> cargarFiltros() async {
+    try {
+      final archivo = await _archivo(archivoFiltros);
+      if (!await archivo.exists()) return null;
+      final crudo = await archivo.readAsString();
+      if (crudo.trim().isEmpty) return null;
+      final datos = jsonDecode(crudo);
+      return datos is Map ? Map<String, dynamic>.from(datos) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> guardarFiltros(Map<String, dynamic> datos) async {
+    final archivo = await _archivo(archivoFiltros);
+    await archivo.writeAsString(jsonEncode(datos));
   }
 }
 

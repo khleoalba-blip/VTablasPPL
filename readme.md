@@ -14,7 +14,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 
 | Pestaña | Contenido |
 |---|---|
-| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
+| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
 | **Predicción** | Convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2; top 10, decena y terminal dominantes, detalle por método y patrón de colores. |
 | **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
@@ -287,20 +287,24 @@ la app de referencia (Biblia FFG).
 | Lateral izquierdo | LI | Salto de 8 |
 | Lateral derecho | LD | Salto de 6 |
 
-Cada método prueba la secuencia de **4**, luego la de **3** y por último la de **2**,
-y se queda con la primera que tenga coincidencias (nunca baja de 2). Siempre con
-`vire = No` y `modo = normal`:
+Cada método se ejecuta con **las tres secuencias (4, 3 y 2)** y sus pesos se
+suman; la secuencia de entrada sale siempre de los **últimos 4 sorteos del turno
+elegido** y se comparte entre los cinco métodos, igual que en la app original.
+Siempre con `vire = No` y `modo = normal`:
 
-1. Toma los últimos N fijos del turno elegido como secuencia de entrada.
-2. Busca esa secuencia (o su invertida) en el historial según el salto del método.
-3. Pondera cada aparición: **3** si es de 2023 en adelante, **2** desde 2015, **1** antes;
+1. Se toman los últimos 4 fijos del turno y se recortan a 4, 3 o 2 según la corrida.
+2. Se busca esa secuencia (o su invertida) en el historial según el salto del método.
+3. Se pondera cada aparición: **3** si es de 2023 en adelante, **2** desde 2015, **1** antes;
    y suma 1 cuando el sorteo predicho es del mismo turno.
-4. Descarta los fijos que ya forman parte de la secuencia.
+4. Se descartan los fijos que ya forman parte de la secuencia.
 
-Los pesos de los cinco métodos se suman por fijo: de ahí sale el **top 10**,
+Los pesos de las 15 corridas se suman por fijo: de ahí sale el **top 10**,
 la **decena** y el **terminal** con más peso. La pantalla muestra además el
-detalle por método (con la longitud usada) y un patrón de colores de los últimos
-20 sorteos.
+detalle por método y un patrón de colores de los últimos 20 sorteos.
+
+El motor se verificó contra los scripts Python del proyecto con la misma base:
+para FL Midday devuelve exactamente los mismos fijos, frecuencias y
+observaciones.
 
 **Historial**: al pulsar «Guardar», la predicción queda registrada con el último
 sorteo analizado. Cuando llega el sorteo siguiente, la app compara su fijo con el

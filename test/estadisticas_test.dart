@@ -57,6 +57,12 @@ class _RepoFalso extends Repositorio {
   @override
   Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {}
 
+  @override
+  Future<Map<String, dynamic>?> cargarFiltros() async => null;
+
+  @override
+  Future<void> guardarFiltros(Map<String, dynamic> datos) async {}
+
 }
 
 void main() {

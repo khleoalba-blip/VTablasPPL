@@ -33,6 +33,12 @@ class _RepoFalso extends Repositorio {
   @override
   Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {}
 
+  @override
+  Future<Map<String, dynamic>?> cargarFiltros() async => null;
+
+  @override
+  Future<void> guardarFiltros(Map<String, dynamic> datos) async {}
+
 }
 
 /// Dos loterías en el mismo año, con un fijo repetido (`23`) para poder
