@@ -25,6 +25,9 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -50,7 +53,17 @@ jobs:
           echo "Versión detectada: v$VERSION"
 
       - name: Build APK
-        run: flutter build apk --release --split-per-abi
+        run: |
+          # Maven Central responde 429 con frecuencia desde los runners:
+          # un segundo intento con la caché ya tibia suele pasar.
+          for intento in 1 2; do
+            if flutter build apk --release --split-per-abi; then
+              exit 0
+            fi
+            echo "Intento $intento falló; reintentando en 45 s..."
+            sleep 45
+          done
+          exit 1
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

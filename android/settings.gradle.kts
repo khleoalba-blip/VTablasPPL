@@ -12,7 +12,10 @@ pluginManagement {
 
     repositories {
         google()
+        // Espejo de Maven Central en Google Cloud: evita el 429 de repo.maven.apache.org
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
         mavenCentral()
+        maven("https://maven.aliyun.com/repository/public")
         gradlePluginPortal()
     }
 }

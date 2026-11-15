@@ -1,6 +1,18 @@
+val espejoCentral = "https://maven-central.storage-download.googleapis.com/maven2"
+
 allprojects {
+    // Los plugins (path_provider_android, etc.) resuelven su propio buildscript:
+    // se les añaden los mismos espejos para no depender de repo.maven.apache.org
+    buildscript {
+        repositories {
+            google()
+            maven(espejoCentral)
+            mavenCentral()
+        }
+    }
     repositories {
         google()
+        maven(espejoCentral)
         mavenCentral()
     }
 }
