@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../logic/rendimiento.dart';
+import '../state/app_state.dart';
 
 /// Guía de la app: qué significa cada columna, cómo se leen las alertas y
 /// qué se ha medido de verdad. También muestra la versión y el autor.
 class AyudaPage extends StatelessWidget {
-  const AyudaPage({super.key});
+  const AyudaPage({super.key, this.state});
+
+  final AppState? state;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +28,11 @@ class AyudaPage extends StatelessWidget {
           const SizedBox(height: 10),
           _rendimiento(),
           const SizedBox(height: 10),
+          _notificaciones(),
+          const SizedBox(height: 10),
           _acerca(),
+          const SizedBox(height: 10),
+          _legal(),
         ],
       ),
     );
@@ -362,21 +369,13 @@ class AyudaPage extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  'Y',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/icon/icono_app.png',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(width: 12),
@@ -417,6 +416,86 @@ class AyudaPage extends StatelessWidget {
               fontSize: 10.5,
               height: 1.4,
               color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _notificaciones() {
+    final total = state?.alertas.length ?? 0;
+
+    return _tarjeta(
+      titulo: 'Notificaciones',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            total == 0
+                ? 'No hay alertas guardadas.'
+                : 'Tienes $total alertas guardadas. Al abrir la campana se '
+                    'marcan como leídas; desde el panel puedes limpiarlas todas.',
+            style: const TextStyle(fontSize: 11.5, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: state == null || total == 0
+                  ? null
+                  : () async {
+                      await state!.vaciarAlertas();
+                      await state!.marcarAlertasLeidas();
+                    },
+              icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+              label: const Text('Limpiar panel de notificaciones'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legal() {
+    return _tarjeta(
+      titulo: 'Aviso legal',
+      hijo: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'VTablasPPL es una herramienta de consulta y análisis estadístico '
+            'sin ánimo de lucro. No está afiliada, patrocinada ni avalada por '
+            'las loterías estatales, sus operadores ni sus proveedores de datos.',
+            style: TextStyle(fontSize: 11, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La app no vende boletos, no procesa apuestas y no garantiza '
+            'premios. Cada sorteo es independiente de los anteriores: los '
+            'porcentajes y predicciones son referencias históricas, no promesas '
+            'de resultado. Cualquier decisión de juego es responsabilidad '
+            'exclusiva del usuario.',
+            style: TextStyle(fontSize: 11, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Los datos se muestran tal cual llegan de las fuentes públicas y '
+            'pueden contener errores, retrasos o interrupciones. Verifica '
+            'siempre los resultados en el canal oficial antes de reclamar un '
+            'premio.',
+            style: TextStyle(fontSize: 11, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'El juego puede causar adicción. Si decides jugar, hazlo con '
+            'moderación y solo si eres mayor de 18 años. Prohibida su '
+            'distribución a menores.',
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFFB45309),
             ),
           ),
         ],

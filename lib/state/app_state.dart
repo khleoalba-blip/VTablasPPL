@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   Map<String, int> _conteoPorEstado = <String, int>{};
   List<ReglaColor> _reglas = <ReglaColor>[];
   List<PrediccionGuardada> _historial = <PrediccionGuardada>[];
+  DateTime? _ultimaLecturaAlertas;
   ColorEngine _motor = ColorEngine(const <ReglaColor>[]);
 
   bool _cargando = true;
@@ -122,6 +123,9 @@ class AppState extends ChangeNotifier {
       _reglasVersion++;
 
       _historial = await _repo.cargarHistorial();
+    // La marca de leídas se carga aparte: si el almacenamiento no responde,
+    // no debe bloquear el arranque de la app.
+    _cargarMarcaAlertas();
 
       _datos = await _repo.cargarDatos();
       _reindexar();
@@ -296,6 +300,52 @@ class AppState extends ChangeNotifier {
     _historial = <PrediccionGuardada>[
       for (final prediccion in _historial)
         if (prediccion.fecha != fecha) prediccion,
+    ];
+    await _repo.guardarHistorial(_historial);
+    notifyListeners();
+  }
+
+  DateTime? get ultimaLecturaAlertas => _ultimaLecturaAlertas;
+
+  Future<void> _cargarMarcaAlertas() async {
+    try {
+      final marca = await _repo.cargarUltimaLecturaAlertas();
+      if (marca != null) {
+        _ultimaLecturaAlertas = marca;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Sin marca guardada, todo cuenta como no leído.
+    }
+  }
+
+  /// Alertas que llegaron después de la última vez que se abrió el panel.
+  int get alertasNoLeidas {
+    final desde = _ultimaLecturaAlertas;
+    if (desde == null) return alertas.length;
+    var total = 0;
+    for (final alerta in alertas) {
+      final fecha = DateTime.tryParse(alerta.fecha);
+      if (fecha == null || fecha.isAfter(desde)) total++;
+    }
+    return total;
+  }
+
+  Future<void> marcarAlertasLeidas() async {
+    _ultimaLecturaAlertas = DateTime.now();
+    try {
+      await _repo.guardarUltimaLecturaAlertas(_ultimaLecturaAlertas!);
+    } catch (_) {
+      // Si no se puede guardar, al menos la sesión queda marcada.
+    }
+    notifyListeners();
+  }
+
+  /// Quita del historial las predicciones que se guardaron por una alerta.
+  Future<void> vaciarAlertas() async {
+    _historial = <PrediccionGuardada>[
+      for (final prediccion in _historial)
+        if (prediccion.motivo == null) prediccion,
     ];
     await _repo.guardarHistorial(_historial);
     notifyListeners();

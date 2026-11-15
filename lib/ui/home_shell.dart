@@ -97,7 +97,7 @@ class _HomeShellState extends State<HomeShell> {
                 tooltip: 'Ayuda',
                 icon: const Icon(Icons.help_outline),
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AyudaPage()),
+                  MaterialPageRoute<void>(builder: (_) => AyudaPage(state: state)),
                 ),
               ),
               IconButton(

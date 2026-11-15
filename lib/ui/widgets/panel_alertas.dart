@@ -12,11 +12,14 @@ class CampanaAlertas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = state.alertas.length;
+    final total = state.alertasNoLeidas;
 
     return IconButton(
       tooltip: 'Notificaciones',
-      onPressed: () => mostrarPanelAlertas(context, state),
+      onPressed: () {
+        mostrarPanelAlertas(context, state);
+        state.marcarAlertasLeidas();
+      },
       icon: Badge(
         isLabelVisible: total > 0,
         label: Text(total > 9 ? '9+' : '$total'),
@@ -83,7 +86,30 @@ class _PanelAlertas extends StatelessWidget {
                   'el resultado del sorteo.',
                   style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    TextButton.icon(
+                      onPressed: lista.isEmpty
+                          ? null
+                          : () => state.marcarAlertasLeidas(),
+                      icon: const Icon(Icons.done_all, size: 17),
+                      label: const Text('Marcar leídas'),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: lista.isEmpty
+                          ? null
+                          : () => _confirmarVaciar(context),
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                      label: const Text('Limpiar panel'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 if (lista.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 30),
@@ -103,6 +129,33 @@ class _PanelAlertas extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _confirmarVaciar(BuildContext context) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('Limpiar notificaciones'),
+        content: const Text(
+          'Se quitarán del historial las predicciones que se guardaron solas '
+          'por una alerta. Las que guardaste a mano no se tocan.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogo).pop(true),
+            child: const Text('Limpiar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado == true) {
+      await state.vaciarAlertas();
+      await state.marcarAlertasLeidas();
+    }
   }
 
   Widget _fila(BuildContext context, PrediccionGuardada alerta) {

@@ -149,6 +149,16 @@ class _PrediccionPageState extends State<PrediccionPage> {
         '${c.alertas.map((a) => a.titulo).join(';')}';
     if (!_guardadas.add(firma)) return;
 
+    // Si ya hay una predicción de este mismo sorteo en el historial, no se
+    // vuelve a agregar al entrar de nuevo a la pestaña.
+    final yaGuardada = widget.state.historial.any(
+      (p) =>
+          p.estado == _estado &&
+          p.turno == _turno &&
+          p.ordenUltimo == c.ordenUltimo,
+    );
+    if (yaGuardada) return;
+
     await widget.state.registrarPrediccion(
       PrediccionGuardada(
         fecha: DateTime.now().toIso8601String(),

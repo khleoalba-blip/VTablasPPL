@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show compute;
@@ -20,6 +20,7 @@ class Repositorio {
   static const String archivoReglas = 'reglas_color.json';
   static const String archivoHistorial = 'historial_predicciones.json';
   static const String archivoFiltros = 'filtros_tabla.json';
+  static const String archivoAlertas = 'alertas_leidas.json';
 
   /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
   /// para que las instalaciones existentes la vuelvan a fusionar.
@@ -153,6 +154,27 @@ class Repositorio {
   Future<void> guardarFiltros(Map<String, dynamic> datos) async {
     final archivo = await _archivo(archivoFiltros);
     await archivo.writeAsString(jsonEncode(datos));
+  }
+
+  Future<DateTime?> cargarUltimaLecturaAlertas() async {
+    try {
+      final archivo = await _archivo(archivoAlertas);
+      if (!await archivo.exists()) return null;
+      final datos = jsonDecode(await archivo.readAsString());
+      if (datos is Map && datos['iso'] is String) {
+        return DateTime.tryParse(datos['iso'] as String);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> guardarUltimaLecturaAlertas(DateTime fecha) async {
+    final archivo = await _archivo(archivoAlertas);
+    await archivo.writeAsString(jsonEncode(<String, String>{
+      'iso': fecha.toIso8601String(),
+    }));
   }
 }
 

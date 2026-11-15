@@ -86,6 +86,27 @@ void main() {
     expect(repo.guardadas.length, 1);
   });
 
+  test('la campana deja de marcar cuando se leen las alertas', () async {
+    final repo = _RepoFalso();
+    final estado = AppState(repo);
+    await estado.init();
+
+    await estado.registrarPrediccion(_prediccion('2026-05-11T10:00:00'));
+    await estado.registrarPrediccion(
+      _prediccion('2026-05-12T10:00:00', motivo: 'Serie sugerida 10-19'),
+    );
+
+    expect(estado.alertas.length, 1);
+    expect(estado.alertasNoLeidas, 1);
+
+    await estado.marcarAlertasLeidas();
+    expect(estado.alertasNoLeidas, 0);
+
+    await estado.vaciarAlertas();
+    expect(estado.alertas, isEmpty);
+    expect(estado.historial.length, 1);
+  });
+
   testWidgets('la ayuda muestra versión, autor y glosario', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;

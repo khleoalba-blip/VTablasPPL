@@ -51,6 +51,12 @@ class _DatosPageState extends State<DatosPage> {
           'Listo · ${resultado.datos.length} registros · '
           '${resultado.nuevos} nuevos · ${resultado.reemplazos} reemplazos',
         );
+        if (resultado.alternativos > 0) {
+          _log.add(
+            '${resultado.alternativos} sorteo(s) completados por la fuente '
+            'alternativa: ${resultado.completados.join(', ')}',
+          );
+        }
         if (resultado.fallos.isNotEmpty) {
           _log.add(
             'Algunas secciones no se actualizaron: '
