@@ -253,9 +253,16 @@ Secciones:
 | Fijos críticos | Fijos con DC ≥ 50 %, ordenados por riesgo |
 
 Todas las tablas comparten las mismas columnas: **Frec** (veces), **Atr.**
-(atraso actual), **Máx** (atraso máximo), **Prom** (atraso promedio), **DC** y
-**Estado**. Las de puntaje añaden **Punt.**; si la pantalla es muy angosta, la
-tabla se desplaza en horizontal.
+(atraso actual), **Máx** (atraso máximo), **Med.** (mediana real de sus saltos),
+**DC** y **Estado**. La tabla de posiciones añade **Próx.**, la estimación de en
+cuántos sorteos podría aparecer, y las de puntaje añaden **Punt.**
+
+El atraso promedio se eliminó porque no aporta: la espera es geométrica y sin
+memoria. En su lugar se usan los **percentiles empíricos de los saltos** de cada
+dígito o fijo (mediana, P80, P95) y la **mediana restante** de los casos que
+superaron el atraso actual. Cuando el atraso alcanza el P80 el dígito se marca
+con ⚡ como **fulminante**; si supera el P95 queda **vencido** (salida esperada
+en el próximo sorteo).
 
 Fórmulas (idénticas a la app original):
 
@@ -313,7 +320,21 @@ observaciones.
 
 La pantalla muestra arriba el **objetivo** («próximo Florida Midday», después del
 último sorteo) y cuántos sorteos se usaron: todo el historial del turno y del
-estado, sin ventana de tiempo. Debajo, el top 10 de la convergencia y una
+estado, sin ventana de tiempo.
+
+### Cuadrantes, series activas y alertas
+
+- **Cuadrantes**: los fijos se reparten en Q1 00-24, Q2 25-49, Q3 50-74 y
+  Q4 75-99 sobre los últimos 30 sorteos. El dominante se marca con estrella y
+  suma señal a los fijos que caen dentro.
+- **Series activas**: del **top 10 convergente** se agrupan los fijos por decena;
+  una serie (por ejemplo 30-39) se considera activa si aporta 2 o más fijos o el
+  20 % del peso. Si además cae completa dentro del cuadrante dominante, se
+  resalta.
+- **Alertas**: cuando hay series activas o un atraso fulminante (decena o
+  terminal con atraso ≥ P80), la app muestra un aviso y **guarda la predicción
+  automáticamente en el historial**, con el motivo, para comprobar después si
+  acertó o falló. Debajo, el top 10 de la convergencia y una
 tarjeta con el **resultado de cada modelo** (secuencia usada, observaciones y sus
 mejores fijos), además del detalle por tamaño.
 

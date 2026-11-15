@@ -404,6 +404,17 @@ class _HistorialPageState extends State<HistorialPage> {
               'top ${prediccion.top.length} · peso ${prediccion.total}',
               style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
+            if (prediccion.motivo != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                '⚠ ${prediccion.motivo}',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+            ],
           ],
         ),
       ),

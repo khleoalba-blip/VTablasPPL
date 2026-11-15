@@ -332,6 +332,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _TablaMetricas(
             encabezado: 'Dig',
+            conProxima: true,
             filas: <FilaMetrica>[
               for (final posicion in lista) FilaMetrica.dePosicion(posicion),
             ],
@@ -475,10 +476,12 @@ class FilaMetrica {
     required this.veces,
     required this.atraso,
     required this.atrasoMaximo,
-    required this.atrasoPromedio,
+    required this.mediana,
+    required this.proxima,
     required this.dc,
     required this.estado,
     required this.colorEstado,
+    required this.fulminante,
     this.puntaje,
   });
 
@@ -487,10 +490,12 @@ class FilaMetrica {
         veces: fijo.veces,
         atraso: fijo.atraso,
         atrasoMaximo: fijo.skipMaximo,
-        atrasoPromedio: fijo.skipPromedio,
+        mediana: fijo.perfil.mediana,
+        proxima: fijo.perfil.proximaSalida,
         dc: fijo.dc,
         estado: fijo.estado.etiqueta,
         colorEstado: Color(fijo.estado.color),
+        fulminante: fijo.perfil.fulminante,
         puntaje: fijo.puntaje,
       );
 
@@ -499,10 +504,12 @@ class FilaMetrica {
         veces: doble.veces,
         atraso: doble.atraso,
         atrasoMaximo: doble.skipMaximo,
-        atrasoPromedio: doble.skipPromedio,
+        mediana: doble.perfil.mediana,
+        proxima: doble.perfil.proximaSalida,
         dc: doble.dc,
         estado: doble.estado.etiqueta,
         colorEstado: Color(doble.estado.color),
+        fulminante: doble.perfil.fulminante,
       );
 
   factory FilaMetrica.dePosicion(AnalisisPosicion posicion) => FilaMetrica(
@@ -510,10 +517,12 @@ class FilaMetrica {
         veces: posicion.veces,
         atraso: posicion.atraso,
         atrasoMaximo: posicion.skipMaximo,
-        atrasoPromedio: posicion.skipPromedio,
+        mediana: posicion.perfil.mediana,
+        proxima: posicion.perfil.proximaSalida,
         dc: posicion.dc,
         estado: posicion.estado.etiqueta,
         colorEstado: Color(posicion.estado.color),
+        fulminante: posicion.perfil.fulminante,
       );
 
   factory FilaMetrica.deDigito(AnalisisDigito digito) => FilaMetrica(
@@ -521,20 +530,24 @@ class FilaMetrica {
         veces: digito.veces,
         atraso: digito.atraso,
         atrasoMaximo: digito.skipMaximo,
-        atrasoPromedio: digito.skipPromedio,
+        mediana: digito.mediana,
+        proxima: null,
         dc: digito.dc,
         estado: digito.estado.etiqueta,
         colorEstado: Color(digito.estado.color),
+        fulminante: false,
       );
 
   final String etiqueta;
   final int veces;
   final int atraso;
   final int atrasoMaximo;
-  final double atrasoPromedio;
+  final int mediana;
+  final int? proxima;
   final double dc;
   final String estado;
   final Color colorEstado;
+  final bool fulminante;
   final double? puntaje;
 }
 
@@ -543,22 +556,23 @@ class _TablaMetricas extends StatelessWidget {
     required this.encabezado,
     required this.filas,
     this.conPuntaje = false,
+    this.conProxima = false,
   });
 
   final String encabezado;
   final List<FilaMetrica> filas;
   final bool conPuntaje;
+  final bool conProxima;
 
-  // Anchos pensados para entrar en 360 dp; si la pantalla es menor, la tabla
-  // se desplaza horizontalmente.
-  static const double _wEtiqueta = 34;
-  static const double _wFrec = 36;
-  static const double _wAtraso = 38;
-  static const double _wMax = 36;
-  static const double _wProm = 46;
-  static const double _wDc = 44;
-  static const double _wPuntaje = 42;
-  static const double _wEstado = 76;
+  static const double _wEtiqueta = 30;
+  static const double _wFrec = 34;
+  static const double _wAtraso = 34;
+  static const double _wMax = 32;
+  static const double _wMediana = 34;
+  static const double _wProxima = 38;
+  static const double _wDc = 38;
+  static const double _wPuntaje = 36;
+  static const double _wEstado = 58;
 
   @override
   Widget build(BuildContext context) {
@@ -567,7 +581,8 @@ class _TablaMetricas extends StatelessWidget {
       _wFrec,
       _wAtraso,
       _wMax,
-      _wProm,
+      _wMediana,
+      if (conProxima) _wProxima,
       _wDc,
       if (conPuntaje) _wPuntaje,
       _wEstado,
@@ -582,8 +597,7 @@ class _TablaMetricas extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             _cabecera(anchos),
-            for (var i = 0; i < filas.length; i++)
-              _fila(filas[i], i, anchos),
+            for (var i = 0; i < filas.length; i++) _fila(filas[i], i, anchos),
           ],
         ),
       ),
@@ -592,11 +606,12 @@ class _TablaMetricas extends StatelessWidget {
 
   Widget _cabecera(List<double> anchos) {
     const estilo = TextStyle(
-      fontSize: 9.5,
+      fontSize: 9,
       fontWeight: FontWeight.w700,
       color: Color(0xFF94A3B8),
     );
 
+    var i = 0;
     return Container(
       padding: const EdgeInsets.only(bottom: 6),
       decoration: const BoxDecoration(
@@ -604,23 +619,24 @@ class _TablaMetricas extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          _celda(encabezado, anchos[0], estilo: estilo, centrado: true),
-          _celda('Frec', anchos[1], estilo: estilo, derecha: true),
-          _celda('Atr.', anchos[2], estilo: estilo, derecha: true),
-          _celda('Máx', anchos[3], estilo: estilo, derecha: true),
-          _celda('Prom', anchos[4], estilo: estilo, derecha: true),
-          _celda('DC', anchos[5], estilo: estilo, derecha: true),
-          if (conPuntaje)
-            _celda('Punt.', anchos[6], estilo: estilo, derecha: true),
-          _celda('Estado', anchos.last, estilo: estilo, derecha: true),
+          _celda(encabezado, anchos[i++], estilo: estilo, centrado: true),
+          _celda('Frec', anchos[i++], estilo: estilo, derecha: true),
+          _celda('Atr.', anchos[i++], estilo: estilo, derecha: true),
+          _celda('Máx', anchos[i++], estilo: estilo, derecha: true),
+          _celda('Med.', anchos[i++], estilo: estilo, derecha: true),
+          if (conProxima) _celda('Próx.', anchos[i++], estilo: estilo, derecha: true),
+          _celda('DC', anchos[i++], estilo: estilo, derecha: true),
+          if (conPuntaje) _celda('Punt.', anchos[i++], estilo: estilo, derecha: true),
+          _celda('Estado', anchos[i++], estilo: estilo, derecha: true),
         ],
       ),
     );
   }
 
   Widget _fila(FilaMetrica fila, int indice, List<double> anchos) {
-    const estilo = TextStyle(fontSize: 10.5, color: Color(0xFF1E293B));
+    const estilo = TextStyle(fontSize: 10, color: Color(0xFF1E293B));
 
+    var i = 0;
     return Container(
       color: indice.isEven ? const Color(0xFFF8FAFC) : Colors.white,
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -628,7 +644,7 @@ class _TablaMetricas extends StatelessWidget {
         children: <Widget>[
           _celda(
             fila.etiqueta,
-            anchos[0],
+            anchos[i++],
             estilo: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -636,25 +652,42 @@ class _TablaMetricas extends StatelessWidget {
             ),
             centrado: true,
           ),
-          _celda('${fila.veces}', anchos[1], estilo: estilo, derecha: true),
-          _celda('${fila.atraso}', anchos[2], estilo: estilo, derecha: true),
-          _celda('${fila.atrasoMaximo}', anchos[3], estilo: estilo, derecha: true),
-          _celda(fila.atrasoPromedio.toStringAsFixed(2), anchos[4],
-              estilo: estilo, derecha: true),
-          _celda('${fila.dc.toStringAsFixed(0)}%', anchos[5],
+          _celda('${fila.veces}', anchos[i++], estilo: estilo, derecha: true),
+          _celda(
+            fila.fulminante ? '⚡${fila.atraso}' : '${fila.atraso}',
+            anchos[i++],
+            estilo: TextStyle(
+              fontSize: 10,
+              color: fila.fulminante
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF1E293B),
+              fontWeight: fila.fulminante ? FontWeight.bold : null,
+            ),
+            derecha: true,
+          ),
+          _celda('${fila.atrasoMaximo}', anchos[i++], estilo: estilo, derecha: true),
+          _celda('${fila.mediana}', anchos[i++], estilo: estilo, derecha: true),
+          if (conProxima)
+            _celda(
+              fila.proxima == null ? '—' : '${fila.proxima}',
+              anchos[i++],
+              estilo: const TextStyle(fontSize: 10, color: Color(0xFF2563EB)),
+              derecha: true,
+            ),
+          _celda('${fila.dc.toStringAsFixed(0)}%', anchos[i++],
               estilo: estilo, derecha: true),
           if (conPuntaje)
             _celda(
               fila.puntaje == null ? '—' : fila.puntaje!.toStringAsFixed(1),
-              anchos[6],
+              anchos[i++],
               estilo: estilo,
               derecha: true,
             ),
           _celda(
             fila.estado,
-            anchos.last,
+            anchos[i++],
             estilo: TextStyle(
-              fontSize: 9.5,
+              fontSize: 8.5,
               fontWeight: FontWeight.w800,
               color: fila.colorEstado,
             ),

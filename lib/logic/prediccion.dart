@@ -1,4 +1,5 @@
 import '../models/sorteo.dart';
+import 'atrasos.dart';
 
 /// Métodos de predicción de la app de referencia.
 ///
@@ -82,15 +83,69 @@ class FijoConvergido {
     required this.fijo,
     required this.frecuencia,
     required this.porcentaje,
+    this.senales = const <String>[],
   });
 
   final int fijo;
   final int frecuencia;
   final double porcentaje;
 
+  /// Señales del análisis híbrido: cuadrante, atraso, doble...
+  final List<String> senales;
+
   bool get esDoble => fijo ~/ 10 == fijo % 10;
 
   String get etiqueta => fijo.toString().padLeft(2, '0');
+}
+
+class CuadranteInfo {
+  const CuadranteInfo({
+    required this.numero,
+    required this.rango,
+    required this.cantidad,
+    required this.porcentaje,
+  });
+
+  final int numero;
+  final String rango;
+  final int cantidad;
+  final double porcentaje;
+}
+
+class SerieActiva {
+  const SerieActiva({
+    required this.decena,
+    required this.fijosEnTop,
+    required this.peso,
+    required this.enCuadrante,
+  });
+
+  final int decena;
+  final int fijosEnTop;
+  final int peso;
+  final bool enCuadrante;
+
+  String get rango => '${decena}0-${decena}9';
+}
+
+class AlertaPrediccion {
+  const AlertaPrediccion({
+    required this.tipo,
+    required this.titulo,
+    required this.detalle,
+  });
+
+  /// `serie`, `atraso` o `cuadrante`.
+  final String tipo;
+  final String titulo;
+  final String detalle;
+}
+
+class PerfilDigito {
+  const PerfilDigito(this.digito, this.perfil);
+
+  final int digito;
+  final PerfilAtraso perfil;
 }
 
 class ConteoDigito {
@@ -112,6 +167,12 @@ class Convergencia {
     required this.reciente,
     required this.registrosTurno,
     required this.registrosEstado,
+    required this.cuadrantes,
+    required this.cuadranteDominante,
+    required this.seriesActivas,
+    required this.alertas,
+    required this.decenasPerfil,
+    required this.terminalesPerfil,
   });
 
   final List<FijoConvergido> top;
@@ -129,6 +190,19 @@ class Convergencia {
   /// Sorteos del turno y del estado disponibles para los métodos.
   final int registrosTurno;
   final int registrosEstado;
+
+  /// Cuadrantes de los últimos 30 sorteos y cuál domina.
+  final List<CuadranteInfo> cuadrantes;
+  final int cuadranteDominante;
+
+  /// Series (decenas) activas según el top 10 convergente.
+  final List<SerieActiva> seriesActivas;
+
+  /// Alertas generadas por series activas y atrasos fulminantes.
+  final List<AlertaPrediccion> alertas;
+
+  final List<PerfilDigito> decenasPerfil;
+  final List<PerfilDigito> terminalesPerfil;
 
   bool get vacio => top.isEmpty;
 }
@@ -200,11 +274,128 @@ class MotorPrediccion {
         )
         .toList();
 
+
+    // --- cuadrantes (últimos 30 sorteos) ---
+    final ventana = porTurno.length > 30
+        ? porTurno.sublist(porTurno.length - 30)
+        : porTurno;
+    final conteoQ = <int, int>{1: 0, 2: 0, 3: 0, 4: 0};
+    for (final entrada in ventana) {
+      final q = cuadranteDe(entrada.fijo);
+      conteoQ[q] = (conteoQ[q] ?? 0) + 1;
+    }
+    final cuadrantes = <CuadranteInfo>[
+      for (var q = 1; q <= 4; q++)
+        CuadranteInfo(
+          numero: q,
+          rango: rangoCuadrante(q),
+          cantidad: conteoQ[q] ?? 0,
+          porcentaje: ventana.isEmpty
+              ? 0
+              : (conteoQ[q] ?? 0) / ventana.length * 100,
+        ),
+    ];
+    var dominante = 1;
+    for (final c in cuadrantes) {
+      if (c.cantidad > (cuadrantes[dominante - 1].cantidad)) dominante = c.numero;
+    }
+
+    // --- saltos y atrasos por fijo ---
+    final ultimoIndiceFijo = <int, int>{};
+    final saltosFijo = <int, List<int>>{};
+    for (var i = 0; i < porTurno.length; i++) {
+      final fijo = porTurno[i].fijo;
+      final previo = ultimoIndiceFijo[fijo];
+      if (previo != null) {
+        (saltosFijo[fijo] ??= <int>[]).add(i - previo);
+      }
+      ultimoIndiceFijo[fijo] = i;
+    }
+
+    final pesoTop = top.fold<int>(0, (suma, f) => suma + f.frecuencia);
+    final topConSenales = <FijoConvergido>[
+      for (final f in top)
+        FijoConvergido(
+          fijo: f.fijo,
+          frecuencia: f.frecuencia,
+          porcentaje: f.porcentaje,
+          senales: _senalesFijo(
+            f.fijo,
+            saltosFijo[f.fijo] ?? const <int>[],
+            porTurno.length - 1 - (ultimoIndiceFijo[f.fijo] ?? -1),
+            dominante,
+          ),
+        ),
+    ];
+
+    // --- series activas (por decena) ---
+    final porDecena = <int, List<int>>{};
+    for (final f in top) {
+      (porDecena[f.fijo ~/ 10] ??= <int>[]).add(f.frecuencia);
+    }
+    final series = <SerieActiva>[
+      for (final entrada in porDecena.entries)
+        if (entrada.value.length >= 2 ||
+            (pesoTop > 0 &&
+                entrada.value.reduce((a, b) => a + b) / pesoTop >= 0.2))
+          SerieActiva(
+            decena: entrada.key,
+            fijosEnTop: entrada.value.length,
+            peso: entrada.value.reduce((a, b) => a + b),
+            enCuadrante: decenasEnCuadrante(dominante).contains(entrada.key),
+          ),
+    ]..sort((a, b) => b.peso.compareTo(a.peso));
+
+    // --- perfiles de decena y terminal ---
+    final decenasPerfil = _perfiles(porTurno, true);
+    final terminalesPerfil = _perfiles(porTurno, false);
+
+    // --- alertas ---
+    final alertasSerie = <AlertaPrediccion>[
+      for (final serie in series.take(3))
+        AlertaPrediccion(
+          tipo: 'serie',
+          titulo: 'Serie activa ${serie.rango}',
+          detalle: '${serie.fijosEnTop} fijos del top 10 (peso ${serie.peso})'
+              '${serie.enCuadrante ? ' · dentro del cuadrante Q$dominante' : ''}',
+        ),
+    ];
+
+    final candidatosAtraso = <({AlertaPrediccion alerta, int atraso})>[
+      for (final perfil in decenasPerfil)
+        if (perfil.perfil.fulminante && perfil.perfil.percentil >= 75)
+          (
+            alerta: AlertaPrediccion(
+              tipo: 'atraso',
+              titulo: 'Posible salida fulminante · decena ${perfil.digito}',
+              detalle: 'atraso ${perfil.perfil.atraso} · mediana '
+                  '${perfil.perfil.mediana} · P80 ${perfil.perfil.p80}',
+            ),
+            atraso: perfil.perfil.atraso,
+          ),
+      for (final perfil in terminalesPerfil)
+        if (perfil.perfil.fulminante && perfil.perfil.percentil >= 75)
+          (
+            alerta: AlertaPrediccion(
+              tipo: 'atraso',
+              titulo: 'Posible salida fulminante · terminal ${perfil.digito}',
+              detalle: 'atraso ${perfil.perfil.atraso} · mediana '
+                  '${perfil.perfil.mediana} · P80 ${perfil.perfil.p80}',
+            ),
+            atraso: perfil.perfil.atraso,
+          ),
+    ]..sort((a, b) => b.atraso.compareTo(a.atraso));
+
+    final alertas = <AlertaPrediccion>[
+      ...alertasSerie,
+      for (final candidato in candidatosAtraso.take(3)) candidato.alerta,
+    ];
+
     final decenas = _conteoPorDigito(acumulado, (fijo) => fijo ~/ 10);
     final terminales = _conteoPorDigito(acumulado, (fijo) => fijo % 10);
 
     return Convergencia(
-      top: top,
+      top: topConSenales,
       decenas: decenas,
       terminales: terminales,
       metodos: resultados,
@@ -218,10 +409,97 @@ class MotorPrediccion {
           .toList(),
       registrosTurno: porTurno.length,
       registrosEstado: porEstado.length,
+      cuadrantes: cuadrantes,
+      cuadranteDominante: dominante,
+      seriesActivas: series,
+      alertas: alertas,
+      decenasPerfil: decenasPerfil,
+      terminalesPerfil: terminalesPerfil,
     );
   }
 
   // --- interno -------------------------------------------------------------
+
+
+  static int cuadranteDe(int fijo) {
+    if (fijo <= 24) return 1;
+    if (fijo <= 49) return 2;
+    if (fijo <= 74) return 3;
+    return 4;
+  }
+
+  static String rangoCuadrante(int q) {
+    switch (q) {
+      case 1:
+        return '00-24';
+      case 2:
+        return '25-49';
+      case 3:
+        return '50-74';
+      default:
+        return '75-99';
+    }
+  }
+
+  /// Decenas cuyos 10 fijos caen por completo dentro del cuadrante.
+  static List<int> decenasEnCuadrante(int q) {
+    switch (q) {
+      case 1:
+        return <int>[0, 1];
+      case 2:
+        return <int>[3, 4];
+      case 3:
+        return <int>[5, 6];
+      default:
+        return <int>[8, 9];
+    }
+  }
+
+  static List<String> _senalesFijo(
+    int fijo,
+    List<int> saltos,
+    int atraso,
+    int dominante,
+  ) {
+    final senales = <String>[];
+    final q = cuadranteDe(fijo);
+    if (q == dominante) senales.add('Q$q');
+
+    final perfil = calcularPerfilAtraso(saltos, atraso);
+    if (perfil.vencido) {
+      senales.add('VENCIDO');
+    } else if (perfil.fulminante) {
+      senales.add('FULMINANTE');
+    } else if (atraso >= perfil.mediana) {
+      senales.add('MADURO');
+    }
+    if (fijo ~/ 10 == fijo % 10) senales.add('DOBLE');
+    return senales;
+  }
+
+  static List<PerfilDigito> _perfiles(List<_Entrada> serie, bool decena) {
+    final saltos = <int, List<int>>{};
+    final ultimo = <int, int>{};
+    for (var i = 0; i < serie.length; i++) {
+      final digito = decena ? serie[i].fijo ~/ 10 : serie[i].fijo % 10;
+      final previo = ultimo[digito];
+      if (previo != null) {
+        (saltos[digito] ??= <int>[]).add(i - previo);
+      }
+      ultimo[digito] = i;
+    }
+
+    return <PerfilDigito>[
+      for (var d = 0; d <= 9; d++)
+        PerfilDigito(
+          d,
+          calcularPerfilAtraso(
+            saltos[d] ?? const <int>[],
+            serie.length - 1 - (ultimo[d] ?? -1),
+          ),
+        ),
+    ];
+  }
 
   List<_Entrada> _entradasTurno(String estado, String turno) {
     return <_Entrada>[

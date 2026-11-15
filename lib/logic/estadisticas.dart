@@ -1,6 +1,7 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 
 import '../models/sorteo.dart';
+import 'atrasos.dart';
 
 /// Constantes del sistema FFG, tal como vienen en la app de referencia.
 class ConfigFfg {
@@ -66,6 +67,7 @@ class AnalisisPosicion {
     required this.skipPromedio,
     required this.dc,
     required this.estado,
+    required this.perfil,
   });
 
   final int digito;
@@ -77,6 +79,7 @@ class AnalisisPosicion {
   final double skipPromedio;
   final double dc;
   final EstadoFfg estado;
+  final PerfilAtraso perfil;
 }
 
 class AnalisisFijo {
@@ -92,6 +95,7 @@ class AnalisisFijo {
     required this.estado,
     required this.puntaje,
     required this.esDoble,
+    required this.perfil,
   });
 
   final int fijo;
@@ -105,6 +109,7 @@ class AnalisisFijo {
   final EstadoFfg estado;
   final double puntaje;
   final bool esDoble;
+  final PerfilAtraso perfil;
 
   String get etiqueta => fijo.toString().padLeft(2, '0');
 }
@@ -120,6 +125,7 @@ class AnalisisDoble {
     required this.skipPromedio,
     required this.dc,
     required this.estado,
+    required this.perfil,
   });
 
   final int fijo;
@@ -131,6 +137,7 @@ class AnalisisDoble {
   final double skipPromedio;
   final double dc;
   final EstadoFfg estado;
+  final PerfilAtraso perfil;
 
   String get etiqueta => fijo.toString().padLeft(2, '0');
 }
@@ -171,6 +178,7 @@ class AnalisisDigito {
     required this.dc,
     required this.indiceCalor,
     required this.estado,
+    required this.perfil,
   });
 
   final int digito;
@@ -183,6 +191,9 @@ class AnalisisDigito {
   final double dc;
   final double indiceCalor;
   final EstadoDigito estado;
+  final PerfilAtraso perfil;
+
+  int get mediana => perfil.mediana;
 }
 
 class _Registro {
@@ -290,6 +301,7 @@ class AnalisisEstadistico {
             skipPromedio: skip.promedio,
             dc: dc,
             estado: EstadoFfg.desdeDc(dc),
+            perfil: calcularPerfilAtraso(skip.saltos, skip.atraso),
           ),
         );
       }
@@ -333,6 +345,7 @@ class AnalisisEstadistico {
             total: total,
           ),
           esDoble: fijo ~/ 10 == fijo % 10,
+          perfil: calcularPerfilAtraso(skip.saltos, skip.atraso),
         ),
       );
     }
@@ -356,6 +369,7 @@ class AnalisisEstadistico {
           skipPromedio: skip.promedio,
           dc: dc,
           estado: EstadoFfg.desdeDc(dc),
+          perfil: calcularPerfilAtraso(skip.saltos, skip.atraso),
         ),
       );
     }
@@ -407,6 +421,7 @@ class AnalisisEstadistico {
           dc: dc,
           indiceCalor: pct / 19,
           estado: EstadoDigito.desdePorcentaje(pct),
+          perfil: calcularPerfilAtraso(skip.saltos, skip.atraso),
         ),
       );
     }
@@ -498,7 +513,12 @@ class AnalisisEstadistico {
       promedio = _redondear(promedio);
     }
 
-    return _Skips(atraso: atraso, maximo: maximo, promedio: promedio);
+    return _Skips(
+      atraso: atraso,
+      maximo: maximo,
+      promedio: promedio,
+      saltos: saltos,
+    );
   }
 
   static double _redondear(double valor, [int decimales = 2]) {
@@ -512,9 +532,11 @@ class _Skips {
     required this.atraso,
     required this.maximo,
     required this.promedio,
+    required this.saltos,
   });
 
   final int atraso;
   final int maximo;
   final double promedio;
+  final List<int> saltos;
 }

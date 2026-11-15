@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/repositorio.dart';
 import 'package:vtablasppl/logic/estadisticas.dart';
@@ -170,7 +170,7 @@ void main() {
       'Análisis por posición',
       'Fijos críticos (DC ≥ 50%)',
     ];
-    const columnas = <String>['Frec', 'Atr.', 'Máx', 'Prom', 'DC', 'Estado'];
+    const columnas = <String>['Frec', 'Atr.', 'Máx', 'Med.', 'DC', 'Estado'];
 
     // La lista es perezosa: se recorre y se van recogiendo títulos y columnas.
     final vistosTitulos = <String>{};

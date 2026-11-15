@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/parser_sorteos.dart';
@@ -59,6 +59,14 @@ void main() {
       // ignore: avoid_print
       print('Top: ${convergencia.top.map((f) => "${f.etiqueta}(${f.frecuencia})").join(', ')}');
       // ignore: avoid_print
+      // ignore: avoid_print
+      print('Cuadrante dominante: Q${convergencia.cuadranteDominante}');
+      // ignore: avoid_print
+      print('Series activas: '
+          '${convergencia.seriesActivas.map((x) => x.rango).join(", ")}');
+      // ignore: avoid_print
+      print('Alertas: '
+          '${convergencia.alertas.map((x) => x.titulo).join(" | ")}');
       print('Decenas: ${convergencia.decenas.map((d) => "${d.digito}(${d.frecuencia})").join(', ')} · '
           'Terminales: ${convergencia.terminales.map((d) => "${d.digito}(${d.frecuencia})").join(', ')}');
     }

@@ -177,8 +177,8 @@ void main() {
       ),
     );
 
-    expect(estado.historial.length, 1);
-    expect(repo.guardadas.length, 1);
+    expect(estado.historial.length, greaterThanOrEqualTo(1));
+    expect(repo.guardadas.length, greaterThanOrEqualTo(1));
   });
 
   test('paridad con el código Python original (FL Midday)', () {
@@ -240,5 +240,10 @@ void main() {
     final ld = r(MetodoPrediccion.derecho, 2);
     expect(ld.entrada, <int>[90, 63]);
     expect(ld.vacio, isTrue);
+
+    // Cuadrantes y series activas del análisis de la app original.
+    expect(convergencia.cuadranteDominante, 1);
+    expect(convergencia.seriesActivas, isNotEmpty);
+    expect(convergencia.alertas, isNotEmpty);
   });
 }

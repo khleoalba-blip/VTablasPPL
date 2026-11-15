@@ -83,9 +83,13 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
+  final Set<String> _guardadas = <String>{};
+
   @override
   Widget build(BuildContext context) {
     final resultado = _resultado;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _autoGuardar(resultado));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
@@ -127,6 +131,185 @@ class _PrediccionPageState extends State<PrediccionPage> {
   }
 
   // --- secciones -----------------------------------------------------------
+
+
+  Future<void> _autoGuardar(Convergencia c) async {
+    if (c.alertas.isEmpty) return;
+    final firma = '$_estado|$_turno|${c.ordenUltimo}|'
+        '${c.alertas.map((a) => a.titulo).join(';')}';
+    if (!_guardadas.add(firma)) return;
+
+    await widget.state.registrarPrediccion(
+      PrediccionGuardada(
+        fecha: DateTime.now().toIso8601String(),
+        estado: _estado,
+        turno: _turno,
+        ultimaFecha: c.ultimaFecha ?? '—',
+        ordenUltimo: c.ordenUltimo,
+        top: <int>[for (final f in c.top) f.fijo],
+        decena: c.decenas.isEmpty ? null : c.decenas.first.digito,
+        terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
+        total: c.total,
+        motivo: c.alertas.map((a) => a.titulo).take(3).join(' · '),
+      ),
+    );
+  }
+
+  Widget _bannerAlertas(Convergencia c) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFCA5A5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.notifications_active,
+                  size: 18, color: Color(0xFFDC2626)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Alertas activas (${c.alertas.length})',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF991B1B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final alerta in c.alertas.take(4))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    alerta.titulo,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF7F1D1D),
+                    ),
+                  ),
+                  Text(
+                    alerta.detalle,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF9A3412),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Text(
+            'Se guardan automáticamente en el historial para esperar el resultado.',
+            style: TextStyle(fontSize: 9.5, color: Color(0xFFB45309)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cuadrantes(Convergencia c) {
+    return _tarjeta(
+      titulo: 'Cuadrantes · últimos 30 sorteos',
+      hijo: Column(
+        children: <Widget>[
+          for (final q in c.cuadrantes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 30,
+                    child: Text(
+                      'Q${q.numero}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: q.numero == c.cuadranteDominante
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    q.rango,
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${q.cantidad}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 46,
+                    child: Text(
+                      '${q.porcentaje.toStringAsFixed(1)}%',
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  if (q.numero == c.cuadranteDominante)
+                    const Icon(Icons.star, size: 14, color: Color(0xFFF59E0B))
+                  else
+                    const SizedBox(width: 14),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seriesActivas(Convergencia c) {
+    return _tarjeta(
+      titulo: 'Series activas desde el top 10',
+      hijo: c.seriesActivas.isEmpty
+          ? const Text(
+              'Sin series activas con los filtros actuales.',
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+            )
+          : Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final serie in c.seriesActivas)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: serie.enCuadrante
+                          ? const Color(0xFFFEF3C7)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: serie.enCuadrante
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Text(
+                      '${serie.rango} · ${serie.fijosEnTop} fijos'
+                      '${serie.enCuadrante ? ' · Q${c.cuadranteDominante}' : ''}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
 
   Widget _filtros() {
     return _tarjeta(
@@ -369,6 +552,17 @@ class _PrediccionPageState extends State<PrediccionPage> {
               ),
             ),
           ),
+          if (fijo.senales.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                fijo.senales.join(' '),
+                style: const TextStyle(
+                  fontSize: 8,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+            ),
           const SizedBox(width: 10),
           Expanded(
             child: ClipRRect(
