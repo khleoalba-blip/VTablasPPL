@@ -52,17 +52,23 @@ class _DatosPageState extends State<DatosPage> {
           '${resultado.nuevos} nuevos · ${resultado.reemplazos} reemplazos',
         );
         if (resultado.fallos.isNotEmpty) {
-          _log.add('Fuentes con error: ${resultado.fallos.join(', ')}');
+          _log.add(
+            'Algunas secciones no se actualizaron: '
+            '${resultado.fallos.length}. Se reintentará en la próxima.',
+          );
         }
         if (resultado.sinDatos.isNotEmpty) {
-          _log.add('Fuentes sin datos: ${resultado.sinDatos.join(', ')}');
+          _log.add(
+            'Secciones sin resultados nuevos: ${resultado.sinDatos.length}.',
+          );
         }
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _progreso = 0;
-        _log.add('Error: $error');
+        _log.add('No se pudo completar la actualización. '
+            'Revisa la conexión e inténtalo de nuevo.');
       });
     } finally {
       if (mounted) setState(() => _corriendo = false);
@@ -96,63 +102,46 @@ class _DatosPageState extends State<DatosPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const Text(
-                  'Base local',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    _metrica('${state.totalRegistros}', 'sorteos'),
-                    const SizedBox(width: 10),
-                    _metrica(state.ultimaFecha ?? '—', 'último registro'),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final anio in anios)
-                      Chip(
-                        label: Text('$anio · ${porAnio[anio]}'),
-                        visualDensity: VisualDensity.compact,
-                      ),                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final estado in kEstados)
-                      Chip(
-                        label: Text(
-                          '${nombreEstado(estado)} · ${porEstado[estado] ?? 0}',
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          shape: _forma(),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'Actualizar desde LotteryCorner',
+                  'Actualizar resultados',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Descarga el historial público de cada lotería. No requiere '
-                  'cuenta ni contraseña.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  'Descarga los resultados nuevos de las tres loterías y los '
+                  'mezcla con la base local. No borra nada: un sorteo solo se '
+                  'reemplaza si llegó corregido. Suele tardar uno o dos minutos.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.info_outline, size: 15, color: Color(0xFF2563EB)),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Necesita conexión a internet. Si algo falla, la base '
+                          'anterior se conserva intacta.',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            height: 1.4,
+                            color: Color(0xFF1E40AF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -209,6 +198,55 @@ class _DatosPageState extends State<DatosPage> {
                     ),
                   ),
                 ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          shape: _forma(),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Base local',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    _metrica('${state.totalRegistros}', 'sorteos'),
+                    const SizedBox(width: 10),
+                    _metrica(state.ultimaFecha ?? '—', 'último registro'),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    for (final anio in anios)
+                      Chip(
+                        label: Text('$anio · ${porAnio[anio]}'),
+                        visualDensity: VisualDensity.compact,
+                      ),                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    for (final estado in kEstados)
+                      Chip(
+                        label: Text(
+                          '${nombreEstado(estado)} · ${porEstado[estado] ?? 0}',
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

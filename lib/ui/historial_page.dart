@@ -24,6 +24,9 @@ class _HistorialPageState extends State<HistorialPage> {
   int? _anio;
   int? _mes;
 
+  /// Filtro de estado del historial por mes: null = todos.
+  String? _estadoMes;
+
   Map<String, List<String>> _charada = <String, List<String>>{};
   Map<String, List<CadenaCharada>> _cadena = <String, List<CadenaCharada>>{};
   List<CharadaPalabra> _palabras = <CharadaPalabra>[];
@@ -161,7 +164,10 @@ class _HistorialPageState extends State<HistorialPage> {
 
     final filas = <Sorteo>[
       for (final sorteo in widget.state.datos)
-        if (sorteo.anio == anio && sorteo.mes == mes) sorteo,
+        if (sorteo.anio == anio &&
+            sorteo.mes == mes &&
+            (_estadoMes == null || sorteo.state == _estadoMes))
+          sorteo,
     ];
 
     return <Widget>[
@@ -170,6 +176,16 @@ class _HistorialPageState extends State<HistorialPage> {
         hijo: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                _chipEstado(null, 'Todos'),
+                for (final estado in kEstados)
+                  _chipEstado(estado, nombreEstado(estado)),
+              ],
+            ),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -240,6 +256,26 @@ class _HistorialPageState extends State<HistorialPage> {
         ),
       ),
     ];
+  }
+
+  Widget _chipEstado(String? estado, String etiqueta) {
+    final activo = _estadoMes == estado;
+    return ChoiceChip(
+      label: Text(etiqueta),
+      selected: activo,
+      onSelected: (_) => setState(() => _estadoMes = estado),
+      visualDensity: VisualDensity.compact,
+      labelStyle: TextStyle(
+        fontSize: 11.5,
+        fontWeight: activo ? FontWeight.bold : FontWeight.normal,
+        color: activo ? Colors.white : const Color(0xFF334155),
+      ),
+      selectedColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFFF1F5F9),
+      side: BorderSide(
+        color: activo ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+      ),
+    );
   }
 
   /// Último mes con datos del año elegido, para no abrir en enero vacío.
@@ -360,6 +396,22 @@ class _HistorialPageState extends State<HistorialPage> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 2),
+                IconButton(
+                  tooltip: 'Borrar esta predicción',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 30,
+                    minHeight: 30,
+                  ),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 17,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  onPressed: () => _borrarUna(prediccion),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -428,6 +480,33 @@ class _HistorialPageState extends State<HistorialPage> {
         '${fecha.month.toString().padLeft(2, '0')} '
         '${fecha.hour.toString().padLeft(2, '0')}:'
         '${fecha.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _borrarUna(PrediccionGuardada prediccion) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('Borrar predicción'),
+        content: Text(
+          'Se quitará del historial la de ${nombreEstado(prediccion.estado)} · '
+          '${nombreTurno(prediccion.turno)}. Las demás no se tocan.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogo).pop(true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmado == true) {
+      await widget.state.eliminarPrediccion(prediccion.fecha);
+    }
   }
 
   Future<void> _confirmarBorrado() async {

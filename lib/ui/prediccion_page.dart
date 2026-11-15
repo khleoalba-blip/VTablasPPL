@@ -2,6 +2,8 @@
 
 import '../core/constants.dart';
 import '../logic/prediccion.dart';
+import '../logic/rendimiento.dart';
+import 'widgets/panel_alertas.dart';
 import '../models/prediccion_guardada.dart';
 import '../state/app_state.dart';
 import 'colores_page.dart';
@@ -100,10 +102,18 @@ class _PrediccionPageState extends State<PrediccionPage> {
           _aviso('No hay datos suficientes para esta combinación.')
         else ...<Widget>[
           _resumen(resultado),
+          if (resultado.alertas.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            _bannerAlertas(resultado),
+          ],
           const SizedBox(height: 10),
           _topDiez(resultado),
           const SizedBox(height: 10),
-          _porModelo(resultado),
+          _cuadrantes(resultado),
+          const SizedBox(height: 10),
+          _seriesActivas(resultado),
+          const SizedBox(height: 10),
+          _eficiencia(),
           const SizedBox(height: 10),
           _digitos(resultado),
           const SizedBox(height: 10),
@@ -153,6 +163,20 @@ class _PrediccionPageState extends State<PrediccionPage> {
         motivo: c.alertas.map((a) => a.titulo).take(3).join(' · '),
       ),
     );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          content: Text('Nueva alerta: ${c.alertas.first.titulo}'),
+          action: SnackBarAction(
+            label: 'Ver',
+            onPressed: () => mostrarPanelAlertas(context, widget.state),
+          ),
+        ),
+      );
+    }
   }
 
   Widget _bannerAlertas(Convergencia c) {
@@ -271,43 +295,222 @@ class _PrediccionPageState extends State<PrediccionPage> {
   }
 
   Widget _seriesActivas(Convergencia c) {
+    final serie = c.seriePrincipal;
+
     return _tarjeta(
-      titulo: 'Series activas desde el top 10',
-      hijo: c.seriesActivas.isEmpty
+      titulo: 'Serie sugerida',
+      hijo: serie == null
           ? const Text(
-              'Sin series activas con los filtros actuales.',
+              'Sin serie con los filtros actuales.',
               style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
             )
-          : Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                for (final serie in c.seriesActivas)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: serie.enCuadrante
-                          ? const Color(0xFFFEF3C7)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: serie.enCuadrante
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFFE2E8F0),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        serie.rango,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${serie.fijosEnTop} fijos en el top 10 · peso ${serie.peso}'
+                        '${serie.enCuadrante ? ' · cuadrante Q${c.cuadranteDominante}' : ''}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Es la única decena que se sugiere con los filtros actuales.',
+                  style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (var f = serie.decena * 10; f < serie.decena * 10 + 10; f++)
+                      Container(
+                        width: 34,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Text(
+                          f.toString().padLeft(2, '0'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+
+
+  Widget _eficiencia() {
+    final mejor = kEstrategiasMedidas.first;
+
+    return _tarjeta(
+      titulo: 'Eficiencia medida',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  mejor.nombre,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${mejor.acierto.toStringAsFixed(1)} %',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF16A34A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Azar esperado ${mejor.azar.toStringAsFixed(0)} % · '
+            '$kMuestrasEstrategias sorteos probados.',
+            style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _panelEficiencia,
+              icon: const Icon(Icons.bar_chart, size: 17),
+              label: const Text('Ver eficiencia por método'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _panelEficiencia() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.92,
+        minChildSize: 0.4,
+        builder: (context, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: <Widget>[
+            const Text(
+              'Eficiencia real por método',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Porcentaje de acierto medido al repetir la jugada en cada sorteo '
+              'del histórico. "Primera" es su fijo más fuerte; "top 3", sus tres '
+              'primeros.',
+              style: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            for (final metodo in kRendimientoMetodos) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
                     child: Text(
-                      '${serie.rango} · ${serie.fijosEnTop} fijos'
-                      '${serie.enCuadrante ? ' · Q${c.cuadranteDominante}' : ''}',
+                      metodo.sigla,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      metodo.nombre,
+                      style: const TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-              ],
+                  Text(
+                    '${metodo.primera.toStringAsFixed(1)} % · '
+                    'top3 ${metodo.top3.toStringAsFixed(1)} %',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: (metodo.primera / 5).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: const Color(0xFFE2E8F0),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Divider(),
+            const SizedBox(height: 6),
+            const Text(
+              'Referencia: un fijo al azar acierta el 1 %; tres fijos, el 3 %. '
+              'Solo el cuadrante dominante mostró una ventaja sostenida '
+              '(29,9 % frente al 25 %).',
+              style: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFFB45309)),
             ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -400,102 +603,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _porModelo(Convergencia c) {
-    return _tarjeta(
-      titulo: 'Resultado por modelo',
-      hijo: Column(
-        children: <Widget>[
-          for (final metodo in MetodoPrediccion.values)
-            _filaModelo(metodo, c),
-        ],
-      ),
-    );
-  }
-
-  Widget _filaModelo(MetodoPrediccion metodo, Convergencia c) {
-    final resultados =
-        c.metodos.where((r) => r.metodo == metodo).toList();
-    final conDatos = resultados.where((r) => !r.vacio).toList();
-    final top = conDatos.isEmpty ? null : conDatos.first;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  '${metodo.sigla} · ${metodo.nombre}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                top == null
-                    ? 'sin coincidencias'
-                    : 'sec ${top.tamanio} · '
-                        '${top.entrada.map((f) => f.toString().padLeft(2, '0')).join('-')} · '
-                        '${top.observaciones} obs',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: top == null
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-          if (top != null) ...<Widget>[
-            const SizedBox(height: 5),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                for (final prediccion in top.predicciones.take(4))
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Text(
-                      '${prediccion.etiqueta} · ${prediccion.frecuencia}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            if (top.coincidencias.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 4),
-              Text(
-                'Coincidencias: '
-                '${top.coincidencias.take(3).map((c) => "${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}").join(' · ')}'
-                '${top.coincidencias.length > 3 ? " …" : ""}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ],
-          ],
-        ],
       ),
     );
   }
@@ -670,9 +777,20 @@ class _PrediccionPageState extends State<PrediccionPage> {
     return _tarjeta(
       titulo: 'Detalle por método',
       hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          const Text(
+            'Cada método busca su propia secuencia en su columna y reparte '
+            'peso entre los fijos que aparecieron después del mismo patrón.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.4,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 10),
           for (final metodo in MetodoPrediccion.values)
-            _expansionMetodo(
+            _bloqueMetodo(
               metodo,
               c.metodos.where((r) => r.metodo == metodo).toList(),
             ),
@@ -681,107 +799,231 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
-  Widget _expansionMetodo(
+  Widget _bloqueMetodo(
     MetodoPrediccion metodo,
     List<ResultadoMetodo> resultados,
   ) {
+    RendimientoMetodo? rendimiento;
+    for (final item in kRendimientoMetodos) {
+      if (item.sigla == metodo.sigla) {
+        rendimiento = item;
+        break;
+      }
+    }
+
     final conDatos = resultados.where((r) => !r.vacio).toList();
     final mejor = conDatos.isEmpty
         ? null
         : (conDatos.toList()
-          ..sort((a, b) => b.observaciones.compareTo(a.observaciones)))
+              ..sort((a, b) => b.observaciones.compareTo(a.observaciones)))
             .first;
 
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      title: Text(
-        '${metodo.nombre} · ${metodo.sigla}',
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(10),
       ),
-      subtitle: Text(
-        mejor == null
-            ? 'Sin coincidencias'
-            : 'Más peso con secuencia ${mejor.tamanio} '
-                '(${mejor.observaciones} observaciones)',
-        style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-      ),
-      children: <Widget>[
-        for (final resultado in resultados) _filaMetodo(resultado),
-      ],
-    );
-  }
-
-  Widget _filaMetodo(ResultadoMetodo resultado) {
-    final top = resultado.predicciones.take(3).toList();
-    final secuencia = resultado.entrada
-        .map((fijo) => fijo.toString().padLeft(2, '0'))
-        .join('-');
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SizedBox(
-            width: 96,
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    metodo.sigla,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        metodo.nombre,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'paso ${metodo.paso} · '
+                        '${mejor == null ? 'sin coincidencias' : '${mejor.observaciones} observaciones'}',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (rendimiento != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Text(
+                        '${rendimiento.primera.toStringAsFixed(1)} %',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const Text(
+                        'acierto medido',
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  'Sec. ${resultado.tamanio}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-                if (secuencia.isNotEmpty)
-                  Text(
-                    secuencia,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      color: Color(0xFF94A3B8),
+                for (final resultado in resultados)
+                  _secuenciaDetalle(resultado),
+                if (rendimiento != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Azar: 1 % con un fijo · '
+                      '${rendimiento.top3.toStringAsFixed(1)} % entre los tres '
+                      'primeros (${rendimiento.muestras} casos).',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        height: 1.35,
+                        color: Color(0xFF94A3B8),
+                      ),
                     ),
                   ),
               ],
             ),
           ),
-          Expanded(
-            child: resultado.vacio
-                ? Text(
-                    resultado.error ?? 'Sin coincidencias',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: Color(0xFF94A3B8),
+        ],
+      ),
+    );
+  }
+
+  Widget _secuenciaDetalle(ResultadoMetodo resultado) {
+    final entrada = resultado.entrada
+        .map((fijo) => fijo.toString().padLeft(2, '0'))
+        .join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Text(
+                'Secuencia ${resultado.tamanio}',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  entrada.isEmpty ? '—' : entrada,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (resultado.vacio)
+            Text(
+              resultado.error ?? 'Sin coincidencias para esta secuencia.',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+            )
+          else ...<Widget>[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final prediccion in resultado.predicciones.take(5))
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
                     ),
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: <Widget>[
-                      for (final p in top)
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
                         Text(
-                          '${p.etiqueta} (${p.frecuencia})',
+                          prediccion.etiqueta,
                           style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1D4ED8),
                           ),
                         ),
-                    ],
+                        const SizedBox(width: 4),
+                        Text(
+                          '${prediccion.frecuencia}',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            color: Color(0xFF3B82F6),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-          ),
-          if (!resultado.vacio)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text(
-                '${resultado.observaciones} obs',
+              ],
+            ),
+            if (resultado.coincidencias.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 5),
+              Text(
+                'Casos: '
+                '${resultado.coincidencias.take(3).map((c) => '${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}').join('  ·  ')}'
+                '${resultado.coincidencias.length > 3 ? '  …' : ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 9,
                   color: Color(0xFF94A3B8),
                 ),
               ),
-            ),
+            ],
+          ],
         ],
       ),
     );

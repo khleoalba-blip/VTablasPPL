@@ -6,6 +6,11 @@ library;
 
 const String kBaseUrl = 'https://www.lotterycorner.com';
 
+/// Versión visible en la app (debe coincidir con pubspec.yaml).
+const String kVersionApp = '1.6.0';
+
+const String kDesarrollador = 'Ing.YaeCk';
+
 /// Clave `ESTADO_TURNO` -> ruta pública. `{anio}` se sustituye por el año.
 const Map<String, String> kRutasScraping = <String, String>{
   'GA_M': '/ga/cash-3-midday/{anio}',

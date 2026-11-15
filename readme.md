@@ -1,9 +1,11 @@
-# VTablasPPL
+﻿# VTablasPPL
 
-Migración a Flutter de la app de escritorio de tablas estadísticas de lotería
-(Florida Pick 3, Georgia Cash 3 y New York Numbers). Funciona en Android, sin
-login y sin depender de archivos `.txt`: los resultados se leen directamente de
-las páginas públicas de LotteryCorner.
+App Android de tablas estadísticas de lotería (Pick 3 y Cash 3 de Florida, Georgia y New York) con histórico desde 1988, análisis de atrasos y predicción por convergencia.
+
+Desarrollada por **Ing.YaeCk**.
+
+Funciona en Android sin login y sin archivos manuales: los resultados se
+actualizan solos desde las páginas públicas de resultados.
 
 El APK se compila y publica automáticamente con GitHub Actions en cada push a
 `master`.
@@ -20,7 +22,9 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
-| **Datos** | Se abre con el icono de nube en la barra superior: estado de la base local y actualización desde LotteryCorner. |
+| **Ayuda** | Se abre con el icono de interrogación: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
+| **Notificaciones** | La campana de la barra superior reúne las alertas guardadas. |
+| **Datos** | Se abre con el icono de nube: primero la aclaración de la actualización, después el estado de la base local. |
 
 Las dos vistas de tabla son las mismas de la versión de escritorio:
 

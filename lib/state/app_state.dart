@@ -291,6 +291,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Borra una sola predicción (identificada por su fecha ISO).
+  Future<void> eliminarPrediccion(String fecha) async {
+    _historial = <PrediccionGuardada>[
+      for (final prediccion in _historial)
+        if (prediccion.fecha != fecha) prediccion,
+    ];
+    await _repo.guardarHistorial(_historial);
+    notifyListeners();
+  }
+
+  /// Alertas = predicciones que se guardaron solas por una señal.
+  List<PrediccionGuardada> get alertas => <PrediccionGuardada>[
+        for (final prediccion in _historial)
+          if (prediccion.motivo != null) prediccion,
+      ];
+
   Future<void> borrarHistorial() async {
     _historial = <PrediccionGuardada>[];
     await _repo.guardarHistorial(_historial);

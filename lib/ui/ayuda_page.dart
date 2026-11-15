@@ -1,0 +1,495 @@
+import 'package:flutter/material.dart';
+
+import '../core/constants.dart';
+import '../logic/rendimiento.dart';
+
+/// Guía de la app: qué significa cada columna, cómo se leen las alertas y
+/// qué se ha medido de verdad. También muestra la versión y el autor.
+class AyudaPage extends StatelessWidget {
+  const AyudaPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayuda')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        children: <Widget>[
+          _intro(),
+          const SizedBox(height: 10),
+          _glosario(),
+          const SizedBox(height: 10),
+          _cuandoJugar(),
+          const SizedBox(height: 10),
+          _alertas(),
+          const SizedBox(height: 10),
+          _rendimiento(),
+          const SizedBox(height: 10),
+          _acerca(),
+        ],
+      ),
+    );
+  }
+
+  Widget _intro() {
+    return _tarjeta(
+      titulo: 'Cómo funciona la app',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'La app guarda los resultados de Pick 3 y Cash 3 de Florida, '
+            'Georgia y New York desde 1988. Con esa base calcula atrasos, '
+            'frecuencias, cuadrantes y secuencias, y muestra un resumen en '
+            'cada pestaña.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Ninguna combinación está garantizada: cada sorteo es independiente '
+            'del anterior. Lo que verás son regularidades del pasado, útiles '
+            'para elegir con criterio y no para asegurar un premio.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _glosario() {
+    const filas = <({String termino, String significado, String uso})>[
+      (
+        termino: 'Frec',
+        significado: 'Cuántas veces ha salido en el histórico filtrado.',
+        uso: 'Sirve para ver hábitos, no para decidir solo con eso.',
+      ),
+      (
+        termino: 'Atr.',
+        significado: 'Sorteos que lleva sin salir (atraso actual).',
+        uso: 'Cuanto más alto, más cerca del final de su racha típica.',
+      ),
+      (
+        termino: 'Máx',
+        significado: 'Mayor atraso que ha tenido históricamente.',
+        uso: 'Si el atraso actual se acerca al máximo, es un aviso.',
+      ),
+      (
+        termino: 'Med.',
+        significado: 'Mediana de sus saltos: lo que suele tardar en volver.',
+        uso: 'Se compara el atraso con esta mediana, no con un promedio.',
+      ),
+      (
+        termino: 'Próx.',
+        significado: 'Sorteos estimados para que vuelva a salir.',
+        uso: 'Cuando marca 1 o 2, el número está en su ventana habitual.',
+      ),
+      (
+        termino: 'DC',
+        significado: 'Desviación de la espera: probabilidad acumulada de '
+            'que ya hubiera salido.',
+        uso: 'Por encima del 50 % empieza a ser raro; del 75 %, muy raro.',
+      ),
+      (
+        termino: 'Estado',
+        significado: 'Resumen del atraso: FRÍO, NORMAL, ALTO, CRÍTICO, '
+            'EXTREMO.',
+        uso: 'CRÍTICO y EXTREMO son los que conviene vigilar.',
+      ),
+      (
+        termino: '⚡',
+        significado: 'El atraso llegó al percentil 80 de su propia historia.',
+        uso: 'Marca de salida próxima; úsala como prioridad, no como certeza.',
+      ),
+      (
+        termino: 'Punt.',
+        significado: 'Puntaje combinado de frecuencia, atraso y DC.',
+        uso: 'Ordena la tabla: los primeros son los más "cargados".',
+      ),
+    ];
+
+    return _tarjeta(
+      titulo: 'Qué significa cada columna',
+      hijo: Column(
+        children: <Widget>[
+          for (final fila in filas)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          fila.termino,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          fila.significado,
+                          style: const TextStyle(fontSize: 11.5, height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 2, top: 3),
+                    child: Text(
+                      fila.uso,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        height: 1.35,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cuandoJugar() {
+    return _tarjeta(
+      titulo: 'Cuándo jugar según la tabla',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          _Punto(
+            titulo: 'Atraso cerca de la mediana (Med.)',
+            texto: 'Es lo normal: el número está en su ritmo. No hay señal.',
+          ),
+          _Punto(
+            titulo: 'Atraso por encima del percentil 80 (⚡)',
+            texto: 'El 80 % de sus rachas ya había terminado antes. Es el '
+                'momento de mirarlo con prioridad.',
+          ),
+          _Punto(
+            titulo: 'Atraso por encima del percentil 95',
+            texto: 'Racha excepcionalmente larga. Suele ser el punto de mayor '
+                'atención, sabiendo que puede alargarse.',
+          ),
+          _Punto(
+            titulo: 'Cuadrante dominante',
+            texto: 'El cuadrante con más salidas en los últimos 50 sorteos es '
+                'la única señal que superó al azar en las pruebas: 29,9 % '
+                'frente al 25 % esperado.',
+          ),
+          _Punto(
+            titulo: 'Serie sugerida',
+            texto: 'Una sola decena, la de más peso dentro del cuadrante '
+                'dominante. Si aparece, juega sus 10 fijos como bloque.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _alertas() {
+    return _tarjeta(
+      titulo: 'Alertas y notificaciones',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'La campana de arriba reúne las alertas: serie sugerida y atrasos '
+            'fulminantes. Cada alerta se guarda sola en el historial para que '
+            'puedas comprobar después si acertó o falló.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'En el historial puedes borrar una predicción concreta con el '
+            'botón de la papelera, sin tocar las demás.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rendimiento() {
+    return _tarjeta(
+      titulo: 'Rendimiento medido',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Probado sobre $kMuestrasEstrategias sorteos reales, cortando el '
+            'historial en cada jugada. "Azar" es lo que se esperaría si el '
+            'sorteo no tuviera memoria.',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 10),
+          for (final estrategia in kEstrategiasMedidas)
+            _barraEstrategia(estrategia),
+          const SizedBox(height: 6),
+          const Divider(height: 18),
+          const Text(
+            'Por método (236 cortes)',
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          for (final metodo in kRendimientoMetodos)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      metodo.sigla,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      metodo.nombre,
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
+                  ),
+                  Text(
+                    '${metodo.primera.toStringAsFixed(1)} % · '
+                    'top3 ${metodo.top3.toStringAsFixed(1)} %',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          const Text(
+            'Ningún método supera de forma sostenida el 1 % de acertar un fijo '
+            'al azar. La app los muestra porque ayudan a ordenar el análisis, '
+            'no porque adivinen el resultado.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.4,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barraEstrategia(EstrategiaMedida estrategia) {
+    final maximo = 35.0;
+    final ancho = (estrategia.acierto / maximo).clamp(0.0, 1.0);
+    final color = estrategia.ventaja >= 2
+        ? const Color(0xFF16A34A)
+        : estrategia.ventaja >= 0.8
+            ? const Color(0xFF0EA5E9)
+            : const Color(0xFF94A3B8);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  estrategia.nombre,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                '${estrategia.acierto.toStringAsFixed(1)} % '
+                '(azar ${estrategia.azar.toStringAsFixed(0)} %)',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: ancho,
+              minHeight: 6,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${estrategia.descripcion} · ${leerVentaja(estrategia.ventaja)}',
+            style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _acerca() {
+    return _tarjeta(
+      titulo: 'Acerca de',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'Y',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'VTablasPPL',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Desarrollado por $kDesarrollador',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    Text(
+                      'Versión $kVersionApp',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Los datos se descargan de las páginas públicas de resultados. '
+            'La app no está afiliada a ninguna lotería estatal y no vende '
+            'juegos de azar.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.4,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjeta({required String titulo, required Widget hijo}) {
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              titulo,
+              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            hijo,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Punto extends StatelessWidget {
+  const _Punto({required this.titulo, required this.texto});
+
+  final String titulo;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Icon(Icons.circle, size: 6, color: Color(0xFF0EA5E9)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  texto,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -144,14 +144,12 @@ void main() {
     expect(vistos, contains('Detalle por método'));
     expect(tester.takeException(), isNull);
 
-    // Al abrir un método se ve la secuencia numérica que se usó.
-    await tester.ensureVisible(find.text('Por horario · EH'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Por horario · EH'));
+    // El detalle muestra siempre la secuencia numérica que usó cada método.
+    await tester.ensureVisible(find.text('Por horario'));
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining(RegExp(r'\d{2}-\d{2}')),
+      find.textContaining(RegExp(r'\d{2} · \d{2}')),
       findsWidgets,
       reason: 'no se muestra la secuencia junto al tamaño',
     );

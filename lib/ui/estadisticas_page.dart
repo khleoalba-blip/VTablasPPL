@@ -75,6 +75,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _tarjeta(
             titulo: 'Puntaje FFG · Top 10 fijos',
+            nota: 'Punt. combina frecuencia, atraso y DC (0-100). Med. es la mediana de sus saltos.',
             hijo: _TablaMetricas(
               encabezado: 'Fijo',
               conPuntaje: true,
@@ -87,6 +88,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _tarjeta(
             titulo: 'Top 20 frecuentes',
+            nota: 'Ordenado por Frec. Atr. es el atraso actual y Máx su peor racha.',
             hijo: _TablaMetricas(
               encabezado: 'Fijo',
               filas: <FilaMetrica>[
@@ -98,6 +100,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _tarjeta(
             titulo: 'Análisis de dígitos (decena o terminal)',
+            nota: 'Cada fila es un dígito de la decena o del terminal, según el filtro de arriba.',
             hijo: _TablaMetricas(
               encabezado: 'Dig',
               filas: <FilaMetrica>[
@@ -109,6 +112,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _tarjeta(
             titulo: 'Dobles individuales',
+            nota: 'Solo los fijos de dos cifras iguales (00, 11, … 99).',
             hijo: _TablaMetricas(
               encabezado: 'Fijo',
               filas: <FilaMetrica>[
@@ -122,6 +126,7 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           const SizedBox(height: 10),
           _tarjeta(
             titulo: 'Fijos críticos (DC ≥ 50%)',
+            nota: 'Los que ya pasaron su espera razonable. ⚡ = percentil 80 alcanzado.',
             hijo: analisis.fijosCriticos.isEmpty
                 ? const Text(
                     'Ningún fijo alcanza el umbral crítico con estos filtros.',
@@ -349,7 +354,11 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
         side: const BorderSide(color: Color(0xFFE2E8F0)),
       );
 
-  Widget _tarjeta({required String titulo, required Widget hijo}) {
+  Widget _tarjeta({
+    required String titulo,
+    required Widget hijo,
+    String? nota,
+  }) {
     return Card(
       shape: _forma(),
       child: Padding(
@@ -357,13 +366,155 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              titulo,
-              style:
-                  const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => _mostrarComoLeer(context),
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.help_outline,
+                      size: 17,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             hijo,
+            if (nota != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                nota,
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  height: 1.35,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Glosario rápido: siempre a un toque desde cualquier tabla.
+  void _mostrarComoLeer(BuildContext context) {
+    const filas = <({String termino, String texto})>[
+      (
+        termino: 'Frec',
+        texto: 'Veces que ha salido con los filtros actuales.',
+      ),
+      (
+        termino: 'Atr.',
+        texto: 'Sorteos que lleva sin salir. En rojo, cuando ya está en su '
+            'percentil 80 (marca ⚡).',
+      ),
+      (
+        termino: 'Máx',
+        texto: 'Su atraso más largo registrado.',
+      ),
+      (
+        termino: 'Med.',
+        texto: 'Mediana de sus saltos: lo que suele tardar en volver. '
+            'Sustituye al promedio, que engaña porque la espera no tiene memoria.',
+      ),
+      (
+        termino: 'Próx.',
+        texto: 'Sorteos estimados para que vuelva a salir, según lo que '
+            'tardaron los casos que superaron el atraso actual.',
+      ),
+      (
+        termino: 'DC',
+        texto: 'Probabilidad acumulada de que ya hubiera salido. Del 50 % en '
+            'adelante es raro; del 75 %, muy raro.',
+      ),
+      (
+        termino: 'Punt.',
+        texto: 'Puntaje 0-100 que combina frecuencia, atraso y DC.',
+      ),
+      (
+        termino: '⚡',
+        texto: 'Atraso en el percentil 80 de su propia historia: salida '
+            'probable en pocos sorteos.',
+      ),
+      (
+        termino: 'Estado',
+        texto: 'FRÍO, NORMAL, ALTO, CRÍTICO o EXTREMO según el atraso.',
+      ),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        maxChildSize: 0.92,
+        minChildSize: 0.4,
+        builder: (context, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: <Widget>[
+            const Text(
+              'Cómo leer la tabla',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Cada fila es un fijo o un dígito. El atraso se compara con su '
+              'propia historia, nunca con un promedio general.',
+              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            for (final fila in filas)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 54,
+                      child: Text(
+                        fila.termino,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        fila.texto,
+                        style: const TextStyle(fontSize: 11.5, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Divider(),
+            const Text(
+              'Cuándo mirar con más atención: atraso por encima de la mediana y '
+              'cerca del percentil 80 (⚡), o DC por encima del 50 %.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: Color(0xFFB45309),
+              ),
+            ),
           ],
         ),
       ),
@@ -572,6 +723,7 @@ class _TablaMetricas extends StatelessWidget {
   static const double _wProxima = 38;
   static const double _wDc = 38;
   static const double _wPuntaje = 36;
+  static const double _wRayo = 16;
   static const double _wEstado = 58;
 
   @override
@@ -585,6 +737,7 @@ class _TablaMetricas extends StatelessWidget {
       if (conProxima) _wProxima,
       _wDc,
       if (conPuntaje) _wPuntaje,
+      _wRayo,
       _wEstado,
     ];
     final total = anchos.fold<double>(0, (a, b) => a + b);
@@ -627,6 +780,7 @@ class _TablaMetricas extends StatelessWidget {
           if (conProxima) _celda('Próx.', anchos[i++], estilo: estilo, derecha: true),
           _celda('DC', anchos[i++], estilo: estilo, derecha: true),
           if (conPuntaje) _celda('Punt.', anchos[i++], estilo: estilo, derecha: true),
+          _celda('', anchos[i++], estilo: estilo),
           _celda('Estado', anchos[i++], estilo: estilo, derecha: true),
         ],
       ),
@@ -654,7 +808,7 @@ class _TablaMetricas extends StatelessWidget {
           ),
           _celda('${fila.veces}', anchos[i++], estilo: estilo, derecha: true),
           _celda(
-            fila.fulminante ? '⚡${fila.atraso}' : '${fila.atraso}',
+            '${fila.atraso}',
             anchos[i++],
             estilo: TextStyle(
               fontSize: 10,
@@ -683,6 +837,13 @@ class _TablaMetricas extends StatelessWidget {
               estilo: estilo,
               derecha: true,
             ),
+          SizedBox(
+            width: anchos[i++],
+            child: fila.fulminante
+                ? const Icon(Icons.bolt,
+                    size: 13, color: Color(0xFFDC2626))
+                : const SizedBox.shrink(),
+          ),
           _celda(
             fila.estado,
             anchos[i++],

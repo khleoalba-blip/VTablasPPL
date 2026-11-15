@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
+import 'ayuda_page.dart';
 import 'datos_page.dart';
 import 'estadisticas_page.dart';
 import 'historial_page.dart';
 import 'prediccion_page.dart';
 import 'reglas_page.dart';
 import 'tabla_page.dart';
+import 'widgets/panel_alertas.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.state});
@@ -32,13 +34,13 @@ class _HomeShellState extends State<HomeShell> {
       case 0:
         return TablaPage(state: widget.state);
       case 1:
-        return EstadisticasPage(state: widget.state);
-      case 2:
-        return PrediccionPage(state: widget.state);
-      case 3:
-        return HistorialPage(state: widget.state);
-      default:
         return ReglasPage(state: widget.state);
+      case 2:
+        return EstadisticasPage(state: widget.state);
+      case 3:
+        return PrediccionPage(state: widget.state);
+      default:
+        return HistorialPage(state: widget.state);
     }
   }
 
@@ -90,6 +92,14 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: <Widget>[
+              CampanaAlertas(state: state),
+              IconButton(
+                tooltip: 'Ayuda',
+                icon: const Icon(Icons.help_outline),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AyudaPage()),
+                ),
+              ),
               IconButton(
                 tooltip: 'Actualizar base',
                 icon: const Icon(Icons.cloud_download_outlined),
@@ -111,6 +121,11 @@ class _HomeShellState extends State<HomeShell> {
                       label: 'Tabla',
                     ),
                     NavigationDestination(
+                      icon: Icon(Icons.palette_outlined),
+                      selectedIcon: Icon(Icons.palette),
+                      label: 'Reglas',
+                    ),
+                    NavigationDestination(
                       icon: Icon(Icons.insights_outlined),
                       selectedIcon: Icon(Icons.insights),
                       label: 'Análisis',
@@ -124,11 +139,6 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icon(Icons.history_outlined),
                       selectedIcon: Icon(Icons.history),
                       label: 'Historial',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.palette_outlined),
-                      selectedIcon: Icon(Icons.palette),
-                      label: 'Reglas',
                     ),
                   ],
                 ),
