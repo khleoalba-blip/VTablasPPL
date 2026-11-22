@@ -175,6 +175,25 @@ void main() {
     expect(kHorariosSorteo['GA_N']!.etiqueta, '23:34');
   });
 
+  test('los horarios coinciden con los publicados', () {
+    const esperado = <String, String>{
+      'FL_M': '13:30',
+      'FL_E': '21:45',
+      'NY_M': '14:30',
+      'NY_E': '22:30',
+      'GA_M': '12:29',
+      'GA_E': '18:59',
+      'GA_N': '23:34',
+    };
+    for (final entrada in esperado.entries) {
+      expect(
+        kHorariosSorteo[entrada.key]?.etiqueta,
+        entrada.value,
+        reason: 'horario de ${entrada.key}',
+      );
+    }
+  });
+
   test('el JSON de la fuente se puede volver a codificar', () {
     expect(jsonEncode(<String, int>{'a': 1}), '{"a":1}');
   });
