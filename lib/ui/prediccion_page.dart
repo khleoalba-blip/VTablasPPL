@@ -512,11 +512,16 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ],
             const Divider(),
             const SizedBox(height: 6),
-            const Text(
-              'Referencia: un fijo al azar acierta el 1 %; tres fijos, el 3 %. '
-              'Solo el cuadrante dominante mostró una ventaja sostenida '
-              '(29,9 % frente al 25 %).',
-              style: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFFB45309)),
+            Text(
+              'Referencia: un fijo al azar acierta el 1 %. Medidos sobre '
+              '61.807 sorteos, estos métodos aciertan entre 0,90 % y 1,04 %: '
+              'no superan al azar. La pestaña Jugada muestra esa medición '
+              'completa.',
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: Color(0xFFB45309),
+              ),
             ),
           ],
         ),

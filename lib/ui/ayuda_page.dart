@@ -184,34 +184,41 @@ class AyudaPage extends StatelessWidget {
 
   Widget _cuandoJugar() {
     return _tarjeta(
-      titulo: 'Cuándo jugar según la tabla',
+      titulo: 'Cómo leer los atrasos',
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: const <Widget>[
+          Text(
+            'Ninguna columna de la tabla anuncia el próximo sorteo. Estas marcas '
+            'describen lo que ya pasó; sirven para elegir cobertura, no para '
+            'elegir el fijo ganador.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          SizedBox(height: 8),
           _Punto(
             titulo: 'Atraso cerca de la mediana (Med.)',
-            texto: 'Es lo normal: el número está en su ritmo. No hay señal.',
+            texto: 'Está en su ritmo habitual. Ni frío ni caliente: normal.',
           ),
           _Punto(
             titulo: 'Atraso por encima del percentil 80 (⚡)',
-            texto: 'El 80 % de sus rachas ya había terminado antes. Es el '
-                'momento de mirarlo con prioridad.',
+            texto: 'Su racha ya es más larga que el 80 % de las suyas. Sigue '
+                'teniendo 1 % de salir: la racha larga no lo acerca.',
           ),
           _Punto(
             titulo: 'Atraso por encima del percentil 95',
-            texto: 'Racha excepcionalmente larga. Suele ser el punto de mayor '
-                'atención, sabiendo que puede alargarse.',
+            texto: 'Racha excepcional. Se marca porque es rara de ver, no '
+                'porque esté a punto de quebrarse.',
           ),
           _Punto(
             titulo: 'Cuadrante dominante',
-            texto: 'El cuadrante con más salidas en los últimos 50 sorteos es '
-                'la única señal que superó al azar en las pruebas: 29,9 % '
-                'frente al 25 % esperado.',
+            texto: 'El cuadrante con más salidas en los últimos 50 sorteos. '
+                'Medido sobre 61.807 sorteos rinde 25,15 % frente al 25 % '
+                'esperado: diferencia de 0,15 puntos, sin significación.',
           ),
           _Punto(
             titulo: 'Serie sugerida',
-            texto: 'Una sola decena, la de más peso dentro del cuadrante '
-                'dominante. Si aparece, juega sus 10 fijos como bloque.',
+            texto: 'Una decena con peso dentro del cuadrante. Sirve para '
+                'repartir una cobertura de 10 fijos; no aumenta la esperanza.',
           ),
         ],
       ),
@@ -227,7 +234,8 @@ class AyudaPage extends StatelessWidget {
           Text(
             'La campana de arriba reúne las alertas: serie sugerida y atrasos '
             'fulminantes. Cada alerta se guarda sola en el historial para que '
-            'puedas comprobar después si acertó o falló.',
+            'puedas comprobar después si acertó o falló: ese registro es la '
+            'única forma honesta de saber si una marca sirve.',
             style: TextStyle(fontSize: 12, height: 1.45),
           ),
           SizedBox(height: 8),
