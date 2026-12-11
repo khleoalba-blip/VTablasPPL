@@ -185,9 +185,15 @@ void main() {
   });
 
   test('paridad con el código Python original (FL Midday)', () {
+    // Los valores de abajo son los que devolvió el script Python sobre la foto
+    // de datos que terminaba el 24/01/26. La semilla crece cada vez que se
+    // actualiza, así que se recorta a esa fecha: la paridad se comprueba igual
+    // y el test no se rompe por un sorteo nuevo. Que la base completa funciona
+    // lo cubre `seed_test.dart`.
+    const int corteParidad = 20260124;
     final datos = parsearSorteos(
       File('assets/data/sorteos_seed.json').readAsStringSync(),
-    );
+    ).where((s) => s.orden <= corteParidad).toList();
     final convergencia =
         MotorPrediccion(datos: datos).calcular(estado: 'FL', turno: 'M');
 

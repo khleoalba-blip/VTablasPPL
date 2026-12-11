@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Investiga la unica celda que asomo: GA_M decena -> decena, p = 0,032.
+"""Version especifica de Georgia. Para cualquier otra serie usa
+`tool/investigar_celda.py`, que hace lo mismo con estado y turno
+como argumentos. Las cifras no se escriben aqui: cambian con los
+datos.
 
 Si es una senal real, tiene que aparecer en las dos mitades de la serie y
 tambien en el turno hermano (GA_E y GA_N). Si solo aparece en una mitad, es

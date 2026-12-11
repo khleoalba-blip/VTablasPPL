@@ -24,7 +24,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Ayuda** | Se abre con el icono de interrogación: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
-| **Laboratorio** | Se abre con el icono del matraz: buscador de 30 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
+| **Laboratorio** | Se abre con el icono del matraz: buscador de 40 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
 | **Notificaciones** | La campana de la barra superior reúne las alertas guardadas. |
 | **Datos** | Se abre con el icono de nube: primero la aclaración de la actualización, después el estado de la base local. |
 
@@ -66,32 +66,32 @@ resultado, no la esperanza:
 
 ### El histórico se comporta como una urna justa
 
-Sobre **63.907 sorteos** (1988-2026):
+Sobre **66.132 sorteos** (1988-2026):
 
 | Prueba | p-valor | Lectura |
 |---|---|---|
-| Uniformidad del fijo (100 casillas) | 0,26 – 0,82 | sin sesgo |
-| Independencia decena × terminal | 0,31 – 0,88 | sin combinación privilegiada |
-| Memoria del sorteo | 0,03 – 0,89 | una celda baja a 0,03; no resiste el control |
+| Uniformidad del fijo (100 casillas) | 0,18 – 0,82 | sin sesgo |
+| Independencia decena × terminal | 0,28 – 0,85 | sin combinación privilegiada |
+| Memoria del sorteo | 0,05 – 0,95 | una celda baja a 0,05; no resiste el control |
 
 Ninguna sobrevive a la corrección de Bonferroni.
 
 ### Las estrategias rinden lo que dice la cuenta
 
 Backtest walk-forward sobre todo el histórico, pago 80. Se evalúan
-**61.807 sorteos** fuera de muestra: los 300 primeros de cada una de las
+**64.032 sorteos** fuera de muestra: los 300 primeros de cada una de las
 7 series quedan como calentamiento.
 
 | Estrategia | Acierto | Azar | z | ROI |
 |---|---|---|---|---|
-| Cuadrante dominante (50) | 25,15 % | 25,00 % | +0,88 | −19,5 % |
-| Decena caliente (30) | 10,09 % | 10,00 % | +0,75 | −19,3 % |
-| Solo dobles | 10,10 % | 10,00 % | +0,81 | −19,2 % |
-| 10 más atrasados | 9,97 % | 10,00 % | −0,28 | −20,3 % |
+| Cuadrante dominante (50) | 25,22 % | 25,00 % | +1,26 | −19,3 % |
+| Solo dobles | 10,10 % | 10,00 % | +0,88 | −19,2 % |
+| Decena caliente (30) | 10,07 % | 10,00 % | +0,55 | −19,5 % |
+| 10 más atrasados | 9,94 % | 10,00 % | −0,48 | −20,5 % |
 
-Todas caen entre −19 % y −21 %, que es el −20 % de la fórmula. La versión 1.7
-mostraba «29,9 % frente al 25 %» para el cuadrante dominante: ese número salía
-de 566 sorteos y no se sostiene con 61.807.
+Todas caen entre −18,7 % y −21,2 %, alrededor del −20 % de la fórmula. La
+versión 1.7 mostraba «29,9 % frente al 25 %» para el cuadrante dominante: ese
+número salía de 566 sorteos y no se sostiene con 64.032.
 
 El detalle completo, con la metodología, está en
 [`docs/juego-y-numeros.md`](docs/juego-y-numeros.md).
@@ -111,16 +111,18 @@ porcentaje de rendimiento está escrito a mano.
 
 ### 3.1 Buscador de métodos
 
-Treinta familias de métodos —frecuencia en siete ventanas, atraso, frío,
-transición de decena, de terminal, combinada, de orden 2, ocho ciclos de suma,
-inverso, espejo, vecinos, misma suma de dígitos, misma paridad, misma docena,
-día de la semana y mes— se miden **todas con la misma vara** y con un protocolo
-que no deja elegir después de ver el resultado:
+Cuarenta familias de métodos —frecuencia en siete ventanas, atraso, frío,
+transición de decena, de terminal, combinada, de orden 1 y 2, ocho ciclos de
+suma, cuatro saltos de valor, inverso, espejo, vecinos, cruce de los dos
+últimos, arrastre de un dígito, bajada, misma suma de dígitos, suma
+complementaria, raíz digital, misma paridad, misma docena, día de la semana y
+mes— se miden **todas con la misma vara** y con un protocolo que no deja elegir
+después de ver el resultado:
 
 1. **Descubrimiento** sobre el 60 % inicial de cada serie.
 2. **Confirmación** sobre el 40 % final, que la búsqueda no vio.
-3. **Corrección por falsos descubrimientos** (Benjamini-Hochberg) sobre las 90
-   pruebas (30 métodos × 3 endpoints).
+3. **Corrección por falsos descubrimientos** (Benjamini-Hochberg) sobre las 120
+   pruebas (40 métodos × 3 endpoints).
 
 Un método solo se marca como candidato si su q-valor baja de 0,10 **y** el
 efecto se repite con el mismo signo en la confirmación.
@@ -129,20 +131,24 @@ Resultado sobre el histórico real, en cuatro ventanas:
 
 | Ventana | Cortes | Mejor z | Supervivientes | Puede ver (10 fijos) |
 |---|---|---|---|---|
-| Todo el histórico | 61.807 | 1,91 | 0 | 0,47 pts |
-| Últimos 5 años | 10.396 | 1,89 | 0 | 1,14 pts |
-| Últimos 3 años | 5.286 | 1,73 | 0 | 1,60 pts |
-| 2026 y 2025 | 2.724 | 2,95 | 0 | 2,23 pts |
+| Todo el histórico | 64.032 | 1,85 | 0 | 0,46 pts |
+| Últimos 5 años | 12.621 | 1,70 | 0 | 1,03 pts |
+| Últimos 3 años | 7.511 | 2,00 | 0 | 1,34 pts |
+| 2026 y 2025 | 4.949 | 2,40 | 0 | 1,65 pts |
 
-**Ninguna ventana encuentra nada.** Con 90 pruebas, un z de 2 o 3 es lo que se
-espera por puro azar, no un hallazgo.
+**Ninguna ventana encuentra nada.** Con 120 pruebas, un z de 2 o 3 es lo que se
+espera por puro azar, no un hallazgo. La confirmación se encarga de los que
+asoman: en la ventana de tres años, la transición de decena de orden 2 da
+z = +2,23 al descubrir y z = −2,69 al confirmar; en 2026 y 2025, la transición
+combinada da +2,83 y luego −0,23. Quedarse con el mejor del descubrimiento las
+publicaría como hallazgos, y las dos son ruido.
 
 ### 3.2 La ventana de años es un parámetro
 
 Analizar solo el año en curso y el anterior es lo correcto para jugar: es lo más
-parecido al sorteo de mañana. Pero tiene un precio medible: con 2.724 cortes
-solo se detectan diferencias de **2,23 puntos** en los diez primeros fijos;
-con el histórico completo, de **0,47**. Lo más fino que eso no se puede afirmar
+parecido al sorteo de mañana. Pero tiene un precio medible: con 4.949 cortes
+solo se detectan diferencias de **1,65 puntos** en los diez primeros fijos;
+con el histórico completo, de **0,46**. Lo más fino que eso no se puede afirmar
 ni descartar.
 
 Por eso el buscador no elige por ti: mide en la ventana que pidas y publica al
@@ -256,7 +262,7 @@ lib/
 │   ├── economia.dart             ROI, coberturas, simulador de banca
 │   ├── auditoria.dart            Uniformidad, independencia y memoria
 │   ├── backtest.dart             Walk-forward con índice de secuencias
-│   ├── descubrimiento.dart       Buscador de 30 métodos con FDR
+│   ├── descubrimiento.dart       Buscador de 40 métodos con FDR
 │   ├── ventana.dart              Ventana de años y su recorte
 │   ├── plan.dart                 Cota C/T y cobertura óptima
 │   ├── laboratorio_medido.dart   Catálogo generado por el buscador
@@ -331,7 +337,7 @@ formato** que la versión de Python, así que puedes copiar tu base existente al
 teléfono si quieres conservar el historial.
 
 En el primer arranque, si no hay archivo, se copia la semilla incluida
-(`assets/data/sorteos_seed.json`): **63.907 sorteos desde 1988**, así que la tabla
+(`assets/data/sorteos_seed.json`): **66.132 sorteos desde 1988**, así que la tabla
 tiene contenido incluso sin internet.
 
 Al actualizar se descargan los años que falten **desde el último año de la base
@@ -372,7 +378,7 @@ Pruebas incluidas:
   decena+terminal.
 - `test/scraper_test.dart` — parseo de un fragmento real de HTML, incluida la
   exclusión de la Fire Ball.
-- `test/seed_test.dart` — parsea la semilla completa (63.907 registros) y mide
+- `test/seed_test.dart` — parsea la semilla completa (66.132 registros) y mide
   el predictor con la base entera.
 - `test/actualizador_test.dart` — qué años se descargan y el tope del año actual.
 - `test/tabla_render_test.dart` — el PNG incluye todos los bloques.
@@ -385,7 +391,7 @@ siempre implica que el código compila.
 
 ## 9.1 Rendimiento
 
-La base pasó de 4.746 a 63.907 registros, así que el arranque se reescribió:
+La base pasó de 4.746 a 66.132 registros, así que el arranque se reescribió:
 
 - El JSON se lee y se ordena en un **isolate** (`compute`), nunca en el hilo de UI.
 - La ordenación usa claves enteras (`aaaammdd`), no `DateTime` por comparación.

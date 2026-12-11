@@ -13,32 +13,31 @@ class AyudaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ayuda')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        children: <Widget>[
-          _intro(),
-          const SizedBox(height: 10),
-          _glosario(),
-          const SizedBox(height: 10),
-          _cuandoJugar(),
-          const SizedBox(height: 10),
-          _alertas(),
-          const SizedBox(height: 10),
-          _laboratorio(),
-          const SizedBox(height: 10),
-          _jugada(),
-          const SizedBox(height: 10),
-          _rendimiento(),
-          const SizedBox(height: 10),
-          _notificaciones(),
-          const SizedBox(height: 10),
-          _acerca(),
-          const SizedBox(height: 10),
-          _legal(),
-        ],
-      ),
+    // La página es solo el contenido: la barra la pone quien la abre. Cuando
+    // traía su propio Scaffold, al abrirse desde el menú salían dos barras.
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      children: <Widget>[
+        _intro(),
+        const SizedBox(height: 10),
+        _glosario(),
+        const SizedBox(height: 10),
+        _cuandoJugar(),
+        const SizedBox(height: 10),
+        _alertas(),
+        const SizedBox(height: 10),
+        _laboratorio(),
+        const SizedBox(height: 10),
+        _jugada(),
+        const SizedBox(height: 10),
+        _rendimiento(),
+        const SizedBox(height: 10),
+        _notificaciones(),
+        const SizedBox(height: 10),
+        _acerca(),
+        const SizedBox(height: 10),
+        _legal(),
+      ],
     );
   }
 
@@ -214,8 +213,8 @@ class AyudaPage extends StatelessWidget {
           _Punto(
             titulo: 'Cuadrante dominante',
             texto: 'El cuadrante con más salidas en los últimos 50 sorteos. '
-                'Medido sobre 61.807 sorteos rinde 25,15 % frente al 25 % '
-                'esperado: diferencia de 0,15 puntos, sin significación.',
+                'Medido sobre 64.032 sorteos rinde 25,22 % frente al 25 % '
+                'esperado: diferencia de 0,22 puntos, sin significación.',
           ),
           _Punto(
             titulo: 'Serie sugerida',
@@ -313,7 +312,7 @@ class AyudaPage extends StatelessWidget {
           Text(
             'Por eso la app ya no llama «ventaja» a una diferencia de medio '
             'punto: con 60.000 sorteos medidos ninguna estrategia se aparta '
-            'del azar, y todas rinden entre −19 % y −21 %.',
+            'del azar, y todas rinden entre −18,7 % y −21,2 %.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
         ],

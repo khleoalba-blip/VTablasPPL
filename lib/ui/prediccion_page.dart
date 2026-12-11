@@ -514,7 +514,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             const SizedBox(height: 6),
             Text(
               'Referencia: un fijo al azar acierta el 1 %. Medidos sobre '
-              '61.807 sorteos, estos métodos aciertan entre 0,90 % y 1,04 %: '
+              '64.032 sorteos, estos métodos aciertan entre 0,91 % y 1,03 %: '
               'no superan al azar. La pestaña Jugada muestra esa medición '
               'completa.',
               style: const TextStyle(

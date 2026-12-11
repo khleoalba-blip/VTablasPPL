@@ -45,9 +45,9 @@ SerieFijos _serie(List<int> fijos) {
 
 void main() {
   group('catálogo', () {
-    test('tiene treinta hipótesis con códigos únicos', () {
+    test('tiene cuarenta hipótesis con códigos únicos', () {
       final catalogo = catalogoHipotesis();
-      expect(catalogo.length, 30);
+      expect(catalogo.length, 40);
       final codigos = catalogo.map((h) => h.codigo).toSet();
       expect(codigos.length, catalogo.length);
     });
@@ -67,7 +67,7 @@ void main() {
         config: const ConfiguracionBusqueda(calentamiento: 300),
       );
 
-      expect(resultado.hipotesis, 30);
+      expect(resultado.hipotesis, 40);
       expect(resultado.cortes, greaterThan(3000));
       expect(resultado.cortesConfirmacion, greaterThan(1500));
       expect(resultado.supervivientes, 0, reason: resultado.veredicto);

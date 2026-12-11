@@ -100,7 +100,7 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () => _abrir(
                   context,
                   'Laboratorio',
-                  LaboratorioPage(state: widget.state),
+                  (_) => LaboratorioPage(state: widget.state),
                 ),
               ),
               CampanaAlertas(state: state),
@@ -110,7 +110,7 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () => _abrir(
                   context,
                   'Reglas de color',
-                  ReglasPage(state: widget.state),
+                  (_) => ReglasPage(state: widget.state),
                 ),
               ),
               IconButton(
@@ -119,7 +119,7 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () => _abrir(
                   context,
                   'Ayuda',
-                  AyudaPage(state: widget.state),
+                  (_) => AyudaPage(state: widget.state),
                 ),
               ),
               IconButton(
@@ -128,7 +128,7 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () => _abrir(
                   context,
                   'Actualizar base',
-                  DatosPage(state: widget.state),
+                  (_) => DatosPage(state: widget.state),
                 ),
               ),
             ],
@@ -173,12 +173,20 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _abrir(BuildContext context, String titulo, Widget cuerpo) {
+  /// Abre una página encima de la principal.
+  ///
+  /// El constructor se ejecuta dentro de un `AnimatedBuilder`: así la página
+  /// sigue viendo los cambios del estado mientras está abierta. Antes se pasaba
+  /// el widget ya construido, y al dejar de ser pestaña dejó de refrescarse.
+  void _abrir(BuildContext context, String titulo, WidgetBuilder constructor) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
+        builder: (context) => Scaffold(
           appBar: AppBar(title: Text(titulo)),
-          body: cuerpo,
+          body: AnimatedBuilder(
+            animation: widget.state,
+            builder: (context, _) => constructor(context),
+          ),
         ),
       ),
     );

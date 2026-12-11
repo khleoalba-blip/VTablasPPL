@@ -1,7 +1,7 @@
 /// Buscador de métodos de predicción.
 ///
 /// La idea es simple y es la única forma honesta de «descubrir» algo: en lugar
-/// de que alguien proponga un método y lo defienda, aquí se enumeran treinta
+/// de que alguien proponga un método y lo defienda, aquí se enumeran cuarenta
 /// familias de métodos, se miden **todas con la misma vara** y se corrige el
 /// resultado por la cantidad de intentos.
 ///
@@ -12,21 +12,23 @@
 /// 2. **Confirmación**: se vuelve a medir sobre el 40 % restante, que la
 ///    búsqueda no vio. Un hallazgo que no se repite ahí era ruido.
 /// 3. **Corrección por falsos descubrimientos** (Benjamini-Hochberg): buscar
-///    treinta métodos y quedarse con el mejor es una máquina de inventar
-///    señales. Con 30 hipótesis × 3 endpoints se hacen 90 pruebas; a un umbral
-///    de 0,05 se esperan 4,5 «hallazgos» sin que exista nada. El q-valor es el
+///    cuarenta métodos y quedarse con el mejor es una máquina de inventar
+///    señales. Con 40 hipótesis × 3 endpoints se hacen 120 pruebas; a un umbral
+///    de 0,05 se esperan 6 «hallazgos» sin que exista nada. El q-valor es el
 ///    p-valor ya corregido por ese efecto.
 ///
 /// Una hipótesis solo se marca como candidata si su q-valor baja de 0,10 **y**
 /// su efecto tiene el mismo signo en la confirmación. Todo lo demás se publica
 /// igual, con su número, para que se vea lo que se probó.
 ///
-/// # Por qué treinta y no tres
+/// # Por qué cuarenta y no tres
 ///
-/// Porque las treinta salen de las creencias reales del juego: frecuencia,
-/// atraso, series, ciclos de suma, inversos, espejos, vecinos, paridad, día de
-/// la semana, mes, transiciones de decena y de terminal. Si el sorteo tuviera
-/// memoria de alguna forma, alguna de estas la tocaría.
+/// Porque las cuarenta salen de las creencias reales del juego: frecuencia,
+/// atraso, series, ciclos de suma, saltos de valor, inversos, espejos, vecinos,
+/// cruce de los dos últimos, arrastre de un dígito, bajada, suma
+/// complementaria, raíz digital, paridad, día de la semana, mes, transiciones
+/// de decena y de terminal (de orden 1 y 2). Si el sorteo tuviera memoria de
+/// alguna forma, alguna de estas la tocaría.
 library;
 
 import 'dart:math' as math;
@@ -139,7 +141,7 @@ class Candidato {
     }
     if (z1.abs() > 2) {
       return 'Se aparta del azar sin llegar a sobrevivir a la corrección: es '
-          'lo que se espera encontrar al probar treinta métodos.';
+          'lo que se espera encontrar al probar cuarenta métodos.';
     }
     return 'Indistinguible del azar.';
   }
@@ -315,6 +317,7 @@ PoderDeteccion poderDe(int cortes, double azar) => PoderDeteccion(
 
 const List<int> _ventanas = <int>[10, 20, 30, 50, 100, 200, 500];
 const List<int> _saltos = <int>[1, 7, 13, 17, 29, 37, 49, 60];
+const List<int> _saltosValor = <int>[1, 3, 9, 11];
 
 /// Catálogo de hipótesis. Cada entrada es una forma concreta de ordenar los
 /// cien fijos; el motor se encarga de medirlas todas igual.
@@ -436,8 +439,58 @@ List<Hipotesis> catalogoHipotesis() {
         familia: FamiliaHipotesis.calendario,
         descripcion: 'Los más salidos en ese mes.',
       ),
+      Hipotesis(
+        codigo: 'TRANS2TER',
+        nombre: 'Transición de terminal (orden 2)',
+        familia: FamiliaHipotesis.transicion,
+        descripcion: 'Qué terminal siguió a las dos últimas terminales.',
+      ),
+      // Cruce: la decena de un sorteo con la terminal del otro. Es uno de los
+      // métodos que más se juega a mano, y nunca se había medido aquí.
+      Hipotesis(
+        codigo: 'CRUCE',
+        nombre: 'Cruce de los dos últimos',
+        familia: FamiliaHipotesis.forma,
+        descripcion: 'Decena del último con terminal del penúltimo, y al revés.',
+      ),
+      Hipotesis(
+        codigo: 'ARRASTRE',
+        nombre: 'Arrastre de un dígito',
+        familia: FamiliaHipotesis.forma,
+        descripcion: 'Fijos que comparten decena o terminal con el último.',
+      ),
+      Hipotesis(
+        codigo: 'BAJADA',
+        nombre: 'Bajada',
+        familia: FamiliaHipotesis.forma,
+        descripcion: 'Los dos dígitos del último, uno menos cada uno.',
+      ),
+      Hipotesis(
+        codigo: 'ANTISUMA',
+        nombre: 'Suma complementaria',
+        familia: FamiliaHipotesis.forma,
+        descripcion: 'Fijos cuya suma de dígitos completa 18 con la del último.',
+      ),
+      Hipotesis(
+        codigo: 'RAIZ9',
+        nombre: 'Raíz digital',
+        familia: FamiliaHipotesis.forma,
+        descripcion: 'Fijos con la misma raíz digital que el último.',
+      ),
     ],
   );
+  // Saltos de valor: al fijo se le suma una constante y se da la vuelta al
+  // tablero. Distinto del ciclo, que desplaza la lista de sorteos en el tiempo.
+  for (final salto in _saltosValor) {
+    lista.add(
+      Hipotesis(
+        codigo: 'SALTO$salto',
+        nombre: 'Salto +$salto',
+        familia: FamiliaHipotesis.ciclo,
+        descripcion: 'Últimos fijos más $salto, en módulo 100.',
+      ),
+    );
+  }
   return lista;
 }
 
@@ -459,6 +512,8 @@ class _Estado {
         filaTer = Int32List(10),
         transDec2 = Int32List(1000),
         filaDec2 = Int32List(100),
+        transTer2 = Int32List(1000),
+        filaTer2 = Int32List(100),
         cuentaDia = Int32List(7 * kCasillas),
         cuentaMes = Int32List(13 * kCasillas) {
     for (final w in _ventanas) {
@@ -487,6 +542,8 @@ class _Estado {
   final Int32List filaTer;
   final Int32List transDec2;
   final Int32List filaDec2;
+  final Int32List transTer2;
+  final Int32List filaTer2;
 
   final Int32List cuentaDia;
   final Int32List cuentaMes;
@@ -525,6 +582,9 @@ class _Estado {
             final estado = (anteprevio ~/ 10) * 10 + (previo ~/ 10);
             transDec2[estado * 10 + (f ~/ 10)]++;
             filaDec2[estado]++;
+            final estadoTer = (anteprevio % 10) * 10 + (previo % 10);
+            transTer2[estadoTer * 10 + (f % 10)]++;
+            filaTer2[estadoTer]++;
           }
         }
       }
@@ -731,6 +791,95 @@ void _pMes(_Estado e, Float64List out, int ordenObjetivo) {
   }
 }
 
+void _pMarkovTerminal2(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t < 2) return;
+  final ante = e.fijos[e.t - 2] % 10;
+  final prev = e.fijos[e.t - 1] % 10;
+  final estado = ante * 10 + prev;
+  final n = e.filaTer2[estado];
+  if (n >= 20) {
+    for (var f = 0; f < _Estado.kCasillas; f++) {
+      out[f] = e.transTer2[estado * 10 + (f % 10)] / n;
+    }
+    return;
+  }
+  // Sin muestra suficiente se vuelve al modelo de orden 1.
+  _pMarkovTerminal(e, out);
+}
+
+void _pCruce(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t < 2) return;
+  final ultimo = e.fijos[e.t - 1];
+  final penultimo = e.fijos[e.t - 2];
+  if (ultimo < 0 || penultimo < 0) return;
+  out[(ultimo ~/ 10) * 10 + (penultimo % 10)] += 1;
+  out[(penultimo ~/ 10) * 10 + (ultimo % 10)] += 1;
+}
+
+void _pArrastre(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t == 0) return;
+  final ultimo = e.fijos[e.t - 1];
+  if (ultimo < 0) return;
+  final d = ultimo ~/ 10;
+  final ter = ultimo % 10;
+  for (var f = 0; f < _Estado.kCasillas; f++) {
+    final fd = f ~/ 10;
+    final ft = f % 10;
+    if (fd == d && ft == ter) {
+      out[f] = 2; // el mismo número arrastra los dos dígitos
+    } else if (fd == d || ft == ter) {
+      out[f] = 1;
+    }
+  }
+}
+
+void _pBajada(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t == 0) return;
+  final ultimo = e.fijos[e.t - 1];
+  if (ultimo < 0) return;
+  final d = ((ultimo ~/ 10) + 9) % 10;
+  final ter = ((ultimo % 10) + 9) % 10;
+  out[d * 10 + ter] += 1;
+}
+
+int _raizDigital(int f) {
+  final suma = _sumaDigitos(f);
+  if (suma == 0) return 0;
+  final resto = suma % 9;
+  return resto == 0 ? 9 : resto;
+}
+
+void _pAntiSuma(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t == 0) return;
+  final objetivo = 18 - _sumaDigitos(e.fijos[e.t - 1]);
+  for (var f = 0; f < _Estado.kCasillas; f++) {
+    if (_sumaDigitos(f) == objetivo) out[f] = 1;
+  }
+}
+
+void _pRaiz9(_Estado e, Float64List out) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  if (e.t == 0) return;
+  final objetivo = _raizDigital(e.fijos[e.t - 1]);
+  for (var f = 0; f < _Estado.kCasillas; f++) {
+    if (_raizDigital(f) == objetivo) out[f] = 1;
+  }
+}
+
+void _pSaltoValor(_Estado e, Float64List out, int salto) {
+  out.fillRange(0, _Estado.kCasillas, 0);
+  for (var j = 1; j <= 5 && e.t - j >= 0; j++) {
+    final base = e.fijos[e.t - j];
+    if (base < 0) continue;
+    out[(base + salto) % _Estado.kCasillas] += 1 / j;
+  }
+}
+
 typedef _Puntuador = void Function(_Estado e, Float64List out, int orden);
 
 /// Une el catálogo con su implementación.
@@ -758,6 +907,15 @@ List<_Puntuador> _puntuadores() {
   lista.add((e, out, _) => _pDocena(e, out));
   lista.add((e, out, orden) => _pDia(e, out, orden));
   lista.add((e, out, orden) => _pMes(e, out, orden));
+  lista.add((e, out, _) => _pMarkovTerminal2(e, out));
+  lista.add((e, out, _) => _pCruce(e, out));
+  lista.add((e, out, _) => _pArrastre(e, out));
+  lista.add((e, out, _) => _pBajada(e, out));
+  lista.add((e, out, _) => _pAntiSuma(e, out));
+  lista.add((e, out, _) => _pRaiz9(e, out));
+  for (final salto in _saltosValor) {
+    lista.add((e, out, _) => _pSaltoValor(e, out, salto));
+  }
   return lista;
 }
 
@@ -802,7 +960,15 @@ ResultadoBusqueda buscarMetodos(
 }) {
   final catalogo = catalogoHipotesis();
   final puntuadores = _puntuadores();
-  assert(catalogo.length == puntuadores.length);
+  // Si las dos listas se desalinean, cada hipótesis se mediría con la fórmula
+  // de otra y el resultado sería basura silenciosa. `assert` desaparece en
+  // release, así que se comprueba de verdad.
+  if (catalogo.length != puntuadores.length) {
+    throw StateError(
+      'catálogo y puntuadores desalineados: '
+      '${catalogo.length} vs ${puntuadores.length}',
+    );
+  }
 
   final conteos = List<_Conteo>.generate(catalogo.length, (_) => _Conteo());
   final puntos = Float64List(_Estado.kCasillas);

@@ -7,7 +7,7 @@ import '../state/app_state.dart';
 
 /// Laboratorio: las dos herramientas que sí pueden mejorar una jugada.
 ///
-/// 1. **El buscador de métodos.** Treinta familias de métodos medidas con la
+/// 1. **El buscador de métodos.** Cuarenta familias de métodos medidas con la
 ///    misma vara, en la ventana de años que se elija, con corrección por
 ///    falsos descubrimientos. Si algo funciona, aparece; si no, se ve lo que se
 ///    probó y hasta dónde puede ver la ventana.
@@ -104,7 +104,7 @@ class _LaboratorioPageState extends State<LaboratorioPage> {
         children: <Widget>[
           _punto(
             'Buscador de métodos',
-            'Treinta formas de ordenar los fijos, medidas todas igual, en la '
+            'Cuarenta formas de ordenar los fijos, medidas todas igual, en la '
             'ventana de años que elijas. Con corrección por la cantidad de '
             'intentos.',
           ),

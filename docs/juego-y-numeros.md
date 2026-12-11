@@ -61,35 +61,40 @@ el dial real del jugador, y el simulador de la app lo pone en números.
 
 ## 2. Qué dice el histórico
 
-Se auditaron **63.907 sorteos** (Florida, Georgia y New York, 1988-2026) con
+Se auditaron **66.132 sorteos** (Florida, Georgia y New York, 1988-2026) con
 pruebas de hipótesis. Resumen de lo encontrado:
 
 | Prueba | Resultado |
 |---|---|
-| Uniformidad del fijo (100 casillas, 7 series) | p entre 0,26 y 0,82 → no se rechaza la urna justa |
-| Independencia decena × terminal | p entre 0,31 y 0,88 → no hay combinación privilegiada |
-| Memoria del sorteo (transiciones) | p entre 0,03 y 0,89 → el pasado no informa el futuro |
+| Uniformidad del fijo (100 casillas, 7 series) | p entre 0,18 y 0,82 → no se rechaza la urna justa |
+| Independencia decena × terminal | p entre 0,28 y 0,85 → no hay combinación privilegiada |
+| Memoria del sorteo (transiciones) | p entre 0,05 y 0,95 → el pasado no informa el futuro |
 | Efecto día de la semana | sin señal en 49 comparaciones |
 | Estabilidad por décadas | la distribución no cambia (p entre 0,25 y 0,97) |
 
-### La celda que bajó a 0,03
+### La celda que asoma
 
-Al repetir la prueba de memoria con un nulo por permutación (que no depende de
-tablas densas) una sola celda quedó por debajo de 0,05: **GA_M decena →
-decena, p = 0,030**. Se investigó antes de publicarla:
+La prueba de memoria se corre sobre 14 comparaciones (7 series × 2 pruebas), así
+que siempre alguna queda cerca. En la base al día, la más baja es **FL_M
+decena → decena, p = 0,047**, con 6.778 sorteos. Antes de publicarla se parte la
+serie en mitades y se miran los turnos hermanos:
 
 | Corte | p |
 |---|---|
-| GA_M completo (9.654 sorteos) | 0,030 |
-| GA_M primera mitad | 0,107 |
-| GA_M segunda mitad | 0,068 |
-| GA_E (turno hermano) | 0,857 |
-| GA_N (turno hermano) | 0,131 |
+| FL_M completo (6.778 sorteos) | 0,047 |
+| FL_M primera mitad | 0,124 |
+| FL_M segunda mitad | 0,164 |
+| FL_E (turno hermano) | 0,838 |
 
-La señal se desvanece al partir la serie y no aparece en los turnos hermanos
-del mismo estado. Con 14 comparaciones (7 series × 2 pruebas) se esperan 0,7
-falsos positivos por azar: esta es una de ellas. Se puede reproducir con
-`python tool/investigar_ga_m.py assets/data/sorteos_seed.json`.
+La señal se desvanece al partir la serie y no aparece en el turno hermano del
+mismo estado. Con 14 comparaciones se esperan 0,7 falsos positivos por azar:
+esta es una de ellas. Se reproduce con
+`python tool/investigar_celda.py assets/data/sorteos_seed.json FL M`.
+
+La celda que asomó con la base anterior era GA_M (p = 0,030, sobre 9.654
+sorteos); al entrar los sorteos nuevos bajó a 0,055 y dejó de estar por debajo
+de 0,05. Eso es exactamente lo que hace el ruido cuando se le agrega muestra:
+volver a su lugar.
 
 Ninguna prueba sobrevive a la corrección por comparaciones múltiples
 (Bonferroni). Dicho en criollo: **el sorteo se comporta como una urna justa**.
@@ -97,19 +102,19 @@ Ninguna prueba sobrevive a la corrección por comparaciones múltiples
 ### Y las estrategias
 
 Backtest walk-forward sobre todo el histórico, con pago 80. Cada corte usa solo
-los sorteos anteriores a él. Quedan **61.807 evaluaciones** fuera de muestra:
+los sorteos anteriores a él. Quedan **64.032 evaluaciones** fuera de muestra:
 lo demás es calentamiento (300 sorteos por serie).
 
 | Estrategia | Acierto | Azar | z | ROI |
 |---|---|---|---|---|
-| Cuadrante dominante (50) | 25,15 % | 25,00 % | +0,88 | −19,5 % |
-| Decena caliente (30) | 10,09 % | 10,00 % | +0,75 | −19,3 % |
-| Solo dobles | 10,10 % | 10,00 % | +0,81 | −19,2 % |
-| 10 más atrasados | 9,97 % | 10,00 % | −0,28 | −20,3 % |
-| 10 más salidos (30) | 10,00 % | 10,00 % | +0,03 | −20,0 % |
-| Cuadrante dominante (30) | 25,14 % | 25,00 % | +0,83 | −19,5 % |
+| Cuadrante dominante (50) | 25,22 % | 25,00 % | +1,26 | −19,3 % |
+| Cuadrante dominante (30) | 25,18 % | 25,00 % | +1,04 | −19,4 % |
+| Solo dobles | 10,10 % | 10,00 % | +0,88 | −19,2 % |
+| Decena caliente (30) | 10,07 % | 10,00 % | +0,55 | −19,5 % |
+| 10 más salidos (30) | 9,97 % | 10,00 % | −0,23 | −20,2 % |
+| 10 más atrasados | 9,94 % | 10,00 % | −0,48 | −20,5 % |
 
-Todas terminan entre −19 % y −21 %, que es exactamente el −20 % que predice la
+Todas terminan entre −18,7 % y −21,2 %, alrededor del −20 % que predice la
 cuenta de la sección 1. Ninguna supera el azar con significación estadística.
 
 ### El número que había antes
@@ -118,10 +123,10 @@ La versión anterior mostraba «cuadrante dominante: 29,9 % frente al 25 %
 esperado» y lo llamaba «ventaja clara». Ese número salía de 566 sorteos. Con
 esa muestra, un 29,9 % tiene un error estándar de ±1,9 puntos: está a 2,5
 desvíos del 25 %, que con 20 comparaciones es lo que se espera encontrar por
-puro azar. Repetido sobre 61.807 sorteos fuera de muestra, el mismo
-cálculo da 25,15 %.
+puro azar. Repetido sobre 64.032 sorteos fuera de muestra, el mismo
+cálculo da 25,22 %.
 
-**La diferencia entre 29,9 % y 25,15 % no fue un cambio en el sorteo: fue el
+**La diferencia entre 29,9 % y 25,22 % no fue un cambio en el sorteo: fue el
 tamaño de la muestra.**
 
 ---
@@ -176,7 +181,7 @@ mentirle a nadie:
 
 ## 5. El buscador de métodos
 
-Treinta métodos, una sola vara. Lo que cambia respecto a los cinco métodos del
+Cuarenta métodos, una sola vara. Lo que cambia respecto a los cinco métodos del
 motor no es la cantidad: es que aquí **no se elige el método después de ver el
 resultado**.
 
@@ -186,32 +191,43 @@ resultado**.
 |---|---|
 | Descubrimiento | Mide sobre el 60 % inicial de cada serie. Ahí se permite encontrar. |
 | Confirmación | Vuelve a medir sobre el 40 % final, que la búsqueda no vio. |
-| Corrección FDR | Benjamini-Hochberg sobre las 90 pruebas (30 × 3 endpoints). |
+| Corrección FDR | Benjamini-Hochberg sobre las 120 pruebas (40 × 3 endpoints). |
 | Veredicto | Solo sobrevive quien tenga q < 0,10 **y** el mismo signo al confirmar. |
 
-La corrección no es un adorno. Con 90 pruebas y un umbral de 0,05 se esperan
-4,5 hallazgos sin que exista nada. El q-valor es el p-valor después de cobrar
+La corrección no es un adorno. Con 120 pruebas y un umbral de 0,05 se esperan
+6 hallazgos sin que exista nada. El q-valor es el p-valor después de cobrar
 ese peaje.
 
 ### Los resultados
 
 | Ventana | Cortes | Mejor z (1.º) | Mejor z (10) | Supervivientes |
 |---|---|---|---|---|
-| Todo el histórico | 61.807 | 1,73 | 1,91 | 0 |
-| Últimos 5 años | 10.396 | 2,08 | 1,89 | 0 |
-| Últimos 3 años | 5.286 | 2,91 | 1,73 | 0 |
-| 2026 y 2025 | 2.724 | 2,57 | 2,95 | 0 |
+| Todo el histórico | 64.032 | 1,63 | 1,85 | 0 |
+| Últimos 5 años | 12.621 | 1,76 | 1,70 | 0 |
+| Últimos 3 años | 7.511 | 2,68 | 2,00 | 0 |
+| 2026 y 2025 | 4.949 | 2,83 | 2,40 | 0 |
 
-Ninguno de los 30 métodos, en ninguna de las cuatro ventanas, supera al azar
+Ninguno de los 40 métodos, en ninguna de las cuatro ventanas, supera al azar
 después de corregir. Los métodos que la calle considera fuertes —el ciclo +7,
-el +49, el inverso, el espejo, los vecinos— quedaron todos dentro del ruido.
+el +49, el inverso, el espejo, los vecinos— quedaron todos dentro del ruido. La
+última tanda agregada tampoco cambió el cuadro: el cruce de los dos últimos
+sorteos, el arrastre de un dígito, la bajada, los saltos de valor, la suma
+complementaria, la raíz digital y la transición de terminal de orden 2 se miden
+igual que el resto y se descartan igual que el resto.
+
+Y hay un caso que muestra por qué existe la confirmación. En la ventana de tres
+años, la transición de decena de orden 2 encabeza el descubrimiento con
+z = +2,23; sobre el tramo que la búsqueda no vio, el mismo método da z = −2,69.
+En 2026 y 2025 pasa lo mismo con la transición combinada: z = +2,83 al
+descubrir, z = −0,23 al confirmar. Si el protocolo se quedara con el mejor del
+descubrimiento, las dos se publicarían como hallazgos y las dos serían ruido.
 
 ### Las dos formas de no ver
 
-Una ventana corta no es más «actual»: es más **ciega**. Con 2.724 cortes, una
+Una ventana corta no es más «actual»: es más **ciega**. Con 4.949 cortes, una
 diferencia real de 1 punto en los diez primeros fijos es indetectable; haría
-falta un exceso de 2,23 puntos para que las pruebas lo distingan del azar. Con
-61.807 cortes el umbral baja a 0,47.
+falta un exceso de 1,65 puntos para que las pruebas lo distingan del azar. Con
+64.032 cortes el umbral baja a 0,46.
 
 Hay un segundo efecto, más traicionero: al reducir la muestra, cualquier
 estimación se mueve más. Con dos años apareció un z de 2,95 que no existe; con
@@ -223,7 +239,7 @@ produjo el «29,9 % frente al 25 %» de la versión 1.6.
 Para dos cosas concretas:
 
 1. **Descartar con fundamento.** No es lo mismo «creo que los ciclos no
-   funcionan» que «probé ocho ciclos, con 61.807 cortes, y ninguno se aparta del
+   funcionan» que «probé ocho ciclos, con 64.032 cortes, y ninguno se aparta del
    azar».
 2. **Detectar si algo cambia.** Si algún día el sorteo dejara de comportarse
    como una urna justa, este buscador lo encontraría: en la prueba de control
