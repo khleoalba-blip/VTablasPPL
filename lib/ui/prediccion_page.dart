@@ -37,6 +37,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
   String _estado = 'FL';
   String _turno = 'M';
 
+  /// Claves de los bloques de casos que están desplegados.
+  final Set<String> _casosAbiertos = <String>{};
+
   EficienciaViva _viva = EficienciaViva.vacia;
   bool _midiendo = false;
   String _firmaViva = '';
@@ -103,6 +106,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
       terminal:
           resultado.terminales.isEmpty ? null : resultado.terminales.first.digito,
       total: resultado.total,
+      secuencia1: widget.state.secuencia1,
     );
 
     await widget.state.registrarPrediccion(prediccion);
@@ -117,8 +121,11 @@ class _PrediccionPageState extends State<PrediccionPage> {
   @override
   Widget build(BuildContext context) {
     final resultado = _resultado;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _autoGuardar(resultado);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // En ese orden: si se autoguarda mientras la sincronización está a
+      // medio camino, se cuela una segunda tarjeta del mismo sorteo.
+      await _sincronizarHistorial(resultado);
+      await _autoGuardar(resultado);
       _medirSiHaceFalta();
     });
 
@@ -174,6 +181,42 @@ class _PrediccionPageState extends State<PrediccionPage> {
   // --- secciones -----------------------------------------------------------
 
 
+  /// Si ya hay una predicción guardada de este sorteo y el interruptor de
+  /// secuencia 1 cambió, se reemplaza por la nueva. Si no, no toca nada: el
+  /// historial no se llena de versiones repetidas.
+  Future<void> _sincronizarHistorial(Convergencia c) async {
+    if (c.vacio || c.top.isEmpty) return;
+    final actual = widget.state.secuencia1;
+
+    PrediccionGuardada? desfasada;
+    for (final p in widget.state.historial) {
+      if (p.estado == _estado &&
+          p.turno == _turno &&
+          p.ordenUltimo == c.ordenUltimo &&
+          p.secuencia1 != actual) {
+        desfasada = p;
+        break;
+      }
+    }
+    if (desfasada == null) return;
+
+    await widget.state.reemplazarPrediccionDelSorteo(
+      PrediccionGuardada(
+        fecha: DateTime.now().toIso8601String(),
+        estado: _estado,
+        turno: _turno,
+        ultimaFecha: c.ultimaFecha ?? '—',
+        ordenUltimo: c.ordenUltimo,
+        top: <int>[for (final f in c.top) f.fijo],
+        decena: c.decenas.isEmpty ? null : c.decenas.first.digito,
+        terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
+        total: c.total,
+        motivo: desfasada.motivo,
+        secuencia1: actual,
+      ),
+    );
+  }
+
   Future<void> _autoGuardar(Convergencia c) async {
     if (c.alertas.isEmpty) return;
     final firma = '$_estado|$_turno|${c.ordenUltimo}|'
@@ -186,7 +229,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
       (p) =>
           p.estado == _estado &&
           p.turno == _turno &&
-          p.ordenUltimo == c.ordenUltimo,
+          p.ordenUltimo == c.ordenUltimo &&
+          p.secuencia1 == widget.state.secuencia1,
     );
     if (yaGuardada) return;
 
@@ -202,6 +246,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
         terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
         total: c.total,
         motivo: c.alertas.map((a) => a.titulo).take(3).join(' · '),
+        secuencia1: widget.state.secuencia1,
       ),
     );
 
@@ -1339,6 +1384,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
     final entrada = resultado.entrada
         .map((fijo) => fijo.toString().padLeft(2, '0'))
         .join(' · ');
+    final clave = '${resultado.metodo.sigla}|${resultado.tamanio}';
+    final abierto = _casosAbiertos.contains(clave);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1414,16 +1461,45 @@ class _PrediccionPageState extends State<PrediccionPage> {
               ],
             ),
             if (resultado.coincidencias.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 5),
-              Text(
-                'Casos (${resultado.coincidencias.length}): '
-                '${resultado.coincidencias.map((c) => '${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}').join('  ·  ')}',
-                style: const TextStyle(
-                  fontSize: 9,
-                  height: 1.4,
-                  color: Color(0xFF94A3B8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    minimumSize: const Size(0, 26),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (!_casosAbiertos.remove(clave)) {
+                        _casosAbiertos.add(clave);
+                      }
+                    });
+                  },
+                  icon: Icon(
+                    abierto ? Icons.expand_less : Icons.expand_more,
+                    size: 15,
+                  ),
+                  label: Text(
+                    abierto
+                        ? 'Ocultar los ${resultado.coincidencias.length} casos'
+                        : 'Ver los ${resultado.coincidencias.length} casos',
+                    style: const TextStyle(fontSize: 10),
+                  ),
                 ),
               ),
+              if (abierto)
+                Text(
+                  resultado.coincidencias
+                      .map((c) =>
+                          '${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}')
+                      .join('  ·  '),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    height: 1.4,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
             ],
           ],
         ],

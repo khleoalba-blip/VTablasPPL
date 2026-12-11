@@ -332,6 +332,31 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reemplaza la predicción del mismo sorteo, en su lugar del historial.
+  ///
+  /// Se usa cuando cambia el modo de cálculo (secuencia 1 encendida o
+  /// apagada): la tarjeta vieja quedaría mintiendo sobre lo que eligió el
+  /// motor. Si no hay ninguna de ese sorteo, no hace nada.
+  Future<bool> reemplazarPrediccionDelSorteo(
+    PrediccionGuardada prediccion,
+  ) async {
+    final indice = _historial.indexWhere(
+      (p) =>
+          p.estado == prediccion.estado &&
+          p.turno == prediccion.turno &&
+          p.ordenUltimo == prediccion.ordenUltimo,
+    );
+    if (indice < 0) return false;
+
+    _historial = <PrediccionGuardada>[
+      for (var i = 0; i < _historial.length; i++)
+        if (i == indice) prediccion else _historial[i],
+    ];
+    await _repo.guardarHistorial(_historial);
+    notifyListeners();
+    return true;
+  }
+
   /// Borra una sola predicción (identificada por su fecha ISO).
   Future<void> eliminarPrediccion(String fecha) async {
     _historial = <PrediccionGuardada>[

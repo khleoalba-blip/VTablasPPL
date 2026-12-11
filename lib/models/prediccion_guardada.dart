@@ -14,6 +14,7 @@ class PrediccionGuardada {
     required this.terminal,
     required this.total,
     this.motivo,
+    this.secuencia1 = false,
   });
 
   /// Momento en que se generó (ISO 8601).
@@ -34,6 +35,9 @@ class PrediccionGuardada {
   /// Motivo de la alerta que generó la predicción (si vino de una).
   final String? motivo;
 
+  /// `true` si se calculó con el interruptor de secuencia 1 encendido.
+  final bool secuencia1;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'fecha': fecha,
         'estado': estado,
@@ -45,6 +49,7 @@ class PrediccionGuardada {
         'terminal': terminal,
         'total': total,
         if (motivo != null) 'motivo': motivo,
+        'secuencia1': secuencia1,
       };
 
   static PrediccionGuardada? fromJson(Map<String, dynamic> json) {
@@ -78,6 +83,7 @@ class PrediccionGuardada {
       terminal: json['terminal'] is int ? json['terminal'] as int : null,
       total: json['total'] is int ? json['total'] as int : 0,
       motivo: json['motivo'] is String ? json['motivo'] as String : null,
+      secuencia1: json['secuencia1'] == true,
     );
   }
 }

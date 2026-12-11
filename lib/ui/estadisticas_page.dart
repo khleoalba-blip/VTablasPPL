@@ -267,11 +267,17 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
       titulo: 'Ventanas: ¿cuál sirve para predecir?',
       nota: 'Misma prueba en cada ventana: jugar el cuadrante con más salidas '
           'en los 50 sorteos anteriores. El azar es 25 %.',
-      hijo: Column(
-        children: <Widget>[
-          for (final entrada in filas.entries)
-            _filaVentana(entrada.key, entrada.value),
-        ],
+      hijo: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: 430,
+          child: Column(
+            children: <Widget>[
+              for (final entrada in filas.entries)
+                _filaVentana(entrada.key, entrada.value),
+            ],
+          ),
+        ),
       ),
     );
   }

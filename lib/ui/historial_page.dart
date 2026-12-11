@@ -362,14 +362,40 @@ class _HistorialPageState extends State<HistorialPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Text(
-                  '${nombreEstado(prediccion.estado)} · '
-                  '${nombreTurno(prediccion.turno)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Text(
+                    '${nombreEstado(prediccion.estado)} · '
+                    '${nombreTurno(prediccion.turno)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
+                if (prediccion.secuencia1) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    ),
+                    child: const Text(
+                      'sec. 1',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1D4ED8),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 Text(
                   _formatearFecha(prediccion.fecha),
