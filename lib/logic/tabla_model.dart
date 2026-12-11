@@ -10,6 +10,7 @@ class CeldaTabla {
     this.span = 1,
     this.negrita = false,
     this.borde = true,
+    this.clave,
   });
 
   final String texto;
@@ -18,6 +19,11 @@ class CeldaTabla {
   final int span;
   final bool negrita;
   final bool borde;
+
+  /// `aaaammdd|turno` cuando la casilla es un sorteo. Nulo en las etiquetas.
+  ///
+  /// La usan el modo patrón y sus resultados; el PNG y el Excel la ignoran.
+  final String? clave;
 }
 
 class TablaExportable {

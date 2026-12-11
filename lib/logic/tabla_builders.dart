@@ -97,6 +97,9 @@ TablaExportable construirCubabingo({
           CeldaTabla(
             texto: fijo ?? '',
             fondo: color,
+            clave: fijo == null
+                ? null
+                : '${anio * 10000 + mes * 100 + dia}|$turno',
             colorTexto: color == null
                 ? null
                 : (ColorEngine.esClaro(color)
@@ -217,6 +220,8 @@ TablaExportable construirSensei({
           CeldaTabla(
             texto: dia.day == 1 ? '$fijo°' : fijo,
             fondo: color,
+            clave: '${dia.year * 10000 + dia.month * 100 + dia.day}|'
+                '${turnos[i]}',
             colorTexto: color == null
                 ? null
                 : (ColorEngine.esClaro(color)

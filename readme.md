@@ -593,3 +593,44 @@ con dos partes:
 - El predictor mantiene la misma lógica, con nombres de días en español.
 - La vista previa usa zoom con botones en vez de `InteractiveViewer`, para que
   convivan bien con el desplazamiento en dos ejes.
+
+---
+
+## 13. Buscar un patrón dibujado en la tabla
+
+El botón de la mano (junto a **Filtros**) enciende el **modo patrón**. La tabla
+no cambia: se sigue viendo con sus colores, su zoom y sus filtros. Lo único que
+pasa es que las casillas con fijo se pueden tocar.
+
+1. Tocá las casillas que forman el dibujo: las de M, las de E y las de N que
+   quieras, en el mismo día o separadas por varios. Cada toque marca la casilla
+   con un contorno azul; otro toque la saca.
+2. **Buscar** abre la ventana de resultados con todas las apariciones, de la más
+   nueva a la más vieja.
+
+Lo que se busca no es la foto de la pantalla, sino **la distancia entre las
+casillas**. Si dibujás un fijo en M y otro dos días después en E, el patrón es
+«M en el día 0, E en el día +2»; da igual que el original haya caído lunes. Por
+eso encuentra figuras en cualquier semana, mes y año.
+
+### La ventana de resultados
+
+- Arriba, el dibujo tal como lo hiciste, con sus colores, y el resumen: cuántas
+  casillas, cuántas apariciones y sobre cuántos sorteos se buscó.
+- Debajo, una tarjeta por aparición, de la más reciente a la más antigua. Cada
+  una reproduce la figura en su marco de semanas: una fila por semana y siete
+  columnas por turno, con el mes a la izquierda.
+- **Solo las casillas del patrón llevan color**; el resto queda en blanco con un
+  borde tenue, para que la forma se lea de un vistazo. Como la búsqueda exige
+  los mismos fijos, el color de cada aparición coincide con el que dibujaste.
+- Cada tarjeta cierra con **qué salió después** en el turno de la última casilla
+  (`Después: 23 · M 04/03/26`). Es un dato histórico: no cambia la probabilidad
+  del próximo sorteo.
+
+El motor está en `lib/logic/patron_tabla.dart` y la ventana en
+`lib/ui/patron_resultados_page.dart`. El índice de la serie se calcula una vez y
+se reusa entre búsquedas (`indiceDeSerie`), y la rejilla memoriza sus casillas
+para que marcar una no reconstruya las otras mil.
+
+Si cambiás de lotería, año, mes o vista con casillas elegidas, la selección se
+limpia: esas casillas ya no existen en la tabla nueva.

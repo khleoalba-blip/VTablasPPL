@@ -4,13 +4,119 @@ import '../core/constants.dart';
 import '../export/compartir.dart';
 import '../export/excel_tabla.dart';
 import '../export/imagen_tabla.dart';
+import '../logic/patron_tabla.dart';
 import '../state/app_state.dart';
+import 'patron_resultados_page.dart';
 import 'widgets/tabla_grid.dart';
 
-class TablaPage extends StatelessWidget {
+class TablaPage extends StatefulWidget {
   const TablaPage({super.key, required this.state});
 
   final AppState state;
+
+  @override
+  State<TablaPage> createState() => _TablaPageState();
+}
+
+class _TablaPageState extends State<TablaPage> {
+  /// Modo patrón: la tabla no cambia, solo se pueden tocar las casillas.
+  bool _modoPatron = false;
+  final Set<String> _seleccion = <String>{};
+
+  /// Filtros con los que se dibujó la tabla. Si cambian, la selección se
+  /// limpia: las casillas elegidas ya no existen.
+  String _firma = '';
+
+  /// Serie indexada por `aaaammdd` → turno → fijo, para no recorrerla en cada
+  /// búsqueda.
+  Map<int, Map<String, String>>? _indice;
+  String _firmaIndice = '';
+
+  AppState get state => widget.state;
+
+  String get _firmaActual => '${state.estado}|${state.vista}|'
+      '${state.anio}|${state.mesesVisibles.join(',')}';
+
+  @override
+  void didUpdateWidget(covariant TablaPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final firma = _firmaActual;
+    if (_firma.isEmpty) _firma = firma;
+    if (firma != _firma) {
+      _firma = firma;
+      _seleccion.clear();
+    }
+  }
+
+  void _activarPatron() {
+    setState(() {
+      _modoPatron = true;
+      _seleccion.clear();
+      _firma = _firmaActual;
+    });
+  }
+
+  void _salirPatron() {
+    setState(() {
+      _modoPatron = false;
+      _seleccion.clear();
+    });
+  }
+
+  void _tocarCelda(String clave) {
+    setState(() {
+      if (!_seleccion.remove(clave)) _seleccion.add(clave);
+    });
+  }
+
+  Map<int, Map<String, String>> _indiceDeLaSerie() {
+    final firma = '${state.estado}|${state.datos.length}|${state.ultimaFecha}';
+    final cache = _indice;
+    if (cache != null && firma == _firmaIndice) return cache;
+    final nuevo = indiceDeSerie(state.datos, state.estado);
+    _indice = nuevo;
+    _firmaIndice = firma;
+    return nuevo;
+  }
+
+  /// Las casillas elegidas, con el fijo que tenían en el historial.
+  List<CeldaOrigen> _elegidas() {
+    final indice = _indiceDeLaSerie();
+    final salida = <CeldaOrigen>[];
+    for (final clave in _seleccion) {
+      final partes = clave.split('|');
+      final orden = int.tryParse(partes.first) ?? 0;
+      final turno = partes.length > 1 ? partes[1] : 'M';
+      final fijo = indice[orden]?[turno];
+      if (fijo == null) continue;
+      salida.add(CeldaOrigen(orden: orden, turno: turno, fijo: fijo));
+    }
+    return salida;
+  }
+
+  void _buscarPatron() {
+    final patron = PatronTabla.construir(
+      estado: state.estado,
+      elegidas: _elegidas(),
+    );
+    if (patron == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        duration: Duration(seconds: 3),
+        content: Text('Elegí al menos dos casillas con fijo para buscar.'),
+      ));
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PatronResultadosPage(
+          state: state,
+          patron: patron,
+          indice: _indiceDeLaSerie(),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +139,13 @@ class TablaPage extends StatelessWidget {
                   ? const Center(
                       child: Text('No hay datos para los filtros elegidos.'),
                     )
-                  : TablaGrid(tabla: tabla, zoom: state.zoom),
+                  : TablaGrid(
+                      tabla: tabla,
+                      zoom: state.zoom,
+                      modoPatron: _modoPatron,
+                      seleccion: _seleccion,
+                      onCelda: _tocarCelda,
+                    ),
             ),
           ),
         ),
@@ -42,6 +154,8 @@ class TablaPage extends StatelessWidget {
   }
 
   Widget _barraSuperior(BuildContext context) {
+    if (_modoPatron) return _barraPatron();
+
     final resumen = <String>[
       nombreEstado(state.estado),
       state.anio ?? '—',
@@ -81,6 +195,12 @@ class TablaPage extends StatelessWidget {
             ),
           ),
           IconButton.filledTonal(
+            onPressed: _activarPatron,
+            icon: const Icon(Icons.gesture, size: 20),
+            tooltip: 'Buscar patrón',
+          ),
+          const SizedBox(width: 6),
+          IconButton.filledTonal(
             onPressed: () => _abrirFiltros(context),
             icon: const Icon(Icons.tune, size: 20),
             tooltip: 'Filtros',
@@ -90,6 +210,70 @@ class TablaPage extends StatelessWidget {
             onPressed: () => _mostrarExportacion(context),
             icon: const Icon(Icons.ios_share, size: 20),
             tooltip: 'Exportar',
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- modo patrón ---------------------------------------------------------
+
+  Widget _barraPatron() {
+    final elegidas = _seleccion.length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.gesture, size: 17, color: Color(0xFF0E63C4)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Patrón · $elegidas ${elegidas == 1 ? 'casilla' : 'casillas'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: elegidas == 0
+                    ? null
+                    : () => setState(_seleccion.clear),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Limpiar', style: TextStyle(fontSize: 11.5)),
+              ),
+              FilledButton.icon(
+                onPressed: elegidas < 2 ? null : _buscarPatron,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(Icons.search, size: 16),
+                label: const Text('Buscar', style: TextStyle(fontSize: 12)),
+              ),
+              IconButton(
+                onPressed: _salirPatron,
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: 'Salir del modo patrón',
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const Text(
+            'Toca las casillas del dibujo. Se busca la distancia entre ellas, '
+            'no el día de la semana.',
+            style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
           ),
         ],
       ),

@@ -7,15 +7,25 @@ import '../../logic/tabla_model.dart';
 ///
 /// Tiene dos ejes de desplazamiento independientes y una barra vertical
 /// siempre visible para que quede claro que hay más filas.
+///
+/// Con [modoPatron] encendido, las casillas que son un sorteo se pueden tocar
+/// y las elegidas se marcan con un contorno. Todo lo demás sigue igual: los
+/// mismos colores, el mismo zoom y el mismo refresco.
 class TablaGrid extends StatefulWidget {
   const TablaGrid({
     super.key,
     required this.tabla,
     required this.zoom,
+    this.modoPatron = false,
+    this.seleccion = const <String>{},
+    this.onCelda,
   });
 
   final TablaExportable tabla;
   final double zoom;
+  final bool modoPatron;
+  final Set<String> seleccion;
+  final ValueChanged<String>? onCelda;
 
   @override
   State<TablaGrid> createState() => _TablaGridState();
@@ -24,6 +34,16 @@ class TablaGrid extends StatefulWidget {
 class _TablaGridState extends State<TablaGrid> {
   final ScrollController _vertical = ScrollController();
   final ScrollController _horizontal = ScrollController();
+
+  /// Casillas ya construidas. Tocar una casilla no debe rehacer las otras mil.
+  final Map<String, Widget> _memo = <String, Widget>{};
+  TablaExportable? _tablaMemo;
+  double _zoomMemo = 0;
+
+  /// Filas ya construidas y la firma con la que se construyeron. Al marcar una
+  /// casilla solo cambia la firma de su fila.
+  final List<Widget?> _filasMemo = <Widget?>[];
+  final List<String> _firmasFilas = <String>[];
 
   @override
   void didUpdateWidget(covariant TablaGrid oldWidget) {
@@ -48,6 +68,17 @@ class _TablaGridState extends State<TablaGrid> {
   @override
   Widget build(BuildContext context) {
     final alto = widget.tabla.altoFila * widget.zoom;
+    if (!identical(_tablaMemo, widget.tabla) || _zoomMemo != widget.zoom) {
+      _memo.clear();
+      _filasMemo
+        ..clear()
+        ..addAll(List<Widget?>.filled(widget.tabla.filas.length, null));
+      _firmasFilas
+        ..clear()
+        ..addAll(List<String>.filled(widget.tabla.filas.length, ''));
+      _tablaMemo = widget.tabla;
+      _zoomMemo = widget.zoom;
+    }
 
     return Scrollbar(
       controller: _vertical,
@@ -62,17 +93,39 @@ class _TablaGridState extends State<TablaGrid> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                for (final fila in widget.tabla.filas)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: _fila(fila, alto),
-                  ),
+                for (var i = 0; i < widget.tabla.filas.length; i++)
+                  _filaConstruida(i, alto),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// Reusa la fila si nada de lo suyo cambió (mismas casillas elegidas).
+  Widget _filaConstruida(int indice, double alto) {
+    final celdas = widget.tabla.filas[indice];
+    final firma = StringBuffer('${widget.modoPatron ? 1 : 0}');
+    for (final celda in celdas) {
+      final clave = celda.clave;
+      if (clave == null) {
+        firma.write('.');
+      } else {
+        firma.write(widget.seleccion.contains(clave) ? 's$clave' : 'n$clave');
+      }
+    }
+    final texto = firma.toString();
+    final guardada = _filasMemo[indice];
+    if (guardada != null && _firmasFilas[indice] == texto) return guardada;
+
+    final construida = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: _fila(celdas, alto),
+    );
+    _filasMemo[indice] = construida;
+    _firmasFilas[indice] = texto;
+    return construida;
   }
 
   List<Widget> _fila(List<CeldaTabla> celdas, double alto) {
@@ -92,19 +145,49 @@ class _TablaGridState extends State<TablaGrid> {
   }
 
   Widget _celda(CeldaTabla celda, double ancho, double alto) {
+    final clave = celda.clave;
+    final elegida = clave != null && widget.seleccion.contains(clave);
+    final tocable = widget.modoPatron && clave != null;
+
+    // Las casillas que son un sorteo se reusan entre rebuilds; las etiquetas
+    // se reconstruyen, que son pocas.
+    if (clave != null) {
+      final llave = '$clave|${elegida ? 1 : 0}|${tocable ? 1 : 0}|'
+          '${celda.fondo?.toARGB32() ?? 0}|${celda.texto}|'
+          '${celda.negrita ? 1 : 0}';
+      final guardada = _memo[llave];
+      if (guardada != null) return guardada;
+      final construida = _construir(celda, ancho, alto, elegida, tocable);
+      _memo[llave] = construida;
+      return construida;
+    }
+
+    return _construir(celda, ancho, alto, elegida, tocable);
+  }
+
+  Widget _construir(
+    CeldaTabla celda,
+    double ancho,
+    double alto,
+    bool elegida,
+    bool tocable,
+  ) {
     final fondo = celda.fondo ?? Colors.white;
     final colorTexto = celda.colorTexto ??
         (ColorEngine.esClaro(fondo) ? const Color(0xFF111111) : Colors.white);
+    final clave = celda.clave;
 
-    return Container(
+    final caja = Container(
       width: ancho,
       height: alto,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fondo,
-        border: celda.borde
-            ? Border.all(color: const Color(0xFF2B2B2B), width: 0.6)
-            : null,
+        border: elegida
+            ? Border.all(color: const Color(0xFF0E63C4), width: 2.2)
+            : (celda.borde
+                ? Border.all(color: const Color(0xFF2B2B2B), width: 0.6)
+                : null),
       ),
       child: celda.texto.isEmpty
           ? null
@@ -125,6 +208,32 @@ class _TablaGridState extends State<TablaGrid> {
                 ),
               ),
             ),
+    );
+
+    if (!tocable || clave == null) return caja;
+
+    return GestureDetector(
+      key: ValueKey<String>('patron-$clave'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => widget.onCelda?.call(clave),
+      child: Stack(
+        children: <Widget>[
+          caja,
+          if (elegida)
+            Positioned(
+              top: 1,
+              right: 1,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0E63C4),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
