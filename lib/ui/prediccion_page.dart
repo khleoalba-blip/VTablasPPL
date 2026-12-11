@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../logic/asesor.dart';
 import '../logic/economia.dart';
 import '../logic/medidas_vivas.dart';
 import '../logic/plan.dart';
@@ -39,6 +40,10 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
   /// Claves de los bloques de casos que están desplegados.
   final Set<String> _casosAbiertos = <String>{};
+
+  /// Estudio del asesor, con la firma que lo produjo.
+  JugadaAsesorada _asesor = JugadaAsesorada.vacia;
+  String _firmaAsesor = '';
 
   EficienciaViva _viva = EficienciaViva.vacia;
   bool _midiendo = false;
@@ -121,6 +126,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
   @override
   Widget build(BuildContext context) {
     final resultado = _resultado;
+    _actualizarAsesor();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // En ese orden: si se autoguarda mientras la sincronización está a
       // medio camino, se cuela una segunda tarjeta del mismo sorteo.
@@ -180,6 +186,20 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
   // --- secciones -----------------------------------------------------------
 
+
+  /// Recalcula el estudio solo si cambió lo que lo determina.
+  void _actualizarAsesor() {
+    final firma =
+        '$_estado|$_turno|${widget.state.secuencia1}|${widget.state.datos.length}';
+    if (firma == _firmaAsesor) return;
+    _firmaAsesor = firma;
+    _asesor = asesorar(
+      datos: widget.state.datos,
+      estado: _estado,
+      turno: _turno,
+      secuencia1: widget.state.secuencia1,
+    );
+  }
 
   /// Si ya hay una predicción guardada de este sorteo y el interruptor de
   /// secuencia 1 cambió, se reemplaza por la nueva. Si no, no toca nada: el
@@ -822,182 +842,324 @@ class _PrediccionPageState extends State<PrediccionPage> {
     });
   }
 
-  /// Qué jugar y cuánto poner: la respuesta concreta, con su probabilidad.
+  /// El asesor: estudia con todas las herramientas y propone jugadas.
+  ///
+  /// Capital y meta se pueden escribir siempre. Antes, al vaciar el capital (o
+  /// poner una meta igual), la tarjeta reemplazaba todo por un texto y los
+  /// campos desaparecían: había que cerrar la app para volver a escribir.
   Widget _jugadaRecomendada(Convergencia c) {
-    final pago = widget.state.pago.fijo;
+    final asesor = _asesor;
     final capital = _capitalValor;
     final meta = _metaValor;
+    final pago = widget.state.pago.fijo;
 
-    if (capital <= 0 || meta <= 0) {
-      return _tarjeta(
-        titulo: 'Jugada recomendada',
-        hijo: const Text(
-          'Poné un capital y una meta para ver la jugada.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+    final campos = Row(
+      children: <Widget>[
+        Expanded(
+          child: TextField(
+            controller: _capital,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Capital',
+              isDense: true,
+              labelStyle: TextStyle(fontSize: 11),
+            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            onChanged: (_) => setState(() {}),
+          ),
         ),
-      );
-    }
-
-    final techo = techoParaMeta(capital: capital, meta: meta, pago: pago);
-    if (techo.yaLlegaste) {
-      return _tarjeta(
-        titulo: 'Jugada recomendada',
-        hijo: const Text(
-          'Con ese capital ya tenés la meta: no hay nada que jugar.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _meta,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Meta',
+              isDense: true,
+              labelStyle: TextStyle(fontSize: 11),
+            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            onChanged: (_) => setState(() {}),
+          ),
         ),
-      );
-    }
+      ],
+    );
 
-    // La predicción trae diez fijos: si la cuenta pide más, se avisa en vez de
-    // inventar números que el motor no eligió.
-    final disponibles = c.top.length;
-    final fijos = techo.fijos.clamp(1, disponibles);
-    final numeros = c.top.take(fijos).toList();
-    final porFijo = capital / fijos;
-    final premio = porFijo * pago;
-    final alcanzaMeta = premio >= meta;
-    final recortado = fijos < techo.fijos;
+    Widget aviso(String texto) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            texto,
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        );
 
     return _tarjeta(
       titulo: 'Jugada recomendada',
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: _capital,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Capital',
-                    isDense: true,
-                    labelStyle: TextStyle(fontSize: 11),
-                  ),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _meta,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Meta',
-                    isDense: true,
-                    labelStyle: TextStyle(fontSize: 11),
-                  ),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
           const Text(
-            'Números a jugar',
-            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              for (final f in numeros)
-                Container(
-                  width: 40,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E63C4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    f.fijo.toString().padLeft(2, '0'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-            ],
+            'El asesor cruza la convergencia de los cinco métodos con el '
+            'puntaje FFG, la frecuencia, el atraso, la decena y la terminal '
+            'dominantes y el cuadrante dominante, y propone las jugadas.',
+            style: TextStyle(fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+          campos,
+          if (asesor.vacio)
+            aviso('No hay datos suficientes para estudiar esta serie.')
+          else ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              'Estudio: ${asesor.fuentes} fuentes sobre '
+              '${asesor.totalSorteos} sorteos (${asesor.periodo}).',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 8),
+            const Text(
+              'Fijos con más coincidencias',
+              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: <Widget>[
-                Text(
-                  'Poné ${dinero(porFijo)} en cada uno: '
-                  '${dinero(capital)} en total.',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Si pega uno, cobrás ${dinero(premio)} '
-                  '(${porFijo > 0 ? (premio / capital).toStringAsFixed(1) : '0'}× '
-                  'lo puesto). ${alcanzaMeta ? 'Llegás a la meta.' : 'No llegás a la meta con un solo tiro.'}',
-                  style: const TextStyle(fontSize: 11.5, height: 1.35),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Probabilidad de pegar: ${fijos.toString()} % por sorteo. '
-                  'Probabilidad de llegar a ${dinero(meta)}: '
-                  '${techo.probabilidad.toStringAsFixed(1)} %, y el techo '
-                  'teórico es ${techo.cota.toStringAsFixed(1)} %.',
-                  style: const TextStyle(fontSize: 11.5, height: 1.35),
-                ),
-                if (recortado) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    'La cuenta pedía ${techo.fijos} fijos, pero la predicción '
-                    'solo elige $disponibles. Con más cobertura la '
-                    'probabilidad de pegar sube y la de llegar a la meta no.',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      height: 1.35,
-                      color: Color(0xFFB45309),
+                for (final f in asesor.top)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: f.fuentes >= 3
+                          ? const Color(0xFF0E63C4)
+                          : const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: f.fuentes >= 3
+                            ? const Color(0xFF0E63C4)
+                            : const Color(0xFFBFDBFE),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          f.etiqueta,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: f.fuentes >= 3
+                                ? Colors.white
+                                : const Color(0xFF1D4ED8),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${f.fuentes}/${asesor.fuentes}',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            color: f.fuentes >= 3
+                                ? Colors.white70
+                                : const Color(0xFF3B82F6),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
               ],
             ),
-          ),
+            const SizedBox(height: 10),
+            Text(
+              'Por qué: ${asesor.top.first.razones.join(' · ')}',
+              style: const TextStyle(
+                fontSize: 9.5,
+                height: 1.4,
+                color: Color(0xFF94A3B8),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _tablaJugadas(asesor, capital: capital, meta: meta, pago: pago),
+          ],
           const SizedBox(height: 8),
           Text(
-            'Con pago ${pago.toStringAsFixed(0)} cada peso jugado devuelve '
-            '${(pago / 100).toStringAsFixed(2)}: la jugada tiene esperanza '
-            '${porcentajeConSigno((pago / 100 - 1) * 100)}. Ningún método '
-            'medido cambia ese número.',
+            'Cada peso jugado devuelve ${(pago / 100).toStringAsFixed(2)}: la '
+            'esperanza de cualquier cobertura es '
+            '${porcentajeConSigno((pago / 100 - 1) * 100)}. Que varias fuentes '
+            'coincidan hace la jugada reproducible, no más probable.',
             style: const TextStyle(
-              fontSize: 10.5,
+              fontSize: 10,
               height: 1.35,
               color: Color(0xFF64748B),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Las tres coberturas de siempre y la que pide la cuenta.
+  Widget _tablaJugadas(
+    JugadaAsesorada asesor, {
+    required double capital,
+    required double meta,
+    required double pago,
+  }) {
+    if (capital <= 0 || meta <= 0) {
+      return const Text(
+        'Poné un capital y una meta mayores que cero para ver los montos.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+      );
+    }
+    if (capital >= meta) {
+      return const Text(
+        'Con ese capital ya llegaste a la meta: no hace falta jugar. '
+        'Subí la meta para ver una jugada.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+      );
+    }
+
+    final techo = techoParaMeta(capital: capital, meta: meta, pago: pago);
+    final elegidos = asesor.top;
+    final maximo = elegidos.length;
+    final recomendada = techo.fijos.clamp(1, maximo);
+
+    final coberturas = <int>{
+      3.clamp(1, maximo),
+      5.clamp(1, maximo),
+      10.clamp(1, maximo),
+      recomendada,
+    }.toList()
+      ..sort();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: const <Widget>[
+            Expanded(
+              flex: 4,
+              child: Text(
+                'Fijos',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Text(
+                'En cada uno',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Text(
+                'Si pega',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(
+                'Prob.',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+          ],
+        ),
+        for (final n in coberturas)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    n == recomendada ? '$n ★' : '$n',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: n == recomendada
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                      color: n == recomendada
+                          ? const Color(0xFF0E63C4)
+                          : null,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: Text(
+                    dinero(capital / n),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: Text(
+                    dinero(capital / n * pago),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    '$n %',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          'La cuenta pide $recomendada fijos: ${dinero(capital / recomendada)} '
+          'en cada uno de los ${asesor.top.take(recomendada).map((f) => f.etiqueta).join(', ')}. '
+          'Probabilidad de llegar a ${dinero(meta)}: '
+          '${techo.probabilidad.toStringAsFixed(1)} % '
+          '(techo teórico ${techo.cota.toStringAsFixed(1)} %).',
+          style: const TextStyle(
+            fontSize: 11.5,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (recomendada < techo.fijos) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            'La cuenta pedía ${techo.fijos} fijos; el estudio solo sostiene '
+            '$maximo con votos. Cubrir más no mejora la probabilidad de llegar.',
+            style: const TextStyle(
+              fontSize: 10,
+              height: 1.35,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

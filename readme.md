@@ -457,20 +457,47 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ## 11. Predicción por convergencia
 
-### La jugada recomendada
+### La jugada recomendada (el asesor)
 
-Arriba de la pestaña está la respuesta concreta: **qué fijos jugar y cuánto
-poner en cada uno**. Se le da capital y meta, y la tarjeta muestra:
+Arriba de la pestaña está el asistente: en vez de mirar una sola herramienta,
+**estudia con todas** y propone qué jugar y cuánto poner en cada fijo.
 
-- los fijos que el motor elige, ya recortados a la cobertura que conviene;
-- cuánto va en cada uno (`capital ÷ fijos`) y cuánto se cobra si pega uno;
-- la probabilidad de pegar y la de llegar a la meta, con el techo teórico al
-  lado;
-- la esperanza de la jugada, que depende solo del pago de la banca.
+El estudio cruza siete fuentes y cuenta cuántas coinciden en cada fijo
+(`lib/logic/asesor.dart`):
 
-Avisa cuando la cuenta pide más fijos de los que la predicción puede elegir:
-con diez fijos la probabilidad de pegar no pasa del 10 %, y cubrir más no
-mejora la probabilidad de llegar a la meta.
+| Fuente | Qué aporta | Peso |
+| --- | --- | --- |
+| Convergencia | los cinco métodos del motor | 3 |
+| Puntaje FFG | el ranking de la pestaña Análisis | 2 |
+| Frecuencia | los fijos que más salieron en la serie | 1,5 |
+| Atraso | los fijos que hace más tiempo no salen | 1 |
+| Decena dominante | la decena con más salidas, con sus fijos en el orden de las terminales | 1 |
+| Terminal dominante | la terminal con más salidas, con sus fijos en el orden de las decenas | 1 |
+| Cuadrante dominante | el cuadrante más cargado del motor | 1 |
+
+Cada lista aporta sus diez primeros puestos con peso decreciente. La tarjeta
+ordena por **cuántas fuentes nombran el fijo** —el peso solo desempata—, así que
+la lista se lee de mayor a menor consenso: el primer fijo es el que coincide en
+más herramientas. El cruce de decena y terminal dominantes queda primero en esas
+dos listas, porque es el fijo que ambas predicciones comparten. La tarjeta
+muestra:
+
+- los fijos con más coincidencias, con `n/7` al lado (cuántas fuentes lo
+  sostienen) y las razones del primero;
+- una tabla con 3, 5, 10 fijos y la cobertura que pide la cuenta, con el monto
+  en cada uno, lo que se cobra si pega y la probabilidad;
+- en letra grande, la jugada concreta: cuánto va en cada fijo y cuáles son.
+
+**Capital y meta se pueden escribir siempre.** Si se vacía el capital, o la meta
+queda igual o por debajo, la tarjeta avisa pero deja los campos en su sitio:
+antes desaparecían y había que reiniciar la app para volver a escribir.
+
+El estudio es reproducible, no adivinatorio. Que siete herramientas coincidan en
+un fijo lo hace defendible con los números de la app, pero no más probable: el
+sorteo es una urna justa —está medido— y la esperanza sigue siendo
+`pago/100 − 1` sea cual sea la cobertura. Con diez fijos la probabilidad de
+pegar no pasa del 10 %, y cubrir más no mejora la probabilidad de llegar a la
+meta.
 
 ### Secuencia 1, opcional
 
