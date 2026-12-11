@@ -262,10 +262,10 @@ class AyudaPage extends StatelessWidget {
           ),
           SizedBox(height: 8),
           Text(
-            'Buscador de métodos: prueba 30 familias de métodos sobre el '
+            'Buscador de métodos: prueba 40 familias de métodos sobre el '
             'histórico y las mide todas con la misma vara. Descubre con el 60 % '
             'más antiguo de los datos y confirma con el 40 % que no usó. '
-            'Después corrige por la cantidad de intentos: buscar 30 cosas y '
+            'Después corrige por la cantidad de intentos: buscar 40 cosas y '
             'quedarse con la mejor es una máquina de inventar señales.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
@@ -282,6 +282,16 @@ class AyudaPage extends StatelessWidget {
             'Estrategia óptima: con tu capital y tu meta, los fijos que más '
             'acercan y el techo que nadie puede cruzar. Con pago menor que 100 '
             'la probabilidad de llegar nunca supera capital/meta.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Cómo se usan juntas: Predicción da los fijos del próximo sorteo; '
+            'el Laboratorio dice si alguno de los 40 métodos medidos se aparta '
+            'del azar en la ventana que elijas y cuántos fijos conviene cubrir '
+            'con tu capital; Jugada traduce eso a dinero. Si el buscador no '
+            'encuentra nada —hoy no encuentra nada—, la jugada que queda es la '
+            'que fija la cuenta, no la que promete un método.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
         ],
