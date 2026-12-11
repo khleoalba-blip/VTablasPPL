@@ -68,6 +68,12 @@ class _JugadaPageState extends State<JugadaPage> {
     super.dispose();
   }
 
+  /// Pago que se esta escribiendo. Se usa para las cuentas sin guardarlo
+  /// todavia: asi el campo no se reescribe en cada tecla.
+  PagoBanca? _pagoBorrador;
+
+  PagoBanca get _pagoVisible => _pagoBorrador ?? widget.state.pago;
+
   double get _presupuestoValor => double.tryParse(
         _presupuesto.text.replaceAll(',', '.').trim(),
       ) ??
@@ -81,20 +87,60 @@ class _JugadaPageState extends State<JugadaPage> {
 
   List<String> get _turnos => kTurnosPorState[_estado] ?? const <String>['M'];
 
+  /// Mientras se escribe no se guarda nada: solo se actualiza el borrador
+  /// para que las cuentas de la pantalla sigan el numero tecleado.
+  void _cambiarPago() {
+    final fijo = double.tryParse(_pagoFijo.text.replaceAll(',', '.'));
+    final centena = double.tryParse(_pagoCentena.text.replaceAll(',', '.'));
+    setState(() {
+      _pagoBorrador = PagoBanca(
+        nombre: widget.state.pago.nombre,
+        fijo: fijo ?? widget.state.pago.fijo,
+        centena: centena ?? widget.state.pago.centena,
+      );
+      _simulacion = null;
+    });
+  }
+
+  /// Se guarda al confirmar o al salir del campo, y solo si el valor cabe en
+  /// el rango de la banca. Si no cabe, se avisa y se restaura el anterior.
   Future<void> _aplicarPago() async {
     final fijo = double.tryParse(_pagoFijo.text.replaceAll(',', '.'));
     final centena = double.tryParse(_pagoCentena.text.replaceAll(',', '.'));
+    if (fijo == null || centena == null) {
+      _restaurarPago();
+      return;
+    }
+    if (fijo < 10 || fijo > 1000 || centena < 10 || centena > 10000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 3),
+          content: Text('El fijo va de 10 a 1000 y la centena de 10 a 10000.'),
+        ),
+      );
+      _restaurarPago();
+      return;
+    }
     final nuevo = PagoBanca(
       nombre: widget.state.pago.nombre,
-      fijo: (fijo ?? 80).clamp(10, 1000),
-      centena: (centena ?? 400).clamp(10, 10000),
+      fijo: fijo,
+      centena: centena,
     );
     await widget.state.setPago(nuevo);
     if (!mounted) return;
     setState(() {
+      _pagoBorrador = null;
       _pagoFijo.text = _textoPago(nuevo.fijo);
       _pagoCentena.text = _textoPago(nuevo.centena);
-      _simulacion = null;
+    });
+  }
+
+  void _restaurarPago() {
+    final actual = widget.state.pago;
+    setState(() {
+      _pagoBorrador = null;
+      _pagoFijo.text = _textoPago(actual.fijo);
+      _pagoCentena.text = _textoPago(actual.centena);
     });
   }
 
@@ -105,7 +151,7 @@ class _JugadaPageState extends State<JugadaPage> {
 
   ResumenAuditoria get _resumen {
     final firma = '$_estado|$_turno|${widget.state.datos.length}|'
-        '${widget.state.ultimaFecha}|${widget.state.pago.fijo}';
+        '${widget.state.ultimaFecha}|${_pagoVisible.fijo}';
     final cache = _auditoria;
     if (cache != null && _firmaAuditoria == firma) return cache;
 
@@ -123,7 +169,7 @@ class _JugadaPageState extends State<JugadaPage> {
       etiqueta: '$_estado $_turno',
       fijos: fijos,
       centenas: centenas,
-      pago: widget.state.pago.fijo,
+      pago: _pagoVisible.fijo,
     );
     _auditoria = calculado;
     _firmaAuditoria = firma;
@@ -154,7 +200,7 @@ class _JugadaPageState extends State<JugadaPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pago = widget.state.pago;
+    final pago = _pagoVisible;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: <Widget>[
@@ -224,19 +270,23 @@ class _JugadaPageState extends State<JugadaPage> {
             children: <Widget>[
               Expanded(
                 child: _campo(
+                  clave: const Key('pagoFijo'),
                   etiqueta: 'Paga el fijo',
                   controlador: _pagoFijo,
                   sufijo: '× 1',
-                  alCambiar: (_) => _aplicarPago(),
+                  alCambiar: (_) => _cambiarPago(),
+                  alConfirmar: _aplicarPago,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _campo(
+                  clave: const Key('pagoCentena'),
                   etiqueta: 'Paga la centena',
                   controlador: _pagoCentena,
                   sufijo: '× 1',
-                  alCambiar: (_) => _aplicarPago(),
+                  alCambiar: (_) => _cambiarPago(),
+                  alConfirmar: _aplicarPago,
                 ),
               ),
             ],
@@ -929,14 +979,18 @@ class _JugadaPageState extends State<JugadaPage> {
   }
 
   Widget _campo({
+    Key? clave,
     required String etiqueta,
     required TextEditingController controlador,
     required ValueChanged<String> alCambiar,
+    VoidCallback? alConfirmar,
     String? sufijo,
   }) {
     return TextField(
+      key: clave,
       controller: controlador,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.done,
       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         labelText: etiqueta,
@@ -945,6 +999,11 @@ class _JugadaPageState extends State<JugadaPage> {
         isDense: true,
       ),
       onChanged: alCambiar,
+      onSubmitted: (_) => alConfirmar?.call(),
+      onTapOutside: (_) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        alConfirmar?.call();
+      },
     );
   }
 

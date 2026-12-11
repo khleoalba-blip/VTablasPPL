@@ -18,7 +18,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 |---|---|
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
-| **Predicción** | Convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2; top 10, decena y terminal dominantes, detalle por método y patrón de colores. |
+| **Predicción** | Jugada recomendada (qué fijos jugar y cuánto poner en cada uno), convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; top 10, decena y terminal dominantes, eficiencia medida en vivo y detalle completo por método. |
 | **Jugada** | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
 | **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
@@ -456,6 +456,29 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 ---
 
 ## 11. Predicción por convergencia
+
+### La jugada recomendada
+
+Arriba de la pestaña está la respuesta concreta: **qué fijos jugar y cuánto
+poner en cada uno**. Se le da capital y meta, y la tarjeta muestra:
+
+- los fijos que el motor elige, ya recortados a la cobertura que conviene;
+- cuánto va en cada uno (`capital ÷ fijos`) y cuánto se cobra si pega uno;
+- la probabilidad de pegar y la de llegar a la meta, con el techo teórico al
+  lado;
+- la esperanza de la jugada, que depende solo del pago de la banca.
+
+Avisa cuando la cuenta pide más fijos de los que la predicción puede elegir:
+con diez fijos la probabilidad de pegar no pasa del 10 %, y cubrir más no
+mejora la probabilidad de llegar a la meta.
+
+### Secuencia 1, opcional
+
+El motor mide secuencias de 4, 3 y 2. La de **1** (solo el último fijo) se puede
+sumar con el interruptor de la tarjeta de filtros. Aparece apagada porque genera
+muchísimas coincidencias: cuando se enciende, cada método aporta solo las diez
+de mayor peso.
+
 
 La pestaña **Predicción** sustituye al predictor anterior y porta los métodos de
 la app de referencia (Biblia FFG).

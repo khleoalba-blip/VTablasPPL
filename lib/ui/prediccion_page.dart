@@ -1,6 +1,9 @@
 ﻿import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../logic/economia.dart';
+import '../logic/medidas_vivas.dart';
+import '../logic/plan.dart';
 import '../logic/prediccion.dart';
 import '../logic/rendimiento.dart';
 import 'widgets/panel_alertas.dart';
@@ -34,6 +37,27 @@ class _PrediccionPageState extends State<PrediccionPage> {
   String _estado = 'FL';
   String _turno = 'M';
 
+  EficienciaViva _viva = EficienciaViva.vacia;
+  bool _midiendo = false;
+  String _firmaViva = '';
+  List<CuadranteMedido> _cuadrantesMedidos = const <CuadranteMedido>[];
+
+  final TextEditingController _capital = TextEditingController(text: '100');
+  final TextEditingController _meta = TextEditingController(text: '1000');
+
+  double get _capitalValor =>
+      double.tryParse(_capital.text.replaceAll(',', '.').trim()) ?? 0;
+
+  double get _metaValor =>
+      double.tryParse(_meta.text.replaceAll(',', '.').trim()) ?? 0;
+
+  @override
+  void dispose() {
+    _capital.dispose();
+    _meta.dispose();
+    super.dispose();
+  }
+
   Convergencia? _cache;
   String _firma = '';
 
@@ -41,13 +65,16 @@ class _PrediccionPageState extends State<PrediccionPage> {
       kTurnosPorState[_estado] ?? const <String>['M'];
 
   Convergencia get _resultado {
-    final firma = '$_estado|$_turno|'
+    final firma = '$_estado|$_turno|${widget.state.secuencia1}|'
         '${widget.state.datos.length}|${widget.state.ultimaFecha}';
     final cache = _cache;
     if (cache != null && _firma == firma) return cache;
 
-    final calculado = MotorPrediccion(datos: widget.state.datos)
-        .calcular(estado: _estado, turno: _turno);
+    final calculado = MotorPrediccion(datos: widget.state.datos).calcular(
+      estado: _estado,
+      turno: _turno,
+      tamanios: widget.state.tamaniosPrediccion,
+    );
     _cache = calculado;
     _firma = firma;
     return calculado;
@@ -80,8 +107,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
     await widget.state.registrarPrediccion(prediccion);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Predicción guardada en el historial.')),
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      duration: const Duration(seconds: 3),content: Text('Predicción guardada en el historial.')),
     );
   }
 
@@ -90,8 +117,10 @@ class _PrediccionPageState extends State<PrediccionPage> {
   @override
   Widget build(BuildContext context) {
     final resultado = _resultado;
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _autoGuardar(resultado));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoGuardar(resultado);
+      _medirSiHaceFalta();
+    });
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
@@ -102,6 +131,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
           _aviso('No hay datos suficientes para esta combinación.')
         else ...<Widget>[
           _resumen(resultado),
+          const SizedBox(height: 10),
+          _jugadaRecomendada(resultado),
           if (resultado.alertas.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             _bannerAlertas(resultado),
@@ -175,10 +206,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 5),
+          duration: const Duration(seconds: 3),
           content: Text('Nueva alerta: ${c.alertas.first.titulo}'),
           action: SnackBarAction(
             label: 'Ver',
@@ -252,6 +282,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
   }
 
   Widget _cuadrantes(Convergencia c) {
+    final medidas = _cuadrantesMedidos;
     return _tarjeta(
       titulo: 'Cuadrantes · últimos 30 sorteos',
       hijo: Column(
@@ -299,6 +330,65 @@ class _PrediccionPageState extends State<PrediccionPage> {
                 ],
               ),
             ),
+          if (medidas.isNotEmpty) ...<Widget>[
+            const Divider(height: 18),
+            const Text(
+              '¿Sirve jugar el cuadrante dominante? Probado con varias ventanas '
+              'sobre esta misma serie:',
+              style: TextStyle(fontSize: 10.5, height: 1.35),
+            ),
+            const SizedBox(height: 6),
+            for (final m in medidas)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: 58,
+                      child: Text(
+                        '${m.ventana} sorteos',
+                        style: const TextStyle(fontSize: 10.5),
+                      ),
+                    ),
+                    Text(
+                      '${m.acierto.toStringAsFixed(2)} %',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'z ${m.z.toStringAsFixed(2)} · ${m.veredicto}',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${m.cortes}',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            const Text(
+              'El azar es 25 %. Ninguna ventana se aparta de él de forma '
+              'sostenida: elegir la ventana después de ver el resultado es la '
+              'forma más fácil de inventar una ventaja.',
+              style: TextStyle(
+                fontSize: 9.5,
+                height: 1.35,
+                color: Color(0xFF94A3B8),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -384,51 +474,112 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
 
   Widget _eficiencia() {
-    final mejor = kEstrategiasMedidas.first;
+    final azarPrimera = 1.0;
+    final azarTop3 = 3.0;
 
     return _tarjeta(
-      titulo: 'Eficiencia medida',
+      titulo: 'Eficiencia medida ahora',
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  mejor.nombre,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+          if (_midiendo)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Midiendo sobre los últimos sorteos…',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ],
               ),
-              Text(
-                '${mejor.acierto.toStringAsFixed(1)} %',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF16A34A),
-                ),
+            )
+          else if (!_viva.hayDatos)
+            const Text(
+              'Todavía no hay datos suficientes para medir.',
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+            )
+          else ...<Widget>[
+            _lineaMedida(
+              'Primer fijo',
+              _viva.primera,
+              azarPrimera,
+            ),
+            const SizedBox(height: 4),
+            _lineaMedida('Entre los tres primeros', _viva.top3, azarTop3),
+            const SizedBox(height: 6),
+            Text(
+              'Medido sobre ${_viva.cortes} cortes de $_estado $_turno '
+              '(${_viva.desde} a ${_viva.hasta}), con el motor de esta '
+              'pantalla. Azar: 1 % y 3 %.',
+              style: const TextStyle(
+                fontSize: 10,
+                height: 1.35,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: <Widget>[
+              TextButton.icon(
+                onPressed: () => _panelEficiencia(),
+                icon: const Icon(Icons.bar_chart, size: 17),
+                label: const Text('Por método'),
+              ),
+              TextButton.icon(
+                onPressed: _midiendo
+                    ? null
+                    : () {
+                        _firmaViva = '';
+                        setState(() {});
+                        _medirSiHaceFalta();
+                      },
+                icon: const Icon(Icons.refresh, size: 17),
+                label: const Text('Medir de nuevo'),
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            'Azar esperado ${mejor.azar.toStringAsFixed(0)} % · '
-            '$kSorteosAuditados sorteos probados.',
-            style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _panelEficiencia,
-              icon: const Icon(Icons.bar_chart, size: 17),
-              label: const Text('Ver eficiencia por método'),
-            ),
-          ),
         ],
       ),
+    );
+  }
+
+  Widget _lineaMedida(String titulo, double valor, double azar) {
+    final diferencia = valor - azar;
+    final color = diferencia.abs() < azar * 0.35
+        ? const Color(0xFF475569)
+        : (diferencia > 0 ? const Color(0xFF16A34A) : const Color(0xFFDC2626));
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            titulo,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ),
+        Text(
+          '${valor.toStringAsFixed(2)} %',
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          'azar ${azar.toStringAsFixed(0)} %',
+          style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+        ),
+      ],
     );
   }
 
@@ -535,11 +686,30 @@ class _PrediccionPageState extends State<PrediccionPage> {
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Cinco métodos (horario, estado, arriba, lateral izquierdo y '
-            'derecho) con secuencias de 4, 3 y 2. Cada método toma la '
-            'secuencia de su propia columna y los pesos se suman por fijo.',
-            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+          Text(
+            widget.state.secuencia1
+                ? 'Cinco métodos (horario, estado, arriba, lateral izquierdo y '
+                  'derecho) con secuencias de 4, 3, 2 y 1. La de un solo fijo '
+                  'aporta las diez coincidencias de mayor peso.'
+                : 'Cinco métodos (horario, estado, arriba, lateral izquierdo y '
+                  'derecho) con secuencias de 4, 3 y 2. Cada método toma la '
+                  'secuencia de su propia columna y los pesos se suman por fijo.',
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: widget.state.secuencia1,
+            title: const Text(
+              'Incluir secuencia 1',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text(
+              'Suma la coincidencia de un solo fijo. Arranca apagada.',
+              style: TextStyle(fontSize: 10.5),
+            ),
+            onChanged: (valor) => widget.state.setSecuencia1(valor),
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
@@ -567,6 +737,219 @@ class _PrediccionPageState extends State<PrediccionPage> {
             selected: <String>{_turno},
             onSelectionChanged: (seleccion) =>
                 setState(() => _turno = seleccion.first),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mide de verdad el acierto del motor sobre los últimos sorteos. Se hace
+  /// una sola vez por combinación y se guarda en memoria: recalcularlo en cada
+  /// reconstrucción sería carísimo.
+  void _medirSiHaceFalta() {
+    if (!mounted || _midiendo) return;
+    final firma = '$_estado|$_turno|${widget.state.datos.length}|'
+        '${widget.state.ultimaFecha}|${widget.state.secuencia1}';
+    if (firma == _firmaViva) return;
+    _firmaViva = firma;
+    _midiendo = true;
+    setState(() {});
+
+    // Se deja respirar a la interfaz antes de recorrer el histórico.
+    Future<void>.delayed(const Duration(milliseconds: 30), () {
+      if (!mounted) return;
+      final datos = widget.state.datos;
+      final estado = _estado;
+      final turno = _turno;
+      final viva = medirEficienciaViva(
+        datos: datos,
+        estado: estado,
+        turno: turno,
+      );
+      final fijos = fijosDe(datos, estado, turno);
+      final cuadrantes = medirCuadrantes(fijos);
+      if (!mounted) return;
+      setState(() {
+        _viva = viva;
+        _cuadrantesMedidos = cuadrantes;
+        _midiendo = false;
+      });
+    });
+  }
+
+  /// Qué jugar y cuánto poner: la respuesta concreta, con su probabilidad.
+  Widget _jugadaRecomendada(Convergencia c) {
+    final pago = widget.state.pago.fijo;
+    final capital = _capitalValor;
+    final meta = _metaValor;
+
+    if (capital <= 0 || meta <= 0) {
+      return _tarjeta(
+        titulo: 'Jugada recomendada',
+        hijo: const Text(
+          'Poné un capital y una meta para ver la jugada.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+        ),
+      );
+    }
+
+    final techo = techoParaMeta(capital: capital, meta: meta, pago: pago);
+    if (techo.yaLlegaste) {
+      return _tarjeta(
+        titulo: 'Jugada recomendada',
+        hijo: const Text(
+          'Con ese capital ya tenés la meta: no hay nada que jugar.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+        ),
+      );
+    }
+
+    // La predicción trae diez fijos: si la cuenta pide más, se avisa en vez de
+    // inventar números que el motor no eligió.
+    final disponibles = c.top.length;
+    final fijos = techo.fijos.clamp(1, disponibles);
+    final numeros = c.top.take(fijos).toList();
+    final porFijo = capital / fijos;
+    final premio = porFijo * pago;
+    final alcanzaMeta = premio >= meta;
+    final recortado = fijos < techo.fijos;
+
+    return _tarjeta(
+      titulo: 'Jugada recomendada',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  controller: _capital,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Capital',
+                    isDense: true,
+                    labelStyle: TextStyle(fontSize: 11),
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _meta,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Meta',
+                    isDense: true,
+                    labelStyle: TextStyle(fontSize: 11),
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Números a jugar',
+            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final f in numeros)
+                Container(
+                  width: 40,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E63C4),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    f.fijo.toString().padLeft(2, '0'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Poné ${dinero(porFijo)} en cada uno: '
+                  '${dinero(capital)} en total.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Si pega uno, cobrás ${dinero(premio)} '
+                  '(${porFijo > 0 ? (premio / capital).toStringAsFixed(1) : '0'}× '
+                  'lo puesto). ${alcanzaMeta ? 'Llegás a la meta.' : 'No llegás a la meta con un solo tiro.'}',
+                  style: const TextStyle(fontSize: 11.5, height: 1.35),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Probabilidad de pegar: ${fijos.toString()} % por sorteo. '
+                  'Probabilidad de llegar a ${dinero(meta)}: '
+                  '${techo.probabilidad.toStringAsFixed(1)} %, y el techo '
+                  'teórico es ${techo.cota.toStringAsFixed(1)} %.',
+                  style: const TextStyle(fontSize: 11.5, height: 1.35),
+                ),
+                if (recortado) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    'La cuenta pedía ${techo.fijos} fijos, pero la predicción '
+                    'solo elige $disponibles. Con más cobertura la '
+                    'probabilidad de pegar sube y la de llegar a la meta no.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Con pago ${pago.toStringAsFixed(0)} cada peso jugado devuelve '
+            '${(pago / 100).toStringAsFixed(2)}: la jugada tiene esperanza '
+            '${porcentajeConSigno((pago / 100 - 1) * 100)}. Ningún método '
+            'medido cambia ese número.',
+            style: const TextStyle(
+              fontSize: 10.5,
+              height: 1.35,
+              color: Color(0xFF64748B),
+            ),
           ),
         ],
       ),
@@ -881,11 +1264,19 @@ class _PrediccionPageState extends State<PrediccionPage> {
                         ),
                       ),
                       Text(
+                        metodo.descripcion,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          height: 1.35,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      Text(
                         'paso ${metodo.paso} · '
                         '${mejor == null ? 'sin coincidencias' : '${mejor.observaciones} observaciones'}',
                         style: const TextStyle(
                           fontSize: 9.5,
-                          color: Color(0xFF64748B),
+                          color: Color(0xFF94A3B8),
                         ),
                       ),
                     ],
@@ -968,8 +1359,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
               Expanded(
                 child: Text(
                   entrada.isEmpty ? '—' : entrada,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 10,
                     color: Color(0xFF94A3B8),
@@ -989,7 +1378,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
               spacing: 6,
               runSpacing: 6,
               children: <Widget>[
-                for (final prediccion in resultado.predicciones.take(5))
+                for (final prediccion in resultado.predicciones)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1027,13 +1416,11 @@ class _PrediccionPageState extends State<PrediccionPage> {
             if (resultado.coincidencias.isNotEmpty) ...<Widget>[
               const SizedBox(height: 5),
               Text(
-                'Casos: '
-                '${resultado.coincidencias.take(3).map((c) => '${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}').join('  ·  ')}'
-                '${resultado.coincidencias.length > 3 ? '  …' : ''}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                'Casos (${resultado.coincidencias.length}): '
+                '${resultado.coincidencias.map((c) => '${c.fechaSecuencia}→${c.fechaPredicha} ${c.etiqueta}').join('  ·  ')}',
                 style: const TextStyle(
                   fontSize: 9,
+                  height: 1.4,
                   color: Color(0xFF94A3B8),
                 ),
               ),

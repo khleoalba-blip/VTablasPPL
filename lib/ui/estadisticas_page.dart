@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../logic/estadisticas.dart';
 import '../models/sorteo.dart';
+import '../logic/medidas_vivas.dart';
 import '../state/app_state.dart';
 
 class EstadisticasPage extends StatefulWidget {
@@ -70,6 +71,8 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
           _aviso('No hay sorteos para estos filtros.')
         else ...<Widget>[
           _resumen(analisis),
+          const SizedBox(height: 10),
+          _ventanasDeAnios(),
           const SizedBox(height: 10),
           _doblesGeneral(analisis),
           const SizedBox(height: 10),
@@ -230,6 +233,101 @@ class _EstadisticasPageState extends State<EstadisticasPage> {
   }
 
   // --- secciones -----------------------------------------------------------
+
+  /// Compara la misma prueba en varias ventanas de años: jugar el cuadrante
+  /// dominante. Sirve para ver si acortar la ventana mejora algo o solo deja
+  /// menos casos para juzgar.
+  Widget _ventanasDeAnios() {
+    final registros = widget.state.registrosDe(_estado, _sorteo);
+    if (registros.length < 600) return const SizedBox.shrink();
+
+    final anioMax = registros.last.anio;
+
+    // Se arma una sola lista con año y fijo, para que el recorte no se
+    // desalinee si algún sorteo no tiene fijo válido.
+    final pares = <List<int>>[];
+    for (final sorteo in registros) {
+      if (sorteo.fijos.isEmpty) continue;
+      final fijo = int.tryParse(sorteo.fijos.first);
+      if (fijo == null) continue;
+      pares.add(<int>[sorteo.anio, fijo]);
+    }
+
+    final filas = <String, List<int>>{};
+    for (final anio in <int>[1, 2, 3, 5]) {
+      final desde = anioMax - anio + 1;
+      filas['$anio año${anio == 1 ? '' : 's'}'] = <int>[
+        for (final par in pares)
+          if (par[0] >= desde) par[1],
+      ];
+    }
+    filas['Todo'] = <int>[for (final par in pares) par[1]];
+
+    return _tarjeta(
+      titulo: 'Ventanas: ¿cuál sirve para predecir?',
+      nota: 'Misma prueba en cada ventana: jugar el cuadrante con más salidas '
+          'en los 50 sorteos anteriores. El azar es 25 %.',
+      hijo: Column(
+        children: <Widget>[
+          for (final entrada in filas.entries)
+            _filaVentana(entrada.key, entrada.value),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaVentana(String etiqueta, List<int> fijos) {
+    final medidas = medirCuadrantes(fijos, ventanas: const <int>[50]);
+    if (medidas.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 80,
+              child: Text(etiqueta, style: const TextStyle(fontSize: 11)),
+            ),
+            const Text(
+              'sin datos suficientes',
+              style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+            ),
+          ],
+        ),
+      );
+    }
+    final m = medidas.first;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 80,
+            child: Text(etiqueta, style: const TextStyle(fontSize: 11)),
+          ),
+          SizedBox(
+            width: 58,
+            child: Text(
+              '${m.acierto.toStringAsFixed(2)} %',
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              'z ${m.z.toStringAsFixed(2)} · ${m.veredicto}',
+              style: const TextStyle(
+                fontSize: 9.5,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ),
+          Text(
+            '${m.cortes}',
+            style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8)),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _resumen(AnalisisEstadistico a) {
     return Card(

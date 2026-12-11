@@ -115,7 +115,7 @@ void main() {
     expect(estado.anio, anyOf('2025', '2026'));
     expect(estado.mes, isNull);
     expect(estado.estado, 'FL');
-    expect(estado.vista, 0);
+    expect(estado.vista, 1);
     expect(estado.zoom, 1.0);
 
     estado.dispose();

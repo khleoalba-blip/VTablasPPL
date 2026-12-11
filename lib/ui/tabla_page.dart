@@ -320,8 +320,8 @@ class TablaPage extends StatelessWidget {
     final tabla = state.construirTabla();
     if (tabla == null) return;
     final mensajero = ScaffoldMessenger.of(context);
-    mensajero.showSnackBar(
-      const SnackBar(content: Text('Generando imagen…')),
+    mensajero.showSnackBar(const SnackBar(
+      duration: const Duration(seconds: 3),content: Text('Generando imagen…')),
     );
     try {
       final bytes = await renderizarTablaPng(tabla);
@@ -333,8 +333,8 @@ class TablaPage extends StatelessWidget {
         texto: 'Tabla ${nombreEstado(state.estado)} ${state.anio}',
       );
     } catch (error) {
-      mensajero.showSnackBar(
-        SnackBar(content: Text('No se pudo generar la imagen: $error')),
+      mensajero.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),content: Text('No se pudo generar la imagen: $error')),
       );
     }
   }
@@ -343,8 +343,8 @@ class TablaPage extends StatelessWidget {
     final tabla = state.construirTabla();
     if (tabla == null) return;
     final mensajero = ScaffoldMessenger.of(context);
-    mensajero.showSnackBar(
-      const SnackBar(content: Text('Generando Excel…')),
+    mensajero.showSnackBar(const SnackBar(
+      duration: const Duration(seconds: 3),content: Text('Generando Excel…')),
     );
     try {
       final bytes = exportarTablaXlsx(tabla);
@@ -356,8 +356,8 @@ class TablaPage extends StatelessWidget {
         texto: 'Tabla ${nombreEstado(state.estado)} ${state.anio}',
       );
     } catch (error) {
-      mensajero.showSnackBar(
-        SnackBar(content: Text('No se pudo generar el Excel: $error')),
+      mensajero.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),content: Text('No se pudo generar el Excel: $error')),
       );
     }
   }

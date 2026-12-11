@@ -9,17 +9,48 @@ import 'atrasos.dart';
 /// - `izquierdo` (LI): salto de 8.
 /// - `derecho` (LD): salto de 6.
 enum MetodoPrediccion {
-  horario('Por horario', 'EH', 1),
-  estado('Por estado', 'EST', 1),
-  arriba('Hacia arriba', 'ARR', 7),
-  izquierdo('Lateral izquierdo', 'LI', 8),
-  derecho('Lateral derecho', 'LD', 6);
+  horario(
+    'Por horario',
+    'EH',
+    1,
+    'Sorteo anterior del mismo turno. Compara cada sorteo con el '
+    'inmediatamente anterior de su propia columna.',
+  ),
+  estado(
+    'Por estado',
+    'EST',
+    1,
+    'Serie completa del estado, mezclando turnos. Compara cada sorteo con '
+    'el anterior de la misma jornada, sin separar mañana, tarde y noche.',
+  ),
+  arriba(
+    'Hacia arriba',
+    'ARR',
+    7,
+    'Siete posiciones arriba en la columna del turno: el mismo día de la '
+    'semana anterior.',
+  ),
+  izquierdo(
+    'Lateral izquierdo',
+    'LI',
+    8,
+    'Ocho posiciones arriba en la columna del turno.',
+  ),
+  derecho(
+    'Lateral derecho',
+    'LD',
+    6,
+    'Seis posiciones arriba en la columna del turno.',
+  );
 
-  const MetodoPrediccion(this.nombre, this.sigla, this.paso);
+  const MetodoPrediccion(this.nombre, this.sigla, this.paso, this.descripcion);
 
   final String nombre;
   final String sigla;
   final int paso;
+
+  /// Explicación completa del método, sin abreviar.
+  final String descripcion;
 
   bool get esPorEstado => this == MetodoPrediccion.estado;
 }
@@ -224,6 +255,15 @@ class MotorPrediccion {
   final List<Sorteo> datos;
 
   static const List<int> tamaniosPorDefecto = <int>[4, 3, 2];
+
+  /// Con la secuencia 1 (solo el ultimo fijo) aparecen muchisimas
+  /// coincidencias: se usan las diez de mayor peso.
+  static const int kMaximoSecuencia1 = 10;
+
+  /// Longitudes a medir. La de 1 es opcional porque genera muchas mas
+  /// coincidencias y arrastra el resultado hacia la frecuencia pura.
+  static List<int> tamanios({bool conSecuencia1 = false}) =>
+      conSecuencia1 ? <int>[4, 3, 2, 1] : tamaniosPorDefecto;
 
   /// Ventana del cuadrante dominante. 50 es la que mejor resultado
   /// dio en la simulacion: 29.9 % frente al 25 % esperado por azar.
@@ -636,13 +676,19 @@ class MotorPrediccion {
       return (orden[a.key] ?? 0).compareTo(orden[b.key] ?? 0);
     });
 
+      // Con secuencia 1 el conteo puede tener decenas de fijos: se usan los
+      // diez primeros, que ya vienen ordenados por peso.
+      final recortadas = tamanio == 1
+          ? entradas.take(MotorPrediccion.kMaximoSecuencia1).toList()
+          : entradas;
+
       return ResultadoMetodo(
         metodo: metodo,
         tamanio: tamanio,
         entrada: secuencia,
         observaciones: total,
         predicciones: <PrediccionFijo>[
-          for (final e in entradas)
+          for (final e in recortadas)
             PrediccionFijo(
               fijo: e.key,
               frecuencia: e.value,

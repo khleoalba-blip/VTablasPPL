@@ -63,7 +63,8 @@ class _ReglasPageState extends State<ReglasPage> {
   void _avisar(String texto) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(texto)));
+        .showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),content: Text(texto)));
   }
 
   @override

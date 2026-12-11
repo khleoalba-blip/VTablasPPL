@@ -9,6 +9,7 @@ import '../data/repositorio.dart';
 import '../data/scraper.dart';
 import '../logic/color_engine.dart';
 import '../logic/economia.dart';
+import '../logic/prediccion.dart';
 import '../logic/tabla_builders.dart';
 import '../logic/tabla_model.dart';
 import '../models/prediccion_guardada.dart';
@@ -44,7 +45,8 @@ class AppState extends ChangeNotifier {
   String? _anio;
   int? _mes;
   String _estado = 'FL';
-  int _vista = 0;
+  bool _secuencia1 = false;
+  int _vista = 1;
   double _zoom = 1;
 
   List<Sorteo>? _cacheFiltrados;
@@ -65,6 +67,12 @@ class AppState extends ChangeNotifier {
   int? get mes => _mes;
   String get estado => _estado;
   int get vista => _vista;
+
+  /// Si el motor incluye ademas la secuencia de un solo fijo.
+  bool get secuencia1 => _secuencia1;
+
+  List<int> get tamaniosPrediccion =>
+      MotorPrediccion.tamanios(conSecuencia1: _secuencia1);
   double get zoom => _zoom;
   ColorEngine get motor => _motor;
   PagoBanca get pago => _pago;
@@ -180,6 +188,9 @@ class AppState extends ChangeNotifier {
   /// semanas de sorteos dejaría la tabla casi vacía en el primer arranque.
   String? _anioPorDefecto() {
     if (_aniosInt.isEmpty) return null;
+    // Se abre en el ano en curso: es la foto que el jugador quiere ver.
+    final hoy = '${DateTime.now().year}';
+    if (_aniosTexto.contains(hoy)) return hoy;
     var maximo = 0;
     for (final valor in _conteoPorAnio.values) {
       if (valor > maximo) maximo = valor;
@@ -222,6 +233,13 @@ class AppState extends ChangeNotifier {
     if (_vista == valor) return;
     _vista = valor;
     _invalidar();
+    _persistirFiltros();
+    notifyListeners();
+  }
+
+  void setSecuencia1(bool valor) {
+    if (_secuencia1 == valor) return;
+    _secuencia1 = valor;
     _persistirFiltros();
     notifyListeners();
   }
@@ -428,6 +446,9 @@ class AppState extends ChangeNotifier {
     final vista = guardado['vista'];
     if (vista is int && (vista == 0 || vista == 1)) _vista = vista;
 
+    final secuencia1 = guardado['secuencia1'];
+    if (secuencia1 is bool) _secuencia1 = secuencia1;
+
     final zoom = guardado['zoom'];
     if (zoom is num && zoom >= 0.6 && zoom <= 2.0) {
       _zoom = zoom.toDouble();
@@ -445,6 +466,7 @@ class AppState extends ChangeNotifier {
         'mes': _mes,
         'estado': _estado,
         'vista': _vista,
+        'secuencia1': _secuencia1,
         'zoom': _zoom,
       });
     });

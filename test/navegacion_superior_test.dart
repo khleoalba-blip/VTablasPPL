@@ -89,8 +89,7 @@ void main() {
     await tester.pumpWidget(_app(estado));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Ayuda'));
-    await tester.pumpAndSettle();
+    await _abrirMenu(tester, 'Ayuda');
 
     expect(find.byType(AppBar), findsOneWidget);
     expect(find.text('Ayuda'), findsOneWidget);
@@ -102,8 +101,7 @@ void main() {
     await tester.pumpWidget(_app(estado));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Reglas de color'));
-    await tester.pumpAndSettle();
+    await _abrirMenu(tester, 'Reglas de color');
     expect(find.byType(ReglasPage), findsOneWidget);
     expect(find.textContaining('Todavía no hay reglas'), findsOneWidget);
 
@@ -126,8 +124,7 @@ void main() {
     await tester.pumpWidget(_app(estado));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Reglas de color'));
-    await tester.pumpAndSettle();
+    await _abrirMenu(tester, 'Reglas de color');
     expect(find.textContaining('12'), findsWidgets);
 
     await estado.eliminarRegla(0);
@@ -135,4 +132,12 @@ void main() {
 
     expect(find.textContaining('Todavía no hay reglas'), findsOneWidget);
   });
+}
+
+/// Abre el menu de herramientas y entra a la opción pedida.
+Future<void> _abrirMenu(WidgetTester tester, String opcion) async {
+  await tester.tap(find.byTooltip('Herramientas'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(opcion).last);
+  await tester.pumpAndSettle();
 }

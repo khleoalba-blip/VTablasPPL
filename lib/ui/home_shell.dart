@@ -94,44 +94,61 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: <Widget>[
-              IconButton(
-                tooltip: 'Laboratorio',
-                icon: const Icon(Icons.science_outlined),
-                onPressed: () => _abrir(
-                  context,
-                  'Laboratorio',
-                  (_) => LaboratorioPage(state: widget.state),
-                ),
-              ),
               CampanaAlertas(state: state),
-              IconButton(
-                tooltip: 'Reglas de color',
-                icon: const Icon(Icons.palette_outlined),
-                onPressed: () => _abrir(
-                  context,
-                  'Reglas de color',
-                  (_) => ReglasPage(state: widget.state),
-                ),
+              // Antes habia cinco iconos aqui y el nombre de la app quedaba
+              // cortado. Las herramientas pasan a un menu; la campana sigue a
+              // la vista porque es informacion, no una herramienta.
+              PopupMenuButton<String>(
+                tooltip: 'Herramientas',
+                icon: const Icon(Icons.more_vert),
+                onSelected: (valor) {
+                  switch (valor) {
+                    case 'laboratorio':
+                      _abrir(
+                        context,
+                        'Laboratorio',
+                        (_) => LaboratorioPage(state: widget.state),
+                      );
+                    case 'reglas':
+                      _abrir(
+                        context,
+                        'Reglas de color',
+                        (_) => ReglasPage(state: widget.state),
+                      );
+                    case 'ayuda':
+                      _abrir(
+                        context,
+                        'Ayuda',
+                        (_) => AyudaPage(state: widget.state),
+                      );
+                    case 'datos':
+                      _abrir(
+                        context,
+                        'Actualizar base',
+                        (_) => DatosPage(state: widget.state),
+                      );
+                  }
+                },
+                itemBuilder: (context) => const <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                    value: 'laboratorio',
+                    child: Text('Laboratorio'),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'reglas',
+                    child: Text('Reglas de color'),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'ayuda',
+                    child: Text('Ayuda'),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'datos',
+                    child: Text('Actualizar base'),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Ayuda',
-                icon: const Icon(Icons.help_outline),
-                onPressed: () => _abrir(
-                  context,
-                  'Ayuda',
-                  (_) => AyudaPage(state: widget.state),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Actualizar base',
-                icon: const Icon(Icons.cloud_download_outlined),
-                onPressed: () => _abrir(
-                  context,
-                  'Actualizar base',
-                  (_) => DatosPage(state: widget.state),
-                ),
-              ),
-            ],
+],
           ),
           body: _cuerpo(state),
           bottomNavigationBar: state.cargando

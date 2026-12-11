@@ -46,8 +46,8 @@ class _AdivinanzasPageState extends State<AdivinanzasPage> {
     await _cargar();
     if (!mounted) return;
     setState(() => _actualizandoTodas = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),
         content: Text(
           errores.isEmpty
               ? 'Todas las secciones se actualizaron.'
@@ -249,13 +249,13 @@ class _DetalleAdivinanzaPageState extends State<DetalleAdivinanzaPage> {
       final nueva = await _service.actualizar(_seccion.clave);
       if (!mounted) return;
       setState(() => _seccion = nueva);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sección actualizada.')),
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      duration: const Duration(seconds: 3),content: Text('Sección actualizada.')),
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo actualizar: $error')),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),content: Text('No se pudo actualizar: $error')),
       );
     } finally {
       if (mounted) setState(() => _actualizando = false);

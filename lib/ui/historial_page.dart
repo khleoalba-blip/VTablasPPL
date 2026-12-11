@@ -415,37 +415,82 @@ class _HistorialPageState extends State<HistorialPage> {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            // La predicción completa: todos los fijos, con el que salió
+            // marcado. Antes se cortaban en cinco y no se veía el resto.
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: <Widget>[
-                for (final fijo in prediccion.top.take(5))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Container(
-                      width: 36,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                for (final fijo in prediccion.top)
+                  Container(
+                    width: 34,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: fijo == fijoReal
+                          ? color.withValues(alpha: 0.15)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: fijo == fijoReal
+                            ? color
+                            : const Color(0xFFE2E8F0),
+                        width: fijo == fijoReal ? 1.5 : 1,
                       ),
-                      child: Text(
-                        fijo.toString().padLeft(2, '0'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    ),
+                    child: Text(
+                      fijo.toString().padLeft(2, '0'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: fijo == fijoReal
+                            ? FontWeight.w900
+                            : FontWeight.bold,
+                        color: fijo == fijoReal ? color : null,
                       ),
                     ),
                   ),
-                const Spacer(),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
                 if (fijoReal != null)
                   Text(
-                    'salió ${fijoReal.toString().padLeft(2, '0')}',
+                    'Salió ${fijoReal.toString().padLeft(2, '0')}',
                     style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: color,
+                    ),
+                  )
+                else
+                  const Text(
+                    'Sin sorteo posterior todavía',
+                    style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+                  ),
+                const Spacer(),
+                if (prediccion.decena != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      'decena ${prediccion.decena.toString().padLeft(2, '0')}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0E63C4),
+                      ),
+                    ),
+                  ),
+                if (prediccion.terminal != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      'terminal ${prediccion.terminal.toString().padLeft(2, '0')}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0E63C4),
+                      ),
                     ),
                   ),
               ],
@@ -453,7 +498,7 @@ class _HistorialPageState extends State<HistorialPage> {
             const SizedBox(height: 6),
             Text(
               'Último sorteo: ${prediccion.ultimaFecha} · '
-              'top ${prediccion.top.length} · peso ${prediccion.total}',
+              '${prediccion.top.length} fijos · peso ${prediccion.total}',
               style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
             if (prediccion.motivo != null) ...<Widget>[
