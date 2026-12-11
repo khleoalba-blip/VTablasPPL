@@ -172,7 +172,129 @@ mentirle a nadie:
 
 ---
 
-## 5. Cómo reproducir todo esto
+---
+
+## 5. El buscador de métodos
+
+Treinta métodos, una sola vara. Lo que cambia respecto a los cinco métodos del
+motor no es la cantidad: es que aquí **no se elige el método después de ver el
+resultado**.
+
+### El protocolo
+
+| Paso | Qué hace |
+|---|---|
+| Descubrimiento | Mide sobre el 60 % inicial de cada serie. Ahí se permite encontrar. |
+| Confirmación | Vuelve a medir sobre el 40 % final, que la búsqueda no vio. |
+| Corrección FDR | Benjamini-Hochberg sobre las 90 pruebas (30 × 3 endpoints). |
+| Veredicto | Solo sobrevive quien tenga q < 0,10 **y** el mismo signo al confirmar. |
+
+La corrección no es un adorno. Con 90 pruebas y un umbral de 0,05 se esperan
+4,5 hallazgos sin que exista nada. El q-valor es el p-valor después de cobrar
+ese peaje.
+
+### Los resultados
+
+| Ventana | Cortes | Mejor z (1.º) | Mejor z (10) | Supervivientes |
+|---|---|---|---|---|
+| Todo el histórico | 61.807 | 1,73 | 1,91 | 0 |
+| Últimos 5 años | 10.396 | 2,08 | 1,89 | 0 |
+| Últimos 3 años | 5.286 | 2,91 | 1,73 | 0 |
+| 2026 y 2025 | 2.724 | 2,57 | 2,95 | 0 |
+
+Ninguno de los 30 métodos, en ninguna de las cuatro ventanas, supera al azar
+después de corregir. Los métodos que la calle considera fuertes —el ciclo +7,
+el +49, el inverso, el espejo, los vecinos— quedaron todos dentro del ruido.
+
+### Las dos formas de no ver
+
+Una ventana corta no es más «actual»: es más **ciega**. Con 2.724 cortes, una
+diferencia real de 1 punto en los diez primeros fijos es indetectable; haría
+falta un exceso de 2,23 puntos para que las pruebas lo distingan del azar. Con
+61.807 cortes el umbral baja a 0,47.
+
+Hay un segundo efecto, más traicionero: al reducir la muestra, cualquier
+estimación se mueve más. Con dos años apareció un z de 2,95 que no existe; con
+tres, uno de 2,91. Eso no es señal, es varianza. Es exactamente el mecanismo que
+produjo el «29,9 % frente al 25 %» de la versión 1.6.
+
+### Para qué sirve entonces
+
+Para dos cosas concretas:
+
+1. **Descartar con fundamento.** No es lo mismo «creo que los ciclos no
+   funcionan» que «probé ocho ciclos, con 61.807 cortes, y ninguno se aparta del
+   azar».
+2. **Detectar si algo cambia.** Si algún día el sorteo dejara de comportarse
+   como una urna justa, este buscador lo encontraría: en la prueba de control
+   detecta un ciclo plantado en la mitad de los sorteos con q < 0,001.
+
+---
+
+## 6. La estrategia: el techo y la cobertura
+
+El buscador intenta acertar más. Esto, en cambio, no depende de acertar: es la
+cuenta de qué se puede esperar con un capital y una meta.
+
+### La cota que nadie cruza
+
+Con pago menor que 100, el capital es una supermartingala. Por el teorema de
+parada opcional, para cualquier estrategia de apuestas y cualquier meta `T`
+mayor que el capital `C`:
+
+```
+P(llegar a T) ≤ C / T
+```
+
+No importa el método, ni la cobertura, ni cuántos sorteos se jueguen. Con 100 y
+meta 1.000, el techo es 10 %. Es una desigualdad, no una advertencia.
+
+### Cuánto de ese techo se cobra
+
+La forma de acercarse es un solo tiro con la cobertura más grande que todavía
+alcance la meta:
+
+```
+n* = ⌊p · C / T⌋        P(llegar) = n*/100 ≈ (C/T) · (p/100)
+```
+
+| Capital | Meta | Pago | Fijos | P(llegar) | Techo |
+|---|---|---|---|---|---|
+| 100 | 1.000 | 80 | 8 | 8,00 % | 10,00 % |
+| 100 | 1.000 | 85 | 8 | 8,00 % | 10,00 % |
+| 100 | 1.000 | 90 | 9 | 9,00 % | 10,00 % |
+| 100 | 1.000 | 95 | 9 | 9,00 % | 10,00 % |
+| 100 | 1.000 | 100 | 10 | 10,00 % | 10,00 % |
+
+Las dos primeras filas pierden 2 puntos de probabilidad por la comisión, y la de
+90 pierde 1. Con pago 100 la comisión es cero y la cota se alcanza exacta: 10
+fijos, 10 %. No es una banca generosa, es una banca que no cobra. Con pago por
+encima de 100 la banca pierde en cada sorteo y no hay techo: conviene cubrir el
+tablero entero y repetir.
+
+El ejemplo también muestra algo incómodo: subir el pago de 80 a 85 no cambia
+nada en este caso, porque `n*` sigue redondeando a 8. El pago se cobra en la
+probabilidad solo cuando el salto alcanza para un fijo más.
+
+### Por qué repartir no ayuda
+
+Repartir el capital en cinco tiros obliga a acertar con menos fijos y, sobre
+todo, a pagar la comisión cinco veces. La simulación lo confirma en cada
+configuración probada: el tiro único gana. No porque sea más listo, sino porque
+paga menos peajes.
+
+### Lo que el jugador sí elige
+
+Con la cota fija, quedan tres decisiones reales:
+
+1. **El pago.** Es el único factor que multiplica la probabilidad de éxito.
+2. **La meta.** Bajarla sube la probabilidad de forma lineal: `C/T`.
+3. **El capital que se puede perder.** No cambia la cuenta; cambia si la
+   estrategia es jugable o una ruina anunciada.
+
+---
+
+## 7. Cómo reproducir todo esto
 
 ```bash
 # Auditoría completa y regeneración de los números que muestra la app
@@ -183,6 +305,12 @@ flutter test test/motor_nuevo_test.dart
 
 # Auditoría con nuldo por permutación (solo biblioteca estándar de Python)
 python tool/auditoria_permutacion.py assets/data/sorteos_seed.json
+
+# Buscador de métodos sobre las cuatro ventanas (informe por consola)
+flutter test tool/buscar_metodos_test.dart
+
+# Catálogo que muestra la app
+flutter test tool/generar_laboratorio_test.dart
 ```
 
 El generador escribe `lib/logic/rendimiento_medido.dart` con los valores
@@ -191,7 +319,7 @@ cambian los datos, se vuelve a correr y se actualiza.
 
 ---
 
-## 6. Glosario
+## 8. Glosario
 
 | Término | Qué es |
 |---|---|

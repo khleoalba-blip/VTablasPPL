@@ -24,6 +24,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
 | **Ayuda** | Se abre con el icono de interrogación: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
+| **Laboratorio** | Se abre con el icono del matraz: buscador de 30 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
 | **Notificaciones** | La campana de la barra superior reúne las alertas guardadas. |
 | **Datos** | Se abre con el icono de nube: primero la aclaración de la actualización, después el estado de la base local. |
 
@@ -106,7 +107,92 @@ porcentaje de rendimiento está escrito a mano.
 
 ---
 
-## 3. Compilar el APK
+## 3. El laboratorio: buscar métodos y calcular la estrategia
+
+### 3.1 Buscador de métodos
+
+Treinta familias de métodos —frecuencia en siete ventanas, atraso, frío,
+transición de decena, de terminal, combinada, de orden 2, ocho ciclos de suma,
+inverso, espejo, vecinos, misma suma de dígitos, misma paridad, misma docena,
+día de la semana y mes— se miden **todas con la misma vara** y con un protocolo
+que no deja elegir después de ver el resultado:
+
+1. **Descubrimiento** sobre el 60 % inicial de cada serie.
+2. **Confirmación** sobre el 40 % final, que la búsqueda no vio.
+3. **Corrección por falsos descubrimientos** (Benjamini-Hochberg) sobre las 90
+   pruebas (30 métodos × 3 endpoints).
+
+Un método solo se marca como candidato si su q-valor baja de 0,10 **y** el
+efecto se repite con el mismo signo en la confirmación.
+
+Resultado sobre el histórico real, en cuatro ventanas:
+
+| Ventana | Cortes | Mejor z | Supervivientes | Puede ver (10 fijos) |
+|---|---|---|---|---|
+| Todo el histórico | 61.807 | 1,91 | 0 | 0,47 pts |
+| Últimos 5 años | 10.396 | 1,89 | 0 | 1,14 pts |
+| Últimos 3 años | 5.286 | 1,73 | 0 | 1,60 pts |
+| 2026 y 2025 | 2.724 | 2,95 | 0 | 2,23 pts |
+
+**Ninguna ventana encuentra nada.** Con 90 pruebas, un z de 2 o 3 es lo que se
+espera por puro azar, no un hallazgo.
+
+### 3.2 La ventana de años es un parámetro
+
+Analizar solo el año en curso y el anterior es lo correcto para jugar: es lo más
+parecido al sorteo de mañana. Pero tiene un precio medible: con 2.724 cortes
+solo se detectan diferencias de **2,23 puntos** en los diez primeros fijos;
+con el histórico completo, de **0,47**. Lo más fino que eso no se puede afirmar
+ni descartar.
+
+Por eso el buscador no elige por ti: mide en la ventana que pidas y publica al
+lado lo que esa ventana puede ver. **Una ventana corta que no ve la diferencia
+tampoco puede descartarla.**
+
+La ventana recorta la **evaluación**, no el aprendizaje: si se analiza 2025-2026,
+el modelo sigue usando todo lo anterior para calcular frecuencias y atrasos, y
+solo se le piden aciertos dentro de la ventana. Es lo que hace un analista con
+oficio.
+
+### 3.3 La estrategia sí tiene solución exacta
+
+Con pago menor que 100, el capital es una supermartingala. Por parada opcional,
+para cualquier estrategia y cualquier meta `T` mayor que el capital `C`:
+
+```
+P(llegar a T) ≤ C / T
+```
+
+No depende del método ni de la cobertura ni de la cantidad de sorteos. Con 100 y
+meta 1.000, nadie pasa del 10 %.
+
+Dentro de ese techo, la cobertura que más acerca es un solo tiro con
+`n* = ⌊p·C/T⌋` fijos:
+
+```
+P(llegar) = n*/100 ≈ (C/T) · (p/100)
+```
+
+El factor `p/100` es la comisión cobrada como impuesto sobre la probabilidad de
+éxito. Repartir el capital en muchos tiros pequeños no mejora nada: cada tiro
+vuelve a pagar la comisión y hace falta acertar varias veces.
+
+Ejemplo con capital 100, meta 1.000 y pago 80: **8 fijos**, 8 % de llegar, techo
+10 %. Con pago 90 serían 9 fijos y 9 %; con pago 100, 10 fijos y 10 %, que es la
+cota exacta porque la banca no cobra nada.
+
+### 3.4 Regenerar el catálogo
+
+```bash
+flutter test tool/generar_laboratorio_test.dart
+```
+
+Escribe `lib/logic/laboratorio_medido.dart`. Igual que el rendimiento, no se
+edita a mano.
+
+---
+
+## 4. Compilar el APK
 
 ### En GitHub (recomendado)
 
@@ -152,7 +238,7 @@ Cambia ambos números para publicar una release nueva.
 
 ---
 
-## 4. Estructura
+## 5. Estructura
 
 ```
 lib/
@@ -170,6 +256,10 @@ lib/
 │   ├── economia.dart             ROI, coberturas, simulador de banca
 │   ├── auditoria.dart            Uniformidad, independencia y memoria
 │   ├── backtest.dart             Walk-forward con índice de secuencias
+│   ├── descubrimiento.dart       Buscador de 30 métodos con FDR
+│   ├── ventana.dart              Ventana de años y su recorte
+│   ├── plan.dart                 Cota C/T y cobertura óptima
+│   ├── laboratorio_medido.dart   Catálogo generado por el buscador
 │   ├── rendimiento.dart          Contrato del rendimiento medido
 │   ├── rendimiento_medido.dart   Números generados por el backtest
 │   ├── predictor.dart            Motor de predicción
@@ -189,7 +279,7 @@ exportas; no hay dos maquetados que se puedan desincronizar.
 
 ---
 
-## 5. Scraping sin login
+## 6. Scraping sin login
 
 Se usa el historial anual público:
 
@@ -231,7 +321,7 @@ de `scraper.dart` (`_marcadorFila`, `_reFecha`, `_reBola`, `_reValor`).
 
 ---
 
-## 6. Datos locales
+## 7. Datos locales
 
 - `sorteos_unificados_con_fijos.json` — base de sorteos.
 - `reglas_color.json` — reglas de color.
@@ -250,7 +340,7 @@ tanda de páginas.
 
 ---
 
-## 7. Personalización rápida
+## 8. Personalización rápida
 
 | Quiero cambiar… | Archivo |
 |---|---|
@@ -267,7 +357,7 @@ tanda de páginas.
 
 ---
 
-## 8. Verificación
+## 9. Verificación
 
 ```bash
 flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -293,7 +383,7 @@ siempre implica que el código compila.
 
 ---
 
-## 8.1 Rendimiento
+## 9.1 Rendimiento
 
 La base pasó de 4.746 a 63.907 registros, así que el arranque se reescribió:
 
@@ -311,7 +401,7 @@ del predictor ≈ 0,1 s.
 
 ---
 
-## 9. Estadísticas (sistema FFG)
+## 10. Estadísticas (sistema FFG)
 
 La pestaña **Análisis** porta el motor de la app de referencia (Biblia FFG).
 
@@ -359,7 +449,7 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ---
 
-## 10. Predicción por convergencia
+## 11. Predicción por convergencia
 
 La pestaña **Predicción** sustituye al predictor anterior y porta los métodos de
 la app de referencia (Biblia FFG).
@@ -438,7 +528,7 @@ con dos partes:
 
 ---
 
-## 11. Diferencias con la versión de escritorio
+## 12. Diferencias con la versión de escritorio
 
 - La base ya no se baja como `.txt` ni requiere cuenta: scraping público.
 - Desaparecen `EMAIL`/`PASSWORD` del código.

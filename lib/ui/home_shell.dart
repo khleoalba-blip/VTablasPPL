@@ -6,6 +6,7 @@ import 'datos_page.dart';
 import 'estadisticas_page.dart';
 import 'historial_page.dart';
 import 'jugada_page.dart';
+import 'laboratorio_page.dart';
 import 'prediccion_page.dart';
 import 'reglas_page.dart';
 import 'tabla_page.dart';
@@ -93,6 +94,15 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: <Widget>[
+              IconButton(
+                tooltip: 'Laboratorio',
+                icon: const Icon(Icons.science_outlined),
+                onPressed: () => _abrir(
+                  context,
+                  'Laboratorio',
+                  LaboratorioPage(state: widget.state),
+                ),
+              ),
               CampanaAlertas(state: state),
               IconButton(
                 tooltip: 'Reglas de color',

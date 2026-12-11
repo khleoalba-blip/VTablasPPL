@@ -26,6 +26,8 @@ class AyudaPage extends StatelessWidget {
           const SizedBox(height: 10),
           _alertas(),
           const SizedBox(height: 10),
+          _laboratorio(),
+          const SizedBox(height: 10),
           _jugada(),
           const SizedBox(height: 10),
           _rendimiento(),
@@ -243,6 +245,45 @@ class AyudaPage extends StatelessWidget {
             'En el historial puedes borrar una predicción concreta con el '
             'botón de la papelera, sin tocar las demás.',
             style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _laboratorio() {
+    return _tarjeta(
+      titulo: 'El laboratorio (icono del matraz)',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'Tiene dos herramientas separadas a propósito.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Buscador de métodos: prueba 30 familias de métodos sobre el '
+            'histórico y las mide todas con la misma vara. Descubre con el 60 % '
+            'más antiguo de los datos y confirma con el 40 % que no usó. '
+            'Después corrige por la cantidad de intentos: buscar 30 cosas y '
+            'quedarse con la mejor es una máquina de inventar señales.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Puedes analizar solo el año en curso y el anterior, o tres o cinco '
+            'años. La pantalla avisa de lo que esa ventana puede ver: con dos '
+            'años no se distingue una diferencia menor de dos puntos. Una '
+            'ventana corta que no ve el efecto tampoco puede descartarlo.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Estrategia óptima: con tu capital y tu meta, los fijos que más '
+            'acercan y el techo que nadie puede cruzar. Con pago menor que 100 '
+            'la probabilidad de llegar nunca supera capital/meta.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
         ],
       ),
