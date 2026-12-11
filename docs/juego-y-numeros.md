@@ -78,7 +78,8 @@ Ninguna prueba sobrevive a la corrección por comparaciones múltiples
 ### Y las estrategias
 
 Backtest walk-forward sobre todo el histórico, con pago 80. Cada corte usa solo
-los sorteos anteriores a él:
+los sorteos anteriores a él. Quedan **61.807 evaluaciones** fuera de muestra:
+lo demás es calentamiento (300 sorteos por serie).
 
 | Estrategia | Acierto | Azar | z | ROI |
 |---|---|---|---|---|
@@ -98,7 +99,8 @@ La versión anterior mostraba «cuadrante dominante: 29,9 % frente al 25 %
 esperado» y lo llamaba «ventaja clara». Ese número salía de 566 sorteos. Con
 esa muestra, un 29,9 % tiene un error estándar de ±1,9 puntos: está a 2,5
 desvíos del 25 %, que con 20 comparaciones es lo que se espera encontrar por
-puro azar. Repetido sobre 63.487 sorteos, el mismo cálculo da 25,15 %.
+puro azar. Repetido sobre 61.807 sorteos fuera de muestra, el mismo
+cálculo da 25,15 %.
 
 **La diferencia entre 29,9 % y 25,15 % no fue un cambio en el sorteo: fue el
 tamaño de la muestra.**

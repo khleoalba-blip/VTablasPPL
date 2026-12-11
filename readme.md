@@ -77,7 +77,9 @@ Ninguna sobrevive a la corrección de Bonferroni.
 
 ### Las estrategias rinden lo que dice la cuenta
 
-Backtest walk-forward sobre todo el histórico, pago 80:
+Backtest walk-forward sobre todo el histórico, pago 80. Se evalúan
+**61.807 sorteos** fuera de muestra: los 300 primeros de cada una de las
+7 series quedan como calentamiento.
 
 | Estrategia | Acierto | Azar | z | ROI |
 |---|---|---|---|---|
@@ -88,7 +90,7 @@ Backtest walk-forward sobre todo el histórico, pago 80:
 
 Todas caen entre −19 % y −21 %, que es el −20 % de la fórmula. La versión 1.7
 mostraba «29,9 % frente al 25 %» para el cuadrante dominante: ese número salía
-de 566 sorteos y no se sostiene con 63.487.
+de 566 sorteos y no se sostiene con 61.807.
 
 El detalle completo, con la metodología, está en
 [`docs/juego-y-numeros.md`](docs/juego-y-numeros.md).
