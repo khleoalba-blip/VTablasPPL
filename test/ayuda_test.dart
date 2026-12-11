@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/economia.dart';
 import 'package:vtablasppl/core/constants.dart';
 import 'package:vtablasppl/data/repositorio.dart';
 import 'package:vtablasppl/models/prediccion_guardada.dart';
@@ -34,6 +35,11 @@ class _RepoFalso extends Repositorio {
   Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {
     guardadas = historial;
   }
+
+  @override
+  Future<PagoBanca?> cargarPago() async => null;
+  @override
+  Future<void> guardarPago(PagoBanca pago) async {}
 }
 
 PrediccionGuardada _prediccion(String fecha, {String? motivo}) =>

@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:io';
+import 'package:vtablasppl/logic/economia.dart';
 import 'package:vtablasppl/data/parser_sorteos.dart';
 import 'package:vtablasppl/data/repositorio.dart';
 import 'package:vtablasppl/logic/prediccion.dart';
@@ -51,6 +52,10 @@ class _RepoFalso extends Repositorio {
   @override
   Future<void> guardarFiltros(Map<String, dynamic> datos) async {}
 
+  @override
+  Future<PagoBanca?> cargarPago() async => null;
+  @override
+  Future<void> guardarPago(PagoBanca pago) async {}
 }
 
 void main() {

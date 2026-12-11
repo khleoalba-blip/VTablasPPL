@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/economia.dart';
 import 'package:vtablasppl/data/repositorio.dart';
 import 'package:vtablasppl/models/prediccion_guardada.dart';
 import 'package:vtablasppl/models/regla_color.dart';
@@ -38,6 +39,11 @@ class _RepoFiltros extends Repositorio {
 
   @override
   Future<void> guardarHistorial(List<PrediccionGuardada> historial) async {}
+
+  @override
+  Future<PagoBanca?> cargarPago() async => null;
+  @override
+  Future<void> guardarPago(PagoBanca pago) async {}
 }
 
 List<Sorteo> _datos() => <Sorteo>[

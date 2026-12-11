@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/parser_sorteos.dart';
-import 'package:vtablasppl/models/sorteo.dart';
 
 /// Compara estrategias simples contra el azar puro sobre el mismo tramo.
 /// Sirve para decidir qué mostrar en la app y para no vender humo: si nada

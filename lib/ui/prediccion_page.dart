@@ -415,7 +415,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
           const SizedBox(height: 2),
           Text(
             'Azar esperado ${mejor.azar.toStringAsFixed(0)} % · '
-            '$kMuestrasEstrategias sorteos probados.',
+            '$kSorteosAuditados sorteos probados.',
             style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 6),

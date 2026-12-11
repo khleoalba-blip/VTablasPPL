@@ -1,10 +1,12 @@
-﻿import 'dart:convert';
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
+import '../logic/economia.dart';
 import '../models/prediccion_guardada.dart';
 import '../models/regla_color.dart';
 import '../models/sorteo.dart';
@@ -21,6 +23,7 @@ class Repositorio {
   static const String archivoHistorial = 'historial_predicciones.json';
   static const String archivoFiltros = 'filtros_tabla.json';
   static const String archivoAlertas = 'alertas_leidas.json';
+  static const String archivoPago = 'pago_banca.json';
 
   /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
   /// para que las instalaciones existentes la vuelvan a fusionar.
@@ -154,6 +157,34 @@ class Repositorio {
   Future<void> guardarFiltros(Map<String, dynamic> datos) async {
     final archivo = await _archivo(archivoFiltros);
     await archivo.writeAsString(jsonEncode(datos));
+  }
+
+  /// Pago de la banca configurado por el usuario (fijo y centena).
+  ///
+  /// Es una preferencia opcional: si el almacenamiento no responde, se arranca
+  /// con el pago estándar antes que dejar la app colgada en la pantalla de
+  /// carga.
+  Future<PagoBanca?> cargarPago() async {
+    try {
+      return await _leerPago().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PagoBanca?> _leerPago() async {
+    final archivo = await _archivo(archivoPago);
+    if (!await archivo.exists()) return null;
+    final crudo = await archivo.readAsString();
+    if (crudo.trim().isEmpty) return null;
+    final datos = jsonDecode(crudo);
+    if (datos is! Map) return null;
+    return PagoBanca.fromJson(Map<String, dynamic>.from(datos));
+  }
+
+  Future<void> guardarPago(PagoBanca pago) async {
+    final archivo = await _archivo(archivoPago);
+    await archivo.writeAsString(jsonEncode(pago.toJson()));
   }
 
   Future<DateTime?> cargarUltimaLecturaAlertas() async {

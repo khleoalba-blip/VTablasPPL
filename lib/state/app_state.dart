@@ -8,6 +8,7 @@ import '../data/actualizador.dart';
 import '../data/repositorio.dart';
 import '../data/scraper.dart';
 import '../logic/color_engine.dart';
+import '../logic/economia.dart';
 import '../logic/tabla_builders.dart';
 import '../logic/tabla_model.dart';
 import '../models/prediccion_guardada.dart';
@@ -36,6 +37,7 @@ class AppState extends ChangeNotifier {
   List<PrediccionGuardada> _historial = <PrediccionGuardada>[];
   DateTime? _ultimaLecturaAlertas;
   ColorEngine _motor = ColorEngine(const <ReglaColor>[]);
+  PagoBanca _pago = const PagoBanca();
 
   bool _cargando = true;
   String? _error;
@@ -65,6 +67,7 @@ class AppState extends ChangeNotifier {
   int get vista => _vista;
   double get zoom => _zoom;
   ColorEngine get motor => _motor;
+  PagoBanca get pago => _pago;
   int get totalRegistros => _datos.length;
   String? get ultimaFecha => _ultimaFecha;
   int get cantidadAnios => _aniosInt.length;
@@ -123,6 +126,8 @@ class AppState extends ChangeNotifier {
       _reglasVersion++;
 
       _historial = await _repo.cargarHistorial();
+      final pagoGuardado = await _repo.cargarPago();
+      if (pagoGuardado != null) _pago = pagoGuardado;
     // La marca de leídas se carga aparte: si el almacenamiento no responde,
     // no debe bloquear el arranque de la app.
     _cargarMarcaAlertas();
@@ -283,6 +288,20 @@ class AppState extends ChangeNotifier {
   }
 
   Color? colorDe(String fijo) => _motor.colorFijo(fijo);
+
+  // --- pago de la banca ----------------------------------------------------
+
+  /// Cambia el pago configurado. Afecta a todas las cuentas de dinero de la
+  /// app: coberturas, simulador y auditoría.
+  Future<void> setPago(PagoBanca pago) async {
+    _pago = pago;
+    notifyListeners();
+    try {
+      await _repo.guardarPago(pago);
+    } catch (_) {
+      // Si no se puede persistir, la sesión queda con el pago nuevo.
+    }
+  }
 
   // --- historial de predicciones -------------------------------------------
 

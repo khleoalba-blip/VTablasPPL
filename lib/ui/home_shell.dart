@@ -5,6 +5,7 @@ import 'ayuda_page.dart';
 import 'datos_page.dart';
 import 'estadisticas_page.dart';
 import 'historial_page.dart';
+import 'jugada_page.dart';
 import 'prediccion_page.dart';
 import 'reglas_page.dart';
 import 'tabla_page.dart';
@@ -34,11 +35,11 @@ class _HomeShellState extends State<HomeShell> {
       case 0:
         return TablaPage(state: widget.state);
       case 1:
-        return ReglasPage(state: widget.state);
-      case 2:
         return EstadisticasPage(state: widget.state);
-      case 3:
+      case 2:
         return PrediccionPage(state: widget.state);
+      case 3:
+        return JugadaPage(state: widget.state);
       default:
         return HistorialPage(state: widget.state);
     }
@@ -94,16 +95,31 @@ class _HomeShellState extends State<HomeShell> {
             actions: <Widget>[
               CampanaAlertas(state: state),
               IconButton(
+                tooltip: 'Reglas de color',
+                icon: const Icon(Icons.palette_outlined),
+                onPressed: () => _abrir(
+                  context,
+                  'Reglas de color',
+                  ReglasPage(state: widget.state),
+                ),
+              ),
+              IconButton(
                 tooltip: 'Ayuda',
                 icon: const Icon(Icons.help_outline),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => AyudaPage(state: state)),
+                onPressed: () => _abrir(
+                  context,
+                  'Ayuda',
+                  AyudaPage(state: widget.state),
                 ),
               ),
               IconButton(
                 tooltip: 'Actualizar base',
                 icon: const Icon(Icons.cloud_download_outlined),
-                onPressed: () => _abrirDatos(context),
+                onPressed: () => _abrir(
+                  context,
+                  'Actualizar base',
+                  DatosPage(state: widget.state),
+                ),
               ),
             ],
           ),
@@ -121,11 +137,6 @@ class _HomeShellState extends State<HomeShell> {
                       label: 'Tabla',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.palette_outlined),
-                      selectedIcon: Icon(Icons.palette),
-                      label: 'Reglas',
-                    ),
-                    NavigationDestination(
                       icon: Icon(Icons.insights_outlined),
                       selectedIcon: Icon(Icons.insights),
                       label: 'Análisis',
@@ -134,6 +145,11 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icon(Icons.auto_awesome_outlined),
                       selectedIcon: Icon(Icons.auto_awesome),
                       label: 'Predicción',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.savings_outlined),
+                      selectedIcon: Icon(Icons.savings),
+                      label: 'Jugada',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.history_outlined),
@@ -147,12 +163,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _abrirDatos(BuildContext context) {
+  void _abrir(BuildContext context, String titulo, Widget cuerpo) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Actualizar base')),
-          body: DatosPage(state: widget.state),
+          appBar: AppBar(title: Text(titulo)),
+          body: cuerpo,
         ),
       ),
     );

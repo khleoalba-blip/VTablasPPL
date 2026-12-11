@@ -26,6 +26,8 @@ class AyudaPage extends StatelessWidget {
           const SizedBox(height: 10),
           _alertas(),
           const SizedBox(height: 10),
+          _jugada(),
+          const SizedBox(height: 10),
           _rendimiento(),
           const SizedBox(height: 10),
           _notificaciones(),
@@ -77,7 +79,8 @@ class AyudaPage extends StatelessWidget {
       (
         termino: 'Atr.',
         significado: 'Sorteos que lleva sin salir (atraso actual).',
-        uso: 'Cuanto más alto, más cerca del final de su racha típica.',
+        uso: 'Cuánto lleva sin salir. No lo acerca al próximo sorteo: el '
+            'sorteo no tiene memoria.',
       ),
       (
         termino: 'Máx',
@@ -87,18 +90,21 @@ class AyudaPage extends StatelessWidget {
       (
         termino: 'Med.',
         significado: 'Mediana de sus saltos: lo que suele tardar en volver.',
-        uso: 'Se compara el atraso con esta mediana, no con un promedio.',
+        uso: 'Se compara el atraso con esta mediana, no con un promedio. '
+            'Es una descripción, no un pronóstico.',
       ),
       (
         termino: 'Próx.',
         significado: 'Sorteos estimados para que vuelva a salir.',
-        uso: 'Cuando marca 1 o 2, el número está en su ventana habitual.',
+        uso: 'Estimación descriptiva de su vuelta. La probabilidad real '
+            'sigue siendo 1 %.',
       ),
       (
         termino: 'DC',
         significado: 'Desviación de la espera: probabilidad acumulada de '
             'que ya hubiera salido.',
-        uso: 'Por encima del 50 % empieza a ser raro; del 75 %, muy raro.',
+        uso: 'Mide lo raro de la racha, no la probabilidad de que salga '
+            'ahora.',
       ),
       (
         termino: 'Estado',
@@ -109,7 +115,7 @@ class AyudaPage extends StatelessWidget {
       (
         termino: '⚡',
         significado: 'El atraso llegó al percentil 80 de su propia historia.',
-        uso: 'Marca de salida próxima; úsala como prioridad, no como certeza.',
+        uso: 'Marca de racha larga. No significa que esté por salir.',
       ),
       (
         termino: 'Punt.',
@@ -235,6 +241,37 @@ class AyudaPage extends StatelessWidget {
     );
   }
 
+  Widget _jugada() {
+    return _tarjeta(
+      titulo: 'La pestaña Jugada',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'Es la pestaña de dinero, no de adivinanzas. Ahí se configura lo '
+            'que paga la banca, se ve cuánto rinde cada tipo de jugada, cuánto '
+            'aguanta una banca y qué dicen las pruebas sobre el histórico.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La cuenta que manda: con pago 80 y 100 casillas, cada peso jugado '
+            'devuelve 80 centavos. Es igual jugando 1 fijo que 40. Lo único '
+            'que cambia el resultado esperado es el pago de la banca.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Por eso la app ya no llama «ventaja» a una diferencia de medio '
+            'punto: con 60.000 sorteos medidos ninguna estrategia se aparta '
+            'del azar, y todas rinden entre −19 % y −21 %.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _rendimiento() {
     return _tarjeta(
       titulo: 'Rendimiento medido',
@@ -242,7 +279,7 @@ class AyudaPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Probado sobre $kMuestrasEstrategias sorteos reales, cortando el '
+            'Medido sobre $kSorteosAuditados sorteos reales, cortando el '
             'historial en cada jugada. "Azar" es lo que se esperaría si el '
             'sorteo no tuviera memoria.',
             style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
@@ -253,7 +290,7 @@ class AyudaPage extends StatelessWidget {
           const SizedBox(height: 6),
           const Divider(height: 18),
           const Text(
-            'Por método (236 cortes)',
+            'Por método (todo el histórico)',
             style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
@@ -279,8 +316,8 @@ class AyudaPage extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${metodo.primera.toStringAsFixed(1)} % · '
-                    'top3 ${metodo.top3.toStringAsFixed(1)} %',
+                    '${metodo.primera.toStringAsFixed(2)} % · '
+                    '${metodo.candidatos.toStringAsFixed(1)} cand/corte',
                     style: const TextStyle(
                       fontSize: 10,
                       color: Color(0xFF64748B),

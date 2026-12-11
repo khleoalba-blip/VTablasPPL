@@ -1,6 +1,6 @@
 ﻿# VTablasPPL
 
-App Android de tablas estadísticas de lotería (Pick 3 y Cash 3 de Florida, Georgia y New York) con histórico desde 1988, análisis de atrasos y predicción por convergencia.
+App Android de tablas estadísticas de lotería (Pick 3 y Cash 3 de Florida, Georgia y New York) con histórico desde 1988, análisis de atrasos, predicción por convergencia y **pestaña Jugada** con la economía real del juego (ROI, coberturas, banca y auditoría del histórico).
 
 Desarrollada por **Ing.YaeCk**.
 
@@ -19,6 +19,7 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 | **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
 | **Predicción** | Convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2; top 10, decena y terminal dominantes, detalle por método y patrón de colores. |
+| **Jugada** | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
 | **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
 | **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
@@ -37,7 +38,73 @@ original, así que los colores y el predictor se comportan igual.
 
 ---
 
-## 2. Compilar el APK
+## 2. Lo que la app mide (y lo que no)
+
+La pestaña **Jugada** no adivina: calcula. Estas son las tres cuentas que
+sostienen todo lo que muestra.
+
+### El ROI depende solo del pago
+
+Con `n` fijos, `m` por fijo y pago `p`:
+
+```
+E = (n/100)·m·p − n·m  →  ROI = p/100 − 1
+```
+
+Con pago 80 el ROI es **−20 %**, juegue 1 fijo o juegue 40. Con pago 400 en la
+centena es **−60 %**. Lo que cambia al elegir cobertura es la forma del
+resultado, no la esperanza:
+
+| Fijos | Pega | Si pega (presupuesto 1.000) |
+|---|---|---|
+| 1 | 1 % | gana 79.000 |
+| 10 | 10 % | gana 7.000 |
+| 40 | 40 % | dobla |
+| 80 | 80 % | empata |
+| 100 | 100 % | pierde 200 |
+
+### El histórico se comporta como una urna justa
+
+Sobre **63.907 sorteos** (1988-2026):
+
+| Prueba | p-valor | Lectura |
+|---|---|---|
+| Uniformidad del fijo (100 casillas) | 0,26 – 0,82 | sin sesgo |
+| Independencia decena × terminal | 0,31 – 0,88 | sin combinación privilegiada |
+| Memoria del sorteo | > 0,20 | el pasado no informa el futuro |
+
+Ninguna sobrevive a la corrección de Bonferroni.
+
+### Las estrategias rinden lo que dice la cuenta
+
+Backtest walk-forward sobre todo el histórico, pago 80:
+
+| Estrategia | Acierto | Azar | z | ROI |
+|---|---|---|---|---|
+| Cuadrante dominante (50) | 25,15 % | 25,00 % | +0,88 | −19,5 % |
+| Decena caliente (30) | 10,09 % | 10,00 % | +0,75 | −19,3 % |
+| Solo dobles | 10,10 % | 10,00 % | +0,81 | −19,2 % |
+| 10 más atrasados | 9,97 % | 10,00 % | −0,28 | −20,3 % |
+
+Todas caen entre −19 % y −21 %, que es el −20 % de la fórmula. La versión 1.7
+mostraba «29,9 % frente al 25 %» para el cuadrante dominante: ese número salía
+de 566 sorteos y no se sostiene con 63.487.
+
+El detalle completo, con la metodología, está en
+[`docs/juego-y-numeros.md`](docs/juego-y-numeros.md).
+
+### Regenerar los números
+
+```bash
+flutter test tool/generar_rendimiento_test.dart
+```
+
+Escribe `lib/logic/rendimiento_medido.dart` con lo recién medido. Ningún
+porcentaje de rendimiento está escrito a mano.
+
+---
+
+## 3. Compilar el APK
 
 ### En GitHub (recomendado)
 
@@ -83,7 +150,7 @@ Cambia ambos números para publicar una release nueva.
 
 ---
 
-## 3. Estructura
+## 4. Estructura
 
 ```
 lib/
@@ -98,6 +165,11 @@ lib/
 │   └── actualizador.dart         Fusión de resultados y progreso
 ├── logic/
 │   ├── color_engine.dart         Resolución de colores por prioridad
+│   ├── economia.dart             ROI, coberturas, simulador de banca
+│   ├── auditoria.dart            Uniformidad, independencia y memoria
+│   ├── backtest.dart             Walk-forward con índice de secuencias
+│   ├── rendimiento.dart          Contrato del rendimiento medido
+│   ├── rendimiento_medido.dart   Números generados por el backtest
 │   ├── predictor.dart            Motor de predicción
 │   ├── tabla_model.dart          Celda/tabla genérica
 │   └── tabla_builders.dart       Cubabingo y Turnos → TablaExportable
@@ -115,7 +187,7 @@ exportas; no hay dos maquetados que se puedan desincronizar.
 
 ---
 
-## 4. Scraping sin login
+## 5. Scraping sin login
 
 Se usa el historial anual público:
 
@@ -157,7 +229,7 @@ de `scraper.dart` (`_marcadorFila`, `_reFecha`, `_reBola`, `_reValor`).
 
 ---
 
-## 5. Datos locales
+## 6. Datos locales
 
 - `sorteos_unificados_con_fijos.json` — base de sorteos.
 - `reglas_color.json` — reglas de color.
@@ -176,7 +248,7 @@ tanda de páginas.
 
 ---
 
-## 6. Personalización rápida
+## 7. Personalización rápida
 
 | Quiero cambiar… | Archivo |
 |---|---|
@@ -193,7 +265,7 @@ tanda de páginas.
 
 ---
 
-## 7. Verificación
+## 8. Verificación
 
 ```bash
 flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -219,7 +291,7 @@ siempre implica que el código compila.
 
 ---
 
-## 7.1 Rendimiento
+## 8.1 Rendimiento
 
 La base pasó de 4.746 a 63.907 registros, así que el arranque se reescribió:
 
@@ -237,7 +309,7 @@ del predictor ≈ 0,1 s.
 
 ---
 
-## 8. Estadísticas (sistema FFG)
+## 9. Estadísticas (sistema FFG)
 
 La pestaña **Análisis** porta el motor de la app de referencia (Biblia FFG).
 
@@ -285,7 +357,7 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ---
 
-## 9. Predicción por convergencia
+## 10. Predicción por convergencia
 
 La pestaña **Predicción** sustituye al predictor anterior y porta los métodos de
 la app de referencia (Biblia FFG).
@@ -317,6 +389,13 @@ Los pesos de las 15 corridas se suman por fijo: de ahí sale el **top 10**,
 la **decena** y el **terminal** con más peso. La pantalla muestra además el
 detalle por método (con la secuencia numérica usada) y un patrón de colores de
 los últimos 20 sorteos.
+
+Medido sobre todo el historial, cada método acierta su primera predicción
+alrededor del 1 % de las veces, que es el azar: EH 0,98 %, EST 0,96 %,
+ARR 1,04 %, LI 1,01 %, LD 0,90 % (entre 35.000 y 50.000 cortes por método).
+El motor sirve para ordenar el tablero y sostener una disciplina de cobertura;
+no adivina el próximo sorteo. Los números viven en
+`lib/logic/rendimiento_medido.dart` y los regenera el backtest.
 
 El motor se verificó contra los scripts Python del proyecto con la misma base:
 para FL Midday devuelve exactamente los mismos fijos, frecuencias y
@@ -357,7 +436,7 @@ con dos partes:
 
 ---
 
-## 10. Diferencias con la versión de escritorio
+## 11. Diferencias con la versión de escritorio
 
 - La base ya no se baja como `.txt` ni requiere cuenta: scraping público.
 - Desaparecen `EMAIL`/`PASSWORD` del código.
