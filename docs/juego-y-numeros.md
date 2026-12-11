@@ -68,9 +68,28 @@ pruebas de hipótesis. Resumen de lo encontrado:
 |---|---|
 | Uniformidad del fijo (100 casillas, 7 series) | p entre 0,26 y 0,82 → no se rechaza la urna justa |
 | Independencia decena × terminal | p entre 0,31 y 0,88 → no hay combinación privilegiada |
-| Memoria del sorteo (transiciones) | p > 0,2 en todas las series → el pasado no informa el futuro |
+| Memoria del sorteo (transiciones) | p entre 0,03 y 0,89 → el pasado no informa el futuro |
 | Efecto día de la semana | sin señal en 49 comparaciones |
 | Estabilidad por décadas | la distribución no cambia (p entre 0,25 y 0,97) |
+
+### La celda que bajó a 0,03
+
+Al repetir la prueba de memoria con un nulo por permutación (que no depende de
+tablas densas) una sola celda quedó por debajo de 0,05: **GA_M decena →
+decena, p = 0,030**. Se investigó antes de publicarla:
+
+| Corte | p |
+|---|---|
+| GA_M completo (9.654 sorteos) | 0,030 |
+| GA_M primera mitad | 0,107 |
+| GA_M segunda mitad | 0,068 |
+| GA_E (turno hermano) | 0,857 |
+| GA_N (turno hermano) | 0,131 |
+
+La señal se desvanece al partir la serie y no aparece en los turnos hermanos
+del mismo estado. Con 14 comparaciones (7 series × 2 pruebas) se esperan 0,7
+falsos positivos por azar: esta es una de ellas. Se puede reproducir con
+`python tool/investigar_ga_m.py assets/data/sorteos_seed.json`.
 
 Ninguna prueba sobrevive a la corrección por comparaciones múltiples
 (Bonferroni). Dicho en criollo: **el sorteo se comporta como una urna justa**.

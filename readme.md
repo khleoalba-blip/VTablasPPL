@@ -71,7 +71,7 @@ Sobre **63.907 sorteos** (1988-2026):
 |---|---|---|
 | Uniformidad del fijo (100 casillas) | 0,26 – 0,82 | sin sesgo |
 | Independencia decena × terminal | 0,31 – 0,88 | sin combinación privilegiada |
-| Memoria del sorteo | > 0,20 | el pasado no informa el futuro |
+| Memoria del sorteo | 0,03 – 0,89 | una celda baja a 0,03; no resiste el control |
 
 Ninguna sobrevive a la corrección de Bonferroni.
 

@@ -66,6 +66,10 @@ jobs:
           exit 1
 
       - name: Upload APK artifacts
+        # La cuota de artefactos de Actions es aparte de la de Releases y
+        # se agota con facilidad. Si falla, no debe impedir publicar el
+        # APK: los mismos ficheros van a la Release en el paso siguiente.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: apks
