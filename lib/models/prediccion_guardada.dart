@@ -15,6 +15,10 @@ class PrediccionGuardada {
     required this.total,
     this.motivo,
     this.secuencia1 = false,
+    this.juego = const <int>[],
+    this.juegoPorFijo = 0,
+    this.juegoPremio = 0,
+    this.juegoProbabilidad = 0,
   });
 
   /// Momento en que se generó (ISO 8601).
@@ -38,6 +42,15 @@ class PrediccionGuardada {
   /// `true` si se calculó con el interruptor de secuencia 1 encendido.
   final bool secuencia1;
 
+  /// Jugada principal que propuso el asesor al guardar: los fijos a cubrir con
+  /// el capital y la meta de ese momento. Vacía en las predicciones viejas.
+  final List<int> juego;
+  final double juegoPorFijo;
+  final double juegoPremio;
+  final double juegoProbabilidad;
+
+  bool get tieneJuego => juego.isNotEmpty && juegoPorFijo > 0;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'fecha': fecha,
         'estado': estado,
@@ -50,6 +63,10 @@ class PrediccionGuardada {
         'total': total,
         if (motivo != null) 'motivo': motivo,
         'secuencia1': secuencia1,
+        if (juego.isNotEmpty) 'juego': juego,
+        if (juegoPorFijo > 0) 'juegoPorFijo': juegoPorFijo,
+        if (juegoPremio > 0) 'juegoPremio': juegoPremio,
+        if (juegoProbabilidad > 0) 'juegoProbabilidad': juegoProbabilidad,
       };
 
   static PrediccionGuardada? fromJson(Map<String, dynamic> json) {
@@ -84,6 +101,14 @@ class PrediccionGuardada {
       total: json['total'] is int ? json['total'] as int : 0,
       motivo: json['motivo'] is String ? json['motivo'] as String : null,
       secuencia1: json['secuencia1'] == true,
+      juego: <int>[
+        if (json['juego'] is List)
+          for (final item in json['juego'] as List)
+            if (item is int) item,
+      ],
+      juegoPorFijo: (json['juegoPorFijo'] as num?)?.toDouble() ?? 0,
+      juegoPremio: (json['juegoPremio'] as num?)?.toDouble() ?? 0,
+      juegoProbabilidad: (json['juegoProbabilidad'] as num?)?.toDouble() ?? 0,
     );
   }
 }

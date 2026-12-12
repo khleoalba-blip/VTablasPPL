@@ -450,15 +450,15 @@ class _TablaPageState extends State<TablaPage> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
                   '${resumen[0]} · ${resumen[1]}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -468,19 +468,8 @@ class _TablaPageState extends State<TablaPage> {
                     color: Color(0xFF0F172A),
                   ),
                 ),
-                Text(
-                  '${resumen[2]} · ${resumen[3]}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton.filledTonal(
+              ),
+              IconButton.filledTonal(
             onPressed: _abrirReglas,
             icon: const Icon(Icons.palette_outlined, size: 20),
             tooltip: 'Reglas de color',
@@ -502,6 +491,16 @@ class _TablaPageState extends State<TablaPage> {
             onPressed: () => _mostrarExportacion(context),
             icon: const Icon(Icons.ios_share, size: 20),
             tooltip: 'Exportar',
+          ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          // El resumen ocupa su propia línea: así «Todos los meses · Turnos»
+          // no se corta aunque haya cuatro botones arriba.
+          Text(
+            '${resumen[2]} · ${resumen[3]}',
+            maxLines: 2,
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
           ),
         ],
       ),

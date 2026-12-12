@@ -100,24 +100,45 @@ class _PrediccionPageState extends State<PrediccionPage> {
     final resultado = _resultado;
     if (resultado.vacio) return;
 
-    final prediccion = PrediccionGuardada(
-      fecha: DateTime.now().toIso8601String(),
-      estado: _estado,
-      turno: _turno,
-      ultimaFecha: resultado.ultimaFecha ?? '—',
-      ordenUltimo: resultado.ordenUltimo,
-      top: <int>[for (final fijo in resultado.top) fijo.fijo],
-      decena: resultado.decenas.isEmpty ? null : resultado.decenas.first.digito,
-      terminal:
-          resultado.terminales.isEmpty ? null : resultado.terminales.first.digito,
-      total: resultado.total,
-      secuencia1: widget.state.secuencia1,
-    );
+    final prediccion = _armarPrediccion(resultado);
 
     await widget.state.registrarPrediccion(prediccion);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       duration: const Duration(seconds: 3),content: Text('Predicción guardada en el historial.')),
+    );
+  }
+
+  /// Arma la predicción que va al historial, con la jugada principal del
+  /// asesor para ese capital y esa meta. Así la tarjeta de Prdcn muestra la
+  /// jugada aunque después cambien los campos.
+  PrediccionGuardada _armarPrediccion(
+    Convergencia c, {
+    String? motivo,
+    bool? secuencia1,
+  }) {
+    final plan = planDeJugada(
+      asesor: _asesor,
+      capital: _capitalValor,
+      meta: _metaValor,
+      pago: widget.state.pago.fijo,
+    );
+    return PrediccionGuardada(
+      fecha: DateTime.now().toIso8601String(),
+      estado: _estado,
+      turno: _turno,
+      ultimaFecha: c.ultimaFecha ?? '—',
+      ordenUltimo: c.ordenUltimo,
+      top: <int>[for (final fijo in c.top) fijo.fijo],
+      decena: c.decenas.isEmpty ? null : c.decenas.first.digito,
+      terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
+      total: c.total,
+      motivo: motivo,
+      secuencia1: secuencia1 ?? widget.state.secuencia1,
+      juego: plan.fijos,
+      juegoPorFijo: plan.porFijo,
+      juegoPremio: plan.premio,
+      juegoProbabilidad: plan.probabilidad,
     );
   }
 
@@ -189,8 +210,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
   /// Recalcula el estudio solo si cambió lo que lo determina.
   void _actualizarAsesor() {
-    final firma =
-        '$_estado|$_turno|${widget.state.secuencia1}|${widget.state.datos.length}';
+    final firma = '$_estado|$_turno|${widget.state.secuencia1}|'
+        '${widget.state.datos.length}|${widget.state.reglas.length}';
     if (firma == _firmaAsesor) return;
     _firmaAsesor = firma;
     _asesor = asesorar(
@@ -198,6 +219,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
       estado: _estado,
       turno: _turno,
       secuencia1: widget.state.secuencia1,
+      colorDe: widget.state.colorDe,
     );
   }
 
@@ -221,19 +243,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
     if (desfasada == null) return;
 
     await widget.state.reemplazarPrediccionDelSorteo(
-      PrediccionGuardada(
-        fecha: DateTime.now().toIso8601String(),
-        estado: _estado,
-        turno: _turno,
-        ultimaFecha: c.ultimaFecha ?? '—',
-        ordenUltimo: c.ordenUltimo,
-        top: <int>[for (final f in c.top) f.fijo],
-        decena: c.decenas.isEmpty ? null : c.decenas.first.digito,
-        terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
-        total: c.total,
-        motivo: desfasada.motivo,
-        secuencia1: actual,
-      ),
+      _armarPrediccion(c, motivo: desfasada.motivo, secuencia1: actual),
     );
   }
 
@@ -255,18 +265,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
     if (yaGuardada) return;
 
     await widget.state.registrarPrediccion(
-      PrediccionGuardada(
-        fecha: DateTime.now().toIso8601String(),
-        estado: _estado,
-        turno: _turno,
-        ultimaFecha: c.ultimaFecha ?? '—',
-        ordenUltimo: c.ordenUltimo,
-        top: <int>[for (final f in c.top) f.fijo],
-        decena: c.decenas.isEmpty ? null : c.decenas.first.digito,
-        terminal: c.terminales.isEmpty ? null : c.terminales.first.digito,
-        total: c.total,
+      _armarPrediccion(
+        c,
         motivo: c.alertas.map((a) => a.titulo).take(3).join(' · '),
-        secuencia1: widget.state.secuencia1,
       ),
     );
 
@@ -903,9 +904,11 @@ class _PrediccionPageState extends State<PrediccionPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'El asesor cruza la convergencia de los cinco métodos con el '
-            'puntaje FFG, la frecuencia, el atraso, la decena y la terminal '
-            'dominantes y el cuadrante dominante, y propone las jugadas.',
+            'El asesor junta lo que ya calcula cada pantalla —convergencia de '
+            'los cinco métodos, puntaje FFG, fijos críticos, frecuencia, '
+            'atraso, racha corta, decena y terminal dominantes, cuadrante '
+            'dominante y cuadrante medido, y el color dominante— y cuenta '
+            'cuántas fuentes coinciden en cada fijo.',
             style: TextStyle(fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 10),
@@ -914,10 +917,36 @@ class _PrediccionPageState extends State<PrediccionPage> {
             aviso('No hay datos suficientes para estudiar esta serie.')
           else ...<Widget>[
             const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                _sello('${asesor.fuentes} fuentes'),
+                _sello('consenso ${asesor.consenso}/${asesor.fuentes}'),
+                _sello('confianza ${asesor.fuerza}'),
+                _sello('corte ${asesor.corte} fijos'),
+              ],
+            ),
+            const SizedBox(height: 6),
             Text(
-              'Estudio: ${asesor.fuentes} fuentes sobre '
-              '${asesor.totalSorteos} sorteos (${asesor.periodo}).',
-              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+              'Estudio sobre ${asesor.totalSorteos} sorteos '
+              '(${asesor.periodo}). Cuadrante medido a '
+              '${asesor.cuadranteVentana} sorteos'
+              '${asesor.cuadranteZ > 0 ? ' · z ${asesor.cuadranteZ.toStringAsFixed(1)}' : ''}.',
+              style: const TextStyle(
+                fontSize: 10,
+                height: 1.35,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Fuentes: ${asesor.detalleFuentes.join(' · ')}.',
+              style: const TextStyle(
+                fontSize: 9.5,
+                height: 1.4,
+                color: Color(0xFF94A3B8),
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -985,6 +1014,13 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
             const SizedBox(height: 12),
             _tablaJugadas(asesor, capital: capital, meta: meta, pago: pago),
+            const SizedBox(height: 12),
+            _planDelAsesor(
+              asesor,
+              capital: capital,
+              meta: meta,
+              pago: pago,
+            ),
           ],
           const SizedBox(height: 8),
           Text(
@@ -999,6 +1035,108 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// La jugada concreta que deja el asesor: los fijos que entran, cuánto va
+  /// en cada uno y cuántos de ellos tienen tres fuentes o más.
+  Widget _planDelAsesor(
+    JugadaAsesorada asesor, {
+    required double capital,
+    required double meta,
+    required double pago,
+  }) {
+    final plan = planDeJugada(
+      asesor: asesor,
+      capital: capital,
+      meta: meta,
+      pago: pago,
+    );
+    if (plan.sinJugada) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.assignment_turned_in,
+                  size: 14, color: Color(0xFF0E63C4)),
+              const SizedBox(width: 5),
+              const Expanded(
+                child: Text(
+                  'Jugada del asesor',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              Text(
+                '${dinero(plan.porFijo)} × ${plan.cantidad}',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0E63C4),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: <Widget>[
+              for (var i = 0; i < plan.fijos.length; i++)
+                _chipPlan(
+                  plan.fijos[i],
+                  fuertes: asesor.ranking[i].fuentes >= 3,
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${plan.fuertes} de ${plan.cantidad} fijos con tres fuentes o '
+            'más. Si pega uno: ${dinero(plan.premio)}. '
+            '${plan.probabilidad.toStringAsFixed(1)} % de llegar a la meta '
+            '(cota ${plan.cota.toStringAsFixed(1)} %).',
+            style: const TextStyle(
+              fontSize: 9.5,
+              height: 1.4,
+              color: Color(0xFF475569),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Un fijo del plan: azul lleno si lo sostienen tres fuentes o más.
+  Widget _chipPlan(int fijo, {required bool fuertes}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: fuertes ? const Color(0xFF0E63C4) : Colors.white,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: fuertes ? const Color(0xFF0E63C4) : const Color(0xFFCBD5E1),
+        ),
+      ),
+      child: Text(
+        fijo.toString().padLeft(2, '0'),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: fuertes ? Colors.white : const Color(0xFF334155),
+        ),
       ),
     );
   }
@@ -1224,8 +1362,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
               'mismo estado.',
               style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
             ),
-            const SizedBox(height: 10),
-            _jugadaPrincipal(c),
             const SizedBox(height: 12),
             Row(
               children: <Widget>[
@@ -1244,115 +1380,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
-  /// La jugada que propone el asesor para este sorteo, dentro de la misma
-  /// tarjeta de la predicción: es lo primero que se quiere ver.
-  Widget _jugadaPrincipal(Convergencia c) {
-    final asesor = _asesor;
-    final capital = _capitalValor;
-    final meta = _metaValor;
-    final pago = widget.state.pago.fijo;
-
-    Widget nota(String texto) => Text(
-          texto,
-          style: const TextStyle(
-            fontSize: 10.5,
-            height: 1.35,
-            color: Color(0xFF64748B),
-          ),
-        );
-
-    if (asesor.vacio) {
-      return nota('Todavía no hay estudio del asesor para esta serie.');
-    }
-    if (capital <= 0 || meta <= 0 || capital >= meta) {
-      return nota(
-        'La jugada principal aparece cuando el capital es mayor que cero y '
-        'menor que la meta. Se edita en «Jugada recomendada», más abajo.',
-      );
-    }
-
-    final techo = techoParaMeta(capital: capital, meta: meta, pago: pago);
-    final cuantos = techo.fijos.clamp(1, asesor.top.length);
-    final elegidos = asesor.top.take(cuantos).toList();
-    final cada = capital / cuantos;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.savings, size: 15, color: Color(0xFF0E63C4)),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Jugada principal',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1D4ED8),
-                  ),
-                ),
-              ),
-              Text(
-                '${techo.probabilidad.toStringAsFixed(1)} % de llegar',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1D4ED8),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              for (final fijo in elegidos)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: const Color(0xFF93C5FD)),
-                  ),
-                  child: Text(
-                    fijo.etiqueta,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1D4ED8),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            '${dinero(cada)} en cada uno · ${dinero(capital)} en total\n'
-            'Si pega uno: ${dinero(cada * pago)}',
-            style: const TextStyle(
-              fontSize: 11,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1E3A8A),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// El día que se predice: el siguiente al último sorteo usado.
   String _paraTexto(Convergencia c) {
     final partes = (c.ultimaFecha ?? '').split('/');
@@ -1366,6 +1393,24 @@ class _PrediccionPageState extends State<PrediccionPage> {
     return 'Para ${fecha.day.toString().padLeft(2, '0')}/'
         '${fecha.month.toString().padLeft(2, '0')}';
   }
+
+  /// Pastilla chica para el resumen del estudio.
+  Widget _sello(String texto) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEFF6FF),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFBFDBFE)),
+        ),
+        child: Text(
+          texto,
+          style: const TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1D4ED8),
+          ),
+        ),
+      );
 
   Widget _topDiez(Convergencia c) {
     final maximo = c.top.isEmpty ? 1 : c.top.first.frecuencia;

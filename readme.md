@@ -18,15 +18,15 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 |---|---|
 | **Tabla** | Barra con el resumen activo, **Reglas de color**, **Buscar patrón**, **Filtros** (hoja inferior: año, mes, lotería, vista y zoom) y **Exportar**. El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
-| **Predicción** | La tarjeta del sorteo trae la **jugada principal** (fijos y montos); debajo, la jugada recomendada con el estudio completo, convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; top 10, decena y terminal dominantes, eficiencia medida en vivo y detalle completo por método. |
+| **Predicción** | La tarjeta del sorteo (top 10, decena, terminal, cuadrantes) y debajo el **asesor** con el estudio completo de once fuentes, la cobertura que pide la cuenta, la jugada concreta y un sello con las fuentes que votaron; convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; eficiencia medida en vivo y detalle completo por método. |
 | **Jugada** (menú) | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
-| **Historial** | Resultados de hoy, historial por mes, **Guardadas** (cada predicción con el día que predice y su resultado) y extras (adivinanza, charada numérica y cadena de charada). |
+| **Historial** | Resultados de hoy, historial por mes, **Prdcn** (cada predicción con su día, su jugada principal y su resultado) y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Se abre desde la barra de la tabla: alta y borrado de reglas de color (fijo completo, pareja 00…99, dígito, decena, terminal). |
 | **Predictor** | Motor de sugerencias para Florida (día y tarde) con resonancia cromática, radar temporal y transición día→tarde. |
 | **Ayuda** | Se abre desde el menú de tres puntos: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
 | **Laboratorio** | Se abre desde el menú de tres puntos: buscador de 40 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
 | **Notificaciones** | La campana de la barra superior reúne las alertas guardadas; se marcan leídas solas al abrir el panel. |
-| **Datos** | Se abre con el icono de nube de la barra: primero la aclaración de la actualización, después el estado de la base local. |
+| **Datos** | Se abre con el icono de nube con la flecha de descarga de la barra: primero la aclaración de la actualización, después el estado de la base local. |
 
 Los turnos se leen **Día, Tarde y Noche** en toda la app. La data interna
 sigue usando `M`, `E` y `N`, así que los archivos y el scraping no cambian.
@@ -460,47 +460,59 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ## 11. Predicción por convergencia
 
-### La jugada recomendada (el asesor)
+### La jugada principal y el asesor
 
-Dentro de la tarjeta del sorteo va la **jugada principal**: los fijos que pide
-la cuenta para el capital y la meta elegidos, cuánto va en cada uno y cuánto
-pagaría cada uno, con la probabilidad de llegar. Más abajo queda la tarjeta del
-asesor con el estudio completo y los campos de capital y meta.
+La **jugada principal** no vive en la tarjeta del sorteo: se guarda junto con la
+predicción y aparece dentro de la tarjeta de esa lotería y ese turno en
+**Historial → Prdcn**, arriba del top de fijos. Muestra los fijos, cuánto va en
+cada uno, cuánto paga si pega y la probabilidad de llegar que tenía al guardarse.
+Así la tarjeta se lee como una boleta: qué se jugó y qué pasó.
 
-Arriba de la pestaña está el asistente: en vez de mirar una sola herramienta,
-**estudia con todas** y propone qué jugar y cuánto poner en cada fijo.
-
-El estudio cruza siete fuentes y cuenta cuántas coinciden en cada fijo
-(`lib/logic/asesor.dart`):
+El **asesor** (`lib/logic/asesor.dart`) no mira una sola herramienta: junta todo
+lo que ya calcula la app y cuenta cuántas fuentes independientes coinciden en
+cada fijo.
 
 | Fuente | Qué aporta | Peso |
 | --- | --- | --- |
 | Convergencia | los cinco métodos del motor | 3 |
 | Puntaje FFG | el ranking de la pestaña Análisis | 2 |
 | Frecuencia | los fijos que más salieron en la serie | 1,5 |
+| Fijos críticos | los que FFG marca fuera de rango | 1,2 |
+| Racha corta | los más salidos en los últimos 50 sorteos | 1,1 |
+| Cuadrante medido | el cuadrante de la ventana que mejor rindió | 1,1 |
 | Atraso | los fijos que hace más tiempo no salen | 1 |
 | Decena dominante | la decena con más salidas, con sus fijos en el orden de las terminales | 1 |
 | Terminal dominante | la terminal con más salidas, con sus fijos en el orden de las decenas | 1 |
 | Cuadrante dominante | el cuadrante más cargado del motor | 1 |
+| Color dominante | los fijos del color más salido en los últimos 60 sorteos, según las reglas del usuario | 0,9 |
 
 Cada lista aporta sus diez primeros puestos con peso decreciente. La tarjeta
 ordena por **cuántas fuentes nombran el fijo** —el peso solo desempata—, así que
-la lista se lee de mayor a menor consenso: el primer fijo es el que coincide en
-más herramientas. El cruce de decena y terminal dominantes queda primero en esas
-dos listas, porque es el fijo que ambas predicciones comparten. La tarjeta
-muestra:
+la lista se lee de mayor a menor consenso. El **corte** son los fijos que
+sostienen tres fuentes o más, con techo de 12; si nadie llega a tres, baja a dos.
+El sello de arriba resume el estudio: fuentes, consenso del primer fijo,
+confianza (alta, media, baja) y tamaño del corte.
 
-- los fijos con más coincidencias, con `n/7` al lado (cuántas fuentes lo
-  sostienen) y las razones del primero;
+La tarjeta muestra:
+
+- los fijos con más coincidencias, con `n/fuentes` al lado y las razones del
+  primero;
 - una tabla con 3, 5, 10 fijos y la cobertura que pide la cuenta, con el monto
   en cada uno, lo que se cobra si pega y la probabilidad;
-- en letra grande, la jugada concreta: cuánto va en cada fijo y cuáles son.
+- la **jugada del asesor**: los fijos exactos que entran, con los de tres fuentes
+  o más resaltados, el monto por fijo, el premio y la probabilidad de llegar.
+
+La cantidad de fijos no la elige el estudio, la elige la cuenta: con capital `C`,
+meta `T` y pago `p`, la cobertura que maximiza la probabilidad de llegar es
+`n* = ⌊p·C/T⌋` (`lib/logic/plan.dart`). El asesor solo decide **cuáles**. Si el
+estudio sostiene menos fijos de los que pide la cuenta, se completan con los
+siguientes del ranking.
 
 **Capital y meta se pueden escribir siempre.** Si se vacía el capital, o la meta
 queda igual o por debajo, la tarjeta avisa pero deja los campos en su sitio:
 antes desaparecían y había que reiniciar la app para volver a escribir.
 
-El estudio es reproducible, no adivinatorio. Que siete herramientas coincidan en
+El estudio es reproducible, no adivinatorio. Que once herramientas coincidan en
 un fijo lo hace defendible con los números de la app, pero no más probable: el
 sorteo es una urna justa —está medido— y la esperanza sigue siendo
 `pago/100 − 1` sea cual sea la cobertura. Con diez fijos la probabilidad de

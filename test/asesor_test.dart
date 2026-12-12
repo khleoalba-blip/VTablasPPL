@@ -75,8 +75,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // La jugada principal vive en la tarjeta de la predicción, arriba.
-    expect(find.text('Jugada principal'), findsOneWidget);
+    // La jugada principal ya no vive en la tarjeta del sorteo: se guarda con la
+    // predicción y aparece en la tarjeta del historial.
+    expect(find.text('Jugada principal'), findsNothing);
 
     // La tarjeta del asesor, con los campos, queda más abajo.
     await tester.dragUntilVisible(
@@ -87,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jugada recomendada'), findsOneWidget);
     expect(find.text('Fijos con más coincidencias'), findsOneWidget);
-    expect(find.textContaining('El asesor cruza'), findsOneWidget);
+    expect(find.textContaining('El asesor junta'), findsOneWidget);
 
     // Vaciar el capital no hace desaparecer el campo.
     await tester.enterText(find.byType(TextField).first, '');
@@ -114,5 +115,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('La cuenta pide'), findsOneWidget);
+
+    // La jugada concreta: los fijos que entran y cuánto va en cada uno.
+    await tester.dragUntilVisible(
+      find.text('Jugada del asesor'),
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Jugada del asesor'), findsOneWidget);
+    expect(find.textContaining('fijos con tres fuentes'), findsOneWidget);
   });
 }

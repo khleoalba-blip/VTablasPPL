@@ -103,7 +103,7 @@ class _HomeShellState extends State<HomeShell> {
                   'Actualizar base',
                   (_) => DatosPage(state: widget.state),
                 ),
-                icon: const Icon(Icons.cloud_sync_outlined),
+                icon: const Icon(Icons.cloud_download_outlined),
               ),
               CampanaAlertas(state: state),
               // Las herramientas pasan a un menu con su icono; la campana sigue
@@ -269,7 +269,7 @@ PopupMenuItem<String> _opcion(String valor, IconData icono, String texto) {
     value: valor,
     child: Row(
       children: <Widget>[
-        Icon(icono, size: 19),
+        Icon(icono, size: 19, color: Colors.black),
         const SizedBox(width: 12),
         Text(texto),
       ],

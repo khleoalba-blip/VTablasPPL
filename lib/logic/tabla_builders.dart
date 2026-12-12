@@ -191,10 +191,12 @@ TablaExportable construirSensei({
     final inicio = semanas[indice];
     final fila = <CeldaTabla>[];
 
+    // La última semana del año se asoma al año siguiente: esos días no
+    // cuentan como «primer día del mes» ni llevan etiqueta de enero.
     String? etiquetaMes;
     for (var d = 0; d < 7; d++) {
       final dia = _dia(inicio, d);
-      if (meses.contains(dia.month) && dia.day == 1) {
+      if (dia.year == anio && meses.contains(dia.month) && dia.day == 1) {
         etiquetaMes = nombreMes(dia.month).substring(0, 3).toUpperCase();
         break;
       }
@@ -213,7 +215,8 @@ TablaExportable construirSensei({
 
       for (var d = 0; d < 7; d++) {
         final dia = _dia(inicio, d);
-        final enRango = meses.contains(dia.month);
+        final enRango = dia.year == anio && meses.contains(dia.month);
+        final primerDia = enRango && dia.day == 1;
         final delDia = porFecha[_clave(dia)];
         final String? fijo =
             enRango && delDia != null ? delDia[turnos[i]] : null;
@@ -221,15 +224,15 @@ TablaExportable construirSensei({
             '${turnos[i]}';
         if (fijo == null) {
           fila.add(CeldaTabla(
-            texto: enRango && dia.day == 1 ? '${dia.day}°' : '',
-            clave: claveDia,
+            texto: primerDia ? '${dia.day}°' : '',
+            clave: enRango ? claveDia : null,
           ));
           continue;
         }
         final color = colorDe(fijo);
         fila.add(
           CeldaTabla(
-            texto: dia.day == 1 ? '$fijo°' : fijo,
+            texto: primerDia ? '$fijo°' : fijo,
             fondo: color,
             clave: claveDia,
             colorTexto: color == null

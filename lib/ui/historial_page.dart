@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../logic/economia.dart';
 import '../data/charadas.dart';
 import 'adivinanzas_page.dart';
 import '../models/prediccion_guardada.dart';
@@ -103,7 +104,7 @@ class _HistorialPageState extends State<HistorialPage> {
       segments: const <ButtonSegment<int>>[
         ButtonSegment<int>(value: 0, label: Text('Hoy')),
         ButtonSegment<int>(value: 1, label: Text('Mes')),
-        ButtonSegment<int>(value: 2, label: Text('Guardadas')),
+        ButtonSegment<int>(value: 2, label: Text('Prdcn')),
         ButtonSegment<int>(value: 3, label: Text('Extras')),
       ],
       selected: <int>{_modo},
@@ -302,7 +303,7 @@ class _HistorialPageState extends State<HistorialPage> {
       Row(
         children: <Widget>[
           Text(
-            'Guardadas (${historial.length})',
+            'Prdcn (${historial.length})',
             style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
           ),
           const Spacer(),
@@ -450,6 +451,10 @@ class _HistorialPageState extends State<HistorialPage> {
                 ],
               ],
             ),
+            if (prediccion.tieneJuego) ...<Widget>[
+              const SizedBox(height: 7),
+              _jugadaPrincipal(prediccion),
+            ],
             const SizedBox(height: 8),
             // La predicción completa: todos los fijos, con el que salió
             // marcado. Antes se cortaban en cinco y no se veía el resto.
@@ -558,6 +563,87 @@ class _HistorialPageState extends State<HistorialPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// La jugada principal: los fijos que pidió la cuenta cuando se guardó la
+  /// predicción, con el monto por fijo y lo que paga si pega uno.
+  Widget _jugadaPrincipal(PrediccionGuardada prediccion) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.savings, size: 13, color: Color(0xFF0E63C4)),
+              const SizedBox(width: 5),
+              const Expanded(
+                child: Text(
+                  'Jugada principal',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1D4ED8),
+                  ),
+                ),
+              ),
+              Text(
+                '${prediccion.juego.length} fijos',
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1D4ED8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: <Widget>[
+              for (final fijo in prediccion.juego)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF93C5FD)),
+                  ),
+                  child: Text(
+                    fijo.toString().padLeft(2, '0'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '${dinero(prediccion.juegoPorFijo)} en cada uno · '
+            'si pega ${dinero(prediccion.juegoPremio)} · '
+            '${prediccion.juegoProbabilidad.toStringAsFixed(1)} % de llegar',
+            style: const TextStyle(
+              fontSize: 9.5,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1E3A8A),
+            ),
+          ),
+        ],
       ),
     );
   }
