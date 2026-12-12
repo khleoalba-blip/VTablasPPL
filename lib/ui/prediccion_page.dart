@@ -147,7 +147,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
   @override
   Widget build(BuildContext context) {
     final resultado = _resultado;
-    _actualizarAsesor();
+    _actualizarAsesor(resultado);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // En ese orden: si se autoguarda mientras la sincronización está a
       // medio camino, se cuela una segunda tarjeta del mismo sorteo.
@@ -209,7 +209,11 @@ class _PrediccionPageState extends State<PrediccionPage> {
 
 
   /// Recalcula el estudio solo si cambió lo que lo determina.
-  void _actualizarAsesor() {
+  ///
+  /// La convergencia que ya calculó la pestaña se le pasa al asesor: es la
+  /// misma que muestra el top de arriba —así no hay dos motores diciendo cosas
+  /// distintas— y ahorra recalcular los 66 000 sorteos.
+  void _actualizarAsesor(Convergencia resultado) {
     final firma = '$_estado|$_turno|${widget.state.secuencia1}|'
         '${widget.state.datos.length}|${widget.state.reglas.length}';
     if (firma == _firmaAsesor) return;
@@ -219,6 +223,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
       estado: _estado,
       turno: _turno,
       secuencia1: widget.state.secuencia1,
+      convergencia: resultado.vacio ? null : resultado,
       colorDe: widget.state.colorDe,
     );
   }
