@@ -191,8 +191,23 @@ class PatronTabla {
 
   int get cantidad => celdas.length;
 
-  int get diasMin => celdas.map((c) => c.dias).reduce((a, b) => a < b ? a : b);
-  int get diasMax => celdas.map((c) => c.dias).reduce((a, b) => a > b ? a : b);
+  /// Días del dibujo, contando el objetivo: la ventana de resultados tiene que
+  /// llegar hasta él aunque caiga fuera de las casillas del patrón.
+  int get diasMin {
+    final dias = <int>[
+      for (final c in celdas) c.dias,
+      if (objetivoDias != null) objetivoDias!,
+    ];
+    return dias.reduce((a, b) => a < b ? a : b);
+  }
+
+  int get diasMax {
+    final dias = <int>[
+      for (final c in celdas) c.dias,
+      if (objetivoDias != null) objetivoDias!,
+    ];
+    return dias.reduce((a, b) => a > b ? a : b);
+  }
 
   /// Días desde el ancla hasta el objetivo.
   int? get objetivoDias {

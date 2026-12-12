@@ -327,6 +327,33 @@ void main() {
     );
   });
 
+  test('la ventana abarca el objetivo aunque caiga fuera del dibujo', () {
+    final patron = PatronTabla.construir(
+      estado: 'GA',
+      elegidas: <CeldaOrigen>[
+        _celda(20260105, 'M', '91'),
+        _celda(20260106, 'M', '92'),
+      ],
+      objetivo: _celda(20260112, 'M', '93'),
+    )!;
+
+    expect(patron.diasMin, 0);
+    expect(patron.diasMax, 7);
+
+    final antes = PatronTabla.construir(
+      estado: 'GA',
+      elegidas: <CeldaOrigen>[
+        _celda(20260105, 'M', '91'),
+        _celda(20260106, 'M', '92'),
+      ],
+      objetivo: _celda(20260102, 'M', '93'),
+    )!;
+
+    expect(antes.diasMin, -3);
+    expect(antes.diasMax, 1);
+    expect(antes.turnos, <String>['M']);
+  });
+
   test('con una sola casilla no hay patrón', () {
     expect(
       PatronTabla.construir(
