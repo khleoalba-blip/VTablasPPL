@@ -552,3 +552,37 @@ List<CoincidenciaPatron> _buscarEnSerie({
 
   return salida;
 }
+
+/// Domingo de la semana del primer día del dibujo, una semana antes: la ventana
+/// que se muestra arriba y abajo del patrón.
+(DateTime, int) ventanaDePatron(PatronTabla patron) {
+  final primero =
+      sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMin);
+  final ultimo =
+      sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMax);
+  return _ventana(primero, ultimo);
+}
+
+/// La ventana de una aparición: una semana por encima y una por debajo.
+(DateTime, int) ventanaDeCoincidencia(
+  PatronTabla patron,
+  CoincidenciaPatron coincidencia,
+) {
+  final base = fechaDeOrden(coincidencia.ordenAncla);
+  return _ventana(
+    sumarDias(base, patron.diasMin),
+    sumarDias(base, patron.diasMax),
+  );
+}
+
+(DateTime, int) _ventana(DateTime primero, DateTime ultimo) {
+  final domingo = DateTime(
+    primero.year,
+    primero.month,
+    primero.day - (primero.weekday % 7),
+  );
+  final inicio = sumarDias(domingo, -7);
+  final fin = sumarDias(ultimo, 7);
+  final semanas = (diasEntre(inicio, fin) ~/ 7) + 1;
+  return (inicio, semanas);
+}

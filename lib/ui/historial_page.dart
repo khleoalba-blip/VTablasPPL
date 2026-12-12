@@ -103,7 +103,7 @@ class _HistorialPageState extends State<HistorialPage> {
       segments: const <ButtonSegment<int>>[
         ButtonSegment<int>(value: 0, label: Text('Hoy')),
         ButtonSegment<int>(value: 1, label: Text('Mes')),
-        ButtonSegment<int>(value: 2, label: Text('Predicciones')),
+        ButtonSegment<int>(value: 2, label: Text('Guardadas')),
         ButtonSegment<int>(value: 3, label: Text('Extras')),
       ],
       selected: <int>{_modo},
@@ -362,49 +362,18 @@ class _HistorialPageState extends State<HistorialPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Flexible(
+                Expanded(
                   child: Text(
                     '${nombreEstado(prediccion.estado)} · '
                     '${nombreTurno(prediccion.turno)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                if (prediccion.secuencia1) ...<Widget>[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
-                    ),
-                    child: const Text(
-                      'sec. 1',
-                      style: TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1D4ED8),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(width: 8),
-                Text(
-                  _formatearFecha(prediccion.fecha),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Color(0xFF94A3B8),
-                  ),
-                ),
-                const Spacer(),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -438,6 +407,47 @@ class _HistorialPageState extends State<HistorialPage> {
                   ),
                   onPressed: () => _borrarUna(prediccion),
                 ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.event_outlined,
+                  size: 12,
+                  color: Color(0xFF0E63C4),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _paraTexto(prediccion, siguiente),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0E63C4),
+                  ),
+                ),
+                if (prediccion.secuencia1) ...<Widget>[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    ),
+                    child: const Text(
+                      'sec. 1',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1D4ED8),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -480,26 +490,34 @@ class _HistorialPageState extends State<HistorialPage> {
             const SizedBox(height: 8),
             Row(
               children: <Widget>[
-                if (fijoReal != null)
-                  Text(
-                    'Salió ${fijoReal.toString().padLeft(2, '0')}',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  )
-                else
-                  const Text(
-                    'Sin sorteo posterior todavía',
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
-                  ),
+                Flexible(
+                  child: fijoReal != null
+                      ? Text(
+                          'Salió ${fijoReal.toString().padLeft(2, '0')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
+                        )
+                      : const Text(
+                          'Sin sorteo posterior todavía',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ),
+                ),
                 const Spacer(),
                 if (prediccion.decena != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: Text(
-                      'decena ${prediccion.decena.toString().padLeft(2, '0')}',
+                      'decena ${prediccion.decena}',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -511,7 +529,7 @@ class _HistorialPageState extends State<HistorialPage> {
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: Text(
-                      'terminal ${prediccion.terminal.toString().padLeft(2, '0')}',
+                      'terminal ${prediccion.terminal}',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -544,13 +562,26 @@ class _HistorialPageState extends State<HistorialPage> {
     );
   }
 
-  String _formatearFecha(String iso) {
-    final fecha = DateTime.tryParse(iso);
-    if (fecha == null) return iso;
-    return '${fecha.day.toString().padLeft(2, '0')}/'
-        '${fecha.month.toString().padLeft(2, '0')} '
-        '${fecha.hour.toString().padLeft(2, '0')}:'
-        '${fecha.minute.toString().padLeft(2, '0')}';
+  /// El día que se está prediciendo: el del sorteo siguiente si ya salió, o
+  /// el día después del último sorteo usado mientras está pendiente.
+  String _paraTexto(PrediccionGuardada prediccion, Sorteo? siguiente) {
+    final proximo = siguiente?.fecha ??
+        _fechaDeTexto(prediccion.ultimaFecha)?.add(const Duration(days: 1));
+    if (proximo == null) return 'Para el próximo sorteo';
+    final dia = proximo.day.toString().padLeft(2, '0');
+    final mes = proximo.month.toString().padLeft(2, '0');
+    return 'Para $dia/$mes';
+  }
+
+  /// Las fechas del historial vienen como `dd/MM/aa`.
+  DateTime? _fechaDeTexto(String texto) {
+    final partes = texto.split('/');
+    if (partes.length != 3) return null;
+    final dia = int.tryParse(partes[0]);
+    final mes = int.tryParse(partes[1]);
+    final anio = int.tryParse(partes[2]);
+    if (dia == null || mes == null || anio == null) return null;
+    return DateTime(anio < 100 ? 2000 + anio : anio, mes, dia);
   }
 
   Future<void> _borrarUna(PrediccionGuardada prediccion) async {

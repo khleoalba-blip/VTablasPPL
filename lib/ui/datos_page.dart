@@ -305,7 +305,7 @@ class _DatosPageState extends State<DatosPage> {
                   'Las tablas se generan con los "fijos" (2.º y 3.er dígito del '
                   'sorteo y su inverso), igual que en la versión original. Los '
                   'colores salen de tus reglas; el predictor usa resonancia '
-                  'cromática, radar temporal y transición Midday → Evening.',
+                  'cromática, radar temporal y transición día → tarde.',
                   style: TextStyle(fontSize: 12.5, height: 1.35),
                 ),
               ],

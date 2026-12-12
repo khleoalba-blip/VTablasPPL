@@ -1188,13 +1188,45 @@ class _PrediccionPageState extends State<PrediccionPage> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              'Se predice el sorteo que sigue después del ${c.ultimaFecha ?? '—'}. '
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.event_outlined,
+                  size: 13,
+                  color: Color(0xFF0E63C4),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  _paraTexto(c),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0E63C4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'después del ${c.ultimaFecha ?? '—'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
               'EH, ARR, LI y LD usan solo el turno; EST, todos los turnos del '
               'mismo estado.',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 10),
+            _jugadaPrincipal(c),
+            const SizedBox(height: 12),
             Row(
               children: <Widget>[
                 Expanded(
@@ -1210,6 +1242,129 @@ class _PrediccionPageState extends State<PrediccionPage> {
         ),
       ),
     );
+  }
+
+  /// La jugada que propone el asesor para este sorteo, dentro de la misma
+  /// tarjeta de la predicción: es lo primero que se quiere ver.
+  Widget _jugadaPrincipal(Convergencia c) {
+    final asesor = _asesor;
+    final capital = _capitalValor;
+    final meta = _metaValor;
+    final pago = widget.state.pago.fijo;
+
+    Widget nota(String texto) => Text(
+          texto,
+          style: const TextStyle(
+            fontSize: 10.5,
+            height: 1.35,
+            color: Color(0xFF64748B),
+          ),
+        );
+
+    if (asesor.vacio) {
+      return nota('Todavía no hay estudio del asesor para esta serie.');
+    }
+    if (capital <= 0 || meta <= 0 || capital >= meta) {
+      return nota(
+        'La jugada principal aparece cuando el capital es mayor que cero y '
+        'menor que la meta. Se edita en «Jugada recomendada», más abajo.',
+      );
+    }
+
+    final techo = techoParaMeta(capital: capital, meta: meta, pago: pago);
+    final cuantos = techo.fijos.clamp(1, asesor.top.length);
+    final elegidos = asesor.top.take(cuantos).toList();
+    final cada = capital / cuantos;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.savings, size: 15, color: Color(0xFF0E63C4)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Jugada principal',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1D4ED8),
+                  ),
+                ),
+              ),
+              Text(
+                '${techo.probabilidad.toStringAsFixed(1)} % de llegar',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1D4ED8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final fijo in elegidos)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: const Color(0xFF93C5FD)),
+                  ),
+                  child: Text(
+                    fijo.etiqueta,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            '${dinero(cada)} en cada uno · ${dinero(capital)} en total\n'
+            'Si pega uno: ${dinero(cada * pago)}',
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1E3A8A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// El día que se predice: el siguiente al último sorteo usado.
+  String _paraTexto(Convergencia c) {
+    final partes = (c.ultimaFecha ?? '').split('/');
+    if (partes.length != 3) return 'Próximo sorteo';
+    final dia = int.tryParse(partes[0]);
+    final mes = int.tryParse(partes[1]);
+    final anio = int.tryParse(partes[2]);
+    if (dia == null || mes == null || anio == null) return 'Próximo sorteo';
+    final fecha = DateTime(anio < 100 ? 2000 + anio : anio, mes, dia)
+        .add(const Duration(days: 1));
+    return 'Para ${fecha.day.toString().padLeft(2, '0')}/'
+        '${fecha.month.toString().padLeft(2, '0')}';
   }
 
   Widget _topDiez(Convergencia c) {

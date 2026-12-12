@@ -1,7 +1,7 @@
 // Pruebas de la navegación superior: una sola barra y refresco al instante.
 //
-// Estas dos cosas se rompieron al mover Reglas y Ayuda de la barra inferior al
-// menú de arriba, así que quedan cubiertas aquí para que no vuelva a pasar.
+// Estas cosas se rompieron al mover páginas de la barra inferior al menú de
+// arriba (y Reglas a la barra de la tabla), así que quedan cubiertas aquí.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/repositorio.dart';
@@ -101,7 +101,7 @@ void main() {
     await tester.pumpWidget(_app(estado));
     await tester.pumpAndSettle();
 
-    await _abrirMenu(tester, 'Reglas de color');
+    await _abrirReglas(tester);
     expect(find.byType(ReglasPage), findsOneWidget);
     expect(find.textContaining('Todavía no hay reglas'), findsOneWidget);
 
@@ -124,7 +124,7 @@ void main() {
     await tester.pumpWidget(_app(estado));
     await tester.pumpAndSettle();
 
-    await _abrirMenu(tester, 'Reglas de color');
+    await _abrirReglas(tester);
     expect(find.textContaining('12'), findsWidgets);
 
     await estado.eliminarRegla(0);
@@ -132,6 +132,12 @@ void main() {
 
     expect(find.textContaining('Todavía no hay reglas'), findsOneWidget);
   });
+}
+
+/// Las reglas de color se abren desde la barra de la tabla.
+Future<void> _abrirReglas(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Reglas de color'));
+  await tester.pumpAndSettle();
 }
 
 /// Abre el menu de herramientas y entra a la opción pedida.

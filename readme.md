@@ -16,17 +16,20 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 
 | Pestaña | Contenido |
 |---|---|
-| **Tabla** | Barra con el resumen activo y botón **Filtros** (hoja inferior: año, mes, lotería, vista y zoom). El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
+| **Tabla** | Barra con el resumen activo, **Reglas de color**, **Buscar patrón**, **Filtros** (hoja inferior: año, mes, lotería, vista y zoom) y **Exportar**. El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
-| **Predicción** | Jugada recomendada (qué fijos jugar y cuánto poner en cada uno), convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; top 10, decena y terminal dominantes, eficiencia medida en vivo y detalle completo por método. |
-| **Jugada** | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
-| **Historial** | Resultados de hoy, historial por mes, predicciones guardadas con su resultado y extras (adivinanza, charada numérica y cadena de charada). |
-| **Reglas** | Alta y borrado de reglas de color: fijo completo, pareja (todas: 00…99), dígito, decena, terminal. |
-| **Predictor** | Motor de sugerencias para Florida (midday y evening) con resonancia cromática, radar temporal y transición M→E. |
-| **Ayuda** | Se abre con el icono de interrogación: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
-| **Laboratorio** | Se abre con el icono del matraz: buscador de 40 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
-| **Notificaciones** | La campana de la barra superior reúne las alertas guardadas. |
-| **Datos** | Se abre con el icono de nube: primero la aclaración de la actualización, después el estado de la base local. |
+| **Predicción** | La tarjeta del sorteo trae la **jugada principal** (fijos y montos); debajo, la jugada recomendada con el estudio completo, convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; top 10, decena y terminal dominantes, eficiencia medida en vivo y detalle completo por método. |
+| **Jugada** (menú) | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
+| **Historial** | Resultados de hoy, historial por mes, **Guardadas** (cada predicción con el día que predice y su resultado) y extras (adivinanza, charada numérica y cadena de charada). |
+| **Reglas** | Se abre desde la barra de la tabla: alta y borrado de reglas de color (fijo completo, pareja 00…99, dígito, decena, terminal). |
+| **Predictor** | Motor de sugerencias para Florida (día y tarde) con resonancia cromática, radar temporal y transición día→tarde. |
+| **Ayuda** | Se abre desde el menú de tres puntos: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
+| **Laboratorio** | Se abre desde el menú de tres puntos: buscador de 40 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
+| **Notificaciones** | La campana de la barra superior reúne las alertas guardadas; se marcan leídas solas al abrir el panel. |
+| **Datos** | Se abre con el icono de nube de la barra: primero la aclaración de la actualización, después el estado de la base local. |
+
+Los turnos se leen **Día, Tarde y Noche** en toda la app. La data interna
+sigue usando `M`, `E` y `N`, así que los archivos y el scraping no cambian.
 
 Las dos vistas de tabla son las mismas de la versión de escritorio:
 
@@ -459,6 +462,11 @@ medianas), `EstadoFfg` y `EstadoDigito` (umbrales y colores).
 
 ### La jugada recomendada (el asesor)
 
+Dentro de la tarjeta del sorteo va la **jugada principal**: los fijos que pide
+la cuenta para el capital y la meta elegidos, cuánto va en cada uno y cuánto
+pagaría cada uno, con la probabilidad de llegar. Más abajo queda la tarjeta del
+asesor con el estudio completo y los campos de capital y meta.
+
 Arriba de la pestaña está el asistente: en vez de mirar una sola herramienta,
 **estudia con todas** y propone qué jugar y cuánto poner en cada fijo.
 
@@ -520,7 +528,7 @@ la app de referencia (Biblia FFG).
 
 **Cada método toma la secuencia de su propia columna**: los últimos valores
 separados por su paso y terminando un paso antes del sorteo objetivo. Con FL
-Midday y secuencia de 2, EH usa los dos últimos sorteos del turno, ARR los que
+día y secuencia de 2, EH usa los dos últimos sorteos del turno, ARR los que
 están a 14 y 7 sorteos, LI a 16 y 8, LD a 12 y 6, y EST los dos últimos de la
 línea completa del estado.
 
@@ -546,10 +554,10 @@ no adivina el próximo sorteo. Los números viven en
 `lib/logic/rendimiento_medido.dart` y los regenera el backtest.
 
 El motor se verificó contra los scripts Python del proyecto con la misma base:
-para FL Midday devuelve exactamente los mismos fijos, frecuencias y
+para FL día devuelve exactamente los mismos fijos, frecuencias y
 observaciones.
 
-La pantalla muestra arriba el **objetivo** («próximo Florida Midday», después del
+La pantalla muestra arriba el **objetivo** («próximo Florida · Día», para el
 último sorteo) y cuántos sorteos se usaron: todo el historial del turno y del
 estado, sin ventana de tiempo.
 
@@ -655,9 +663,12 @@ coherente cuando lo que se mide son días de distancia.
 - Cada tarjeta cierra con **qué salió en el objetivo** en esa aparición
   (`Objetivo: 23 · E 12/01/26`, o `Objetivo: vacío` si esa casilla no tenía
   sorteo). Es un dato histórico: no cambia la probabilidad del próximo sorteo.
-- El botón de compartir de la barra **exporta la lista de apariciones como
-  PNG** (`patron_GA_3.png`), una fila por aparición con sus fijos y el objetivo.
-  Se corta a las 120 más recientes para que la imagen se lea.
+- El botón de compartir de la barra **exporta la misma ventana como PNG**
+  (`patron_GA_3.png`): el dibujo arriba y una tarjeta por aparición con su
+  rejilla, todos los fijos y el objetivo. La imagen mide 720 puntos de ancho y
+  crece a lo alto; nada se sale del lienzo, porque cada rejilla se achica para
+  entrar y los textos largos se parten en líneas. Se incluyen las 20
+  apariciones más recientes de las encontradas, y si hay más se avisa al pie.
 
 El motor está en `lib/logic/patron_tabla.dart`, la ventana en
 `lib/ui/patron_resultados_page.dart` y la imagen en `lib/export/patron_png.dart`.

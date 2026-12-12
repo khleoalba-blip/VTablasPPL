@@ -65,7 +65,10 @@ Future<AppState> _pantalla(WidgetTester tester) async {
     MaterialApp(theme: construirTema(), home: HomeShell(state: estado)),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Jugada'));
+  // Jugada vive en el menú de herramientas, no en la barra de abajo.
+  await tester.tap(find.byTooltip('Herramientas'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Jugada').last);
   await tester.pumpAndSettle();
   return estado;
 }

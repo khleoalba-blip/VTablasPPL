@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants.dart';
+
 /// Iconos del proyecto original (carpeta `icons/`).
 class IconoEstado extends StatelessWidget {
   const IconoEstado(this.estado, {super.key, this.tamano = 26});
@@ -37,7 +39,7 @@ class IconoTurno extends StatelessWidget {
   Widget build(BuildContext context) {
     final archivo = _archivos[turno] ?? 'md';
     return Tooltip(
-      message: turno,
+      message: nombreTurno(turno),
       child: Image.asset(
         'assets/icons/$archivo.png',
         width: tamano,

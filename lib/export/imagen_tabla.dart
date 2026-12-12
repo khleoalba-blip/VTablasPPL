@@ -32,6 +32,9 @@ Future<ui.Image?> _cargarLogo() async {
   }
 }
 
+/// El logo del pie, para que otras imágenes usen la misma marca.
+Future<ui.Image?> logoExportacion() => _cargarLogo();
+
 /// Genera el PNG de una tabla.
 ///
 /// Todo se dibuja en píxeles de dispositivo (se multiplica por [escala] en

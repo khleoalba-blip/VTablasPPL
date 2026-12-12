@@ -8,7 +8,6 @@ import 'historial_page.dart';
 import 'jugada_page.dart';
 import 'laboratorio_page.dart';
 import 'prediccion_page.dart';
-import 'reglas_page.dart';
 import 'tabla_page.dart';
 import 'widgets/panel_alertas.dart';
 
@@ -22,7 +21,10 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const int _cantidadPaginas = 5;
+  /// Tabla, Análisis, Predicción e Historial. Jugada se abre desde el menú,
+  /// como las demás herramientas: la barra de abajo respira y los nombres no
+  /// se cortan.
+  static const int _cantidadPaginas = 4;
 
   int _indice = 0;
 
@@ -39,8 +41,6 @@ class _HomeShellState extends State<HomeShell> {
         return EstadisticasPage(state: widget.state);
       case 2:
         return PrediccionPage(state: widget.state);
-      case 3:
-        return JugadaPage(state: widget.state);
       default:
         return HistorialPage(state: widget.state);
     }
@@ -94,26 +94,36 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: <Widget>[
+              // Actualizar base vive en la barra, junto a la campana: es lo
+              // que se usa a diario y no merece dos toques.
+              IconButton(
+                tooltip: 'Actualizar base',
+                onPressed: () => _abrir(
+                  context,
+                  'Actualizar base',
+                  (_) => DatosPage(state: widget.state),
+                ),
+                icon: const Icon(Icons.cloud_sync_outlined),
+              ),
               CampanaAlertas(state: state),
-              // Antes habia cinco iconos aqui y el nombre de la app quedaba
-              // cortado. Las herramientas pasan a un menu; la campana sigue a
-              // la vista porque es informacion, no una herramienta.
+              // Las herramientas pasan a un menu con su icono; la campana sigue
+              // a la vista porque es informacion, no una herramienta.
               PopupMenuButton<String>(
                 tooltip: 'Herramientas',
                 icon: const Icon(Icons.more_vert),
                 onSelected: (valor) {
                   switch (valor) {
+                    case 'jugada':
+                      _abrir(
+                        context,
+                        'Jugada',
+                        (_) => JugadaPage(state: widget.state),
+                      );
                     case 'laboratorio':
                       _abrir(
                         context,
                         'Laboratorio',
                         (_) => LaboratorioPage(state: widget.state),
-                      );
-                    case 'reglas':
-                      _abrir(
-                        context,
-                        'Reglas de color',
-                        (_) => ReglasPage(state: widget.state),
                       );
                     case 'ayuda':
                       _abrir(
@@ -121,31 +131,12 @@ class _HomeShellState extends State<HomeShell> {
                         'Ayuda',
                         (_) => AyudaPage(state: widget.state),
                       );
-                    case 'datos':
-                      _abrir(
-                        context,
-                        'Actualizar base',
-                        (_) => DatosPage(state: widget.state),
-                      );
                   }
                 },
-                itemBuilder: (context) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                    value: 'laboratorio',
-                    child: Text('Laboratorio'),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'reglas',
-                    child: Text('Reglas de color'),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'ayuda',
-                    child: Text('Ayuda'),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'datos',
-                    child: Text('Actualizar base'),
-                  ),
+                itemBuilder: (context) => <PopupMenuEntry<String>>[
+                  _opcion('jugada', Icons.savings_outlined, 'Jugada'),
+                  _opcion('laboratorio', Icons.science_outlined, 'Laboratorio'),
+                  _opcion('ayuda', Icons.help_outline, 'Ayuda'),
                 ],
               ),
 ],
@@ -172,11 +163,6 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icon(Icons.auto_awesome_outlined),
                       selectedIcon: Icon(Icons.auto_awesome),
                       label: 'Predicción',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.savings_outlined),
-                      selectedIcon: Icon(Icons.savings),
-                      label: 'Jugada',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.history_outlined),
@@ -275,4 +261,18 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+/// Una entrada del menú de herramientas: icono a la izquierda y texto detrás.
+PopupMenuItem<String> _opcion(String valor, IconData icono, String texto) {
+  return PopupMenuItem<String>(
+    value: valor,
+    child: Row(
+      children: <Widget>[
+        Icon(icono, size: 19),
+        const SizedBox(width: 12),
+        Text(texto),
+      ],
+    ),
+  );
 }

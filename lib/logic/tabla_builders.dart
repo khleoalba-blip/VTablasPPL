@@ -82,7 +82,12 @@ TablaExportable construirCubabingo({
     const CeldaTabla(texto: 'T', fondo: _azulClaro, colorTexto: Color(0xFFFFFFFF), negrita: true),
     for (final _ in meses)
       for (final turno in turnos)
-        CeldaTabla(texto: turno, fondo: _azulClaro, colorTexto: const Color(0xFFFFFFFF), negrita: true),
+        CeldaTabla(
+          texto: nombreTurno(turno),
+          fondo: _azulClaro,
+          colorTexto: const Color(0xFFFFFFFF),
+          negrita: true,
+        ),
   ]);
 
   for (var dia = 1; dia <= 31; dia++) {
@@ -163,7 +168,7 @@ TablaExportable construirSensei({
     for (var i = 0; i < turnos.length; i++) ...<CeldaTabla>[
       if (i > 0) const CeldaTabla(borde: false),
       CeldaTabla(
-        texto: '$estado $anio · ${turnos[i]}',
+        texto: '$estado $anio · ${nombreTurno(turnos[i])}',
         span: 9,
         borde: false,
         negrita: true,

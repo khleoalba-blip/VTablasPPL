@@ -7,6 +7,7 @@ import '../export/imagen_tabla.dart';
 import '../logic/patron_tabla.dart';
 import '../state/app_state.dart';
 import 'patron_resultados_page.dart';
+import 'reglas_page.dart';
 import 'widgets/tabla_grid.dart';
 
 class TablaPage extends StatefulWidget {
@@ -50,6 +51,21 @@ class _TablaPageState extends State<TablaPage> {
       _seleccion.clear();
       _objetivo = null;
     }
+  }
+
+  /// Las reglas de color se editan desde la misma tabla: es donde se ven.
+  void _abrirReglas() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Reglas de color')),
+          body: AnimatedBuilder(
+            animation: state,
+            builder: (_, __) => ReglasPage(state: state),
+          ),
+        ),
+      ),
+    );
   }
 
   void _activarPatron() {
@@ -464,6 +480,12 @@ class _TablaPageState extends State<TablaPage> {
               ],
             ),
           ),
+          IconButton.filledTonal(
+            onPressed: _abrirReglas,
+            icon: const Icon(Icons.palette_outlined, size: 20),
+            tooltip: 'Reglas de color',
+          ),
+          const SizedBox(width: 6),
           IconButton.filledTonal(
             onPressed: _activarPatron,
             icon: const Icon(Icons.gesture, size: 20),

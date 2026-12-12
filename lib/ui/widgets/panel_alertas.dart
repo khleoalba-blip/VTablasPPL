@@ -87,27 +87,19 @@ class _PanelAlertas extends StatelessWidget {
                   style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    TextButton.icon(
-                      onPressed: lista.isEmpty
-                          ? null
-                          : () => state.marcarAlertasLeidas(),
-                      icon: const Icon(Icons.done_all, size: 17),
-                      label: const Text('Marcar leídas'),
+                // Se marcan leídas solas al abrir el panel: el botón sobraba.
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: lista.isEmpty
+                        ? null
+                        : () => _confirmarVaciar(context),
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                    label: const Text('Limpiar panel'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
                     ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: lista.isEmpty
-                          ? null
-                          : () => _confirmarVaciar(context),
-                      icon: const Icon(Icons.delete_sweep_outlined, size: 17),
-                      label: const Text('Limpiar panel'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFDC2626),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 4),
                 if (lista.isEmpty)

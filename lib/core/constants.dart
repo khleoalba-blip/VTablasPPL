@@ -7,7 +7,7 @@ library;
 const String kBaseUrl = 'https://www.lotterycorner.com';
 
 /// Versión visible en la app (debe coincidir con pubspec.yaml).
-const String kVersionApp = '1.14.0';
+const String kVersionApp = '1.15.0';
 
 const String kDesarrollador = 'Ing.YaeCk';
 
@@ -122,14 +122,16 @@ String nombreEstado(String estado) {
   }
 }
 
+/// Nombre visible del turno. La data interna sigue usando M, E y N: esto es
+/// solo lo que se lee en pantalla.
 String nombreTurno(String turno) {
   switch (turno) {
     case 'M':
-      return 'Midday';
+      return 'Día';
     case 'E':
-      return 'Evening';
+      return 'Tarde';
     case 'N':
-      return 'Night';
+      return 'Noche';
     default:
       return turno;
   }

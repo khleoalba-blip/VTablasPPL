@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../export/compartir.dart';
-import '../export/imagen_tabla.dart';
-import '../export/patron_png.dart';
+import '../export/patron_imagen.dart';
 import '../logic/color_engine.dart';
 import '../logic/patron_tabla.dart';
 import '../state/app_state.dart';
@@ -127,19 +126,20 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
 
   Future<void> _exportar() async {
     final mensajero = ScaffoldMessenger.of(context);
-    final tabla = tablaDePatron(
-      patron: widget.patron,
-      coincidencias: _coincidencias,
-      indices: widget.indices,
-      etiquetaFiltros: widget.filtros.etiquetas.join(' · '),
-    );
 
     mensajero.showSnackBar(const SnackBar(
       duration: Duration(seconds: 3),
       content: Text('Generando imagen…'),
     ));
     try {
-      final bytes = await renderizarTablaPng(tabla);
+      final bytes = await renderizarPatronPng(
+        patron: widget.patron,
+        coincidencias: _coincidencias,
+        indices: widget.indices,
+        filtros: widget.filtros,
+        colorDe: widget.state.colorDe,
+        sorteosBuscados: _sorteos,
+      );
       final nombre = 'patron_${widget.patron.estado}_'
           '${widget.patron.cantidad}.png';
       final archivo = await archivoTemporal(nombre, bytes);
@@ -162,7 +162,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     final desde = formatearOrden(patron.origen.first.orden);
     final hasta = formatearOrden(patron.origen.last.orden);
     final indice = widget.indices[patron.estado] ?? const <int, Map<String, String>>{};
-    final ventana = _ventanaDePatron(patron);
+    final ventana = ventanaDePatron(patron);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
@@ -188,7 +188,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
               ),
               _pastilla('${patron.cantidad} casillas'),
               const SizedBox(width: 6),
-              _pastilla(patron.estado),
+              _pastilla(nombreEstado(patron.estado)),
             ],
           ),
           const SizedBox(height: 10),
@@ -209,7 +209,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
           const SizedBox(height: 10),
           Text(
             'Dibujo original: $desde → $hasta · turnos '
-            '${patron.turnos.join(', ')}',
+            '${patron.turnos.map(nombreTurno).join(', ')}',
             style: const TextStyle(fontSize: 10.5, color: _gris),
           ),
           if (patron.objetivo != null) ...<Widget>[
@@ -217,7 +217,8 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             Text(
               'Objetivo: ${patron.objetivo!.fijo.isEmpty ? 'casilla vacía' : patron.objetivo!.fijo}'
               ' · ${formatearOrden(patron.objetivo!.orden)} '
-              '${patron.objetivo!.turno} (no entra en la comparación)',
+              '${nombreTurno(patron.objetivo!.turno)} '
+              '(no entra en la comparación)',
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
@@ -366,7 +367,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
   ) {
     final indice = widget.indices[coincidencia.estado] ??
         const <int, Map<String, String>>{};
-    final ventana = _ventanaDeCoincidencia(patron, coincidencia);
+    final ventana = ventanaDeCoincidencia(patron, coincidencia);
     final objetivo = coincidencia.objetivoTurno == null ||
             coincidencia.ordenObjetivo == null
         ? null
@@ -399,7 +400,8 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
                 ),
               ),
               const SizedBox(width: 6),
-              _pastilla(coincidencia.serie),
+              _pastilla('${nombreEstado(coincidencia.estado)} · '
+                  '${nombreTurno(coincidencia.turno)}'),
             ],
           ),
           const SizedBox(height: 6),
@@ -422,10 +424,11 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
                   child: Text(
                     coincidencia.objetivoFijo == null ||
                             coincidencia.objetivoFijo!.isEmpty
-                        ? 'Objetivo: vacío · ${coincidencia.objetivoTurno} '
+                        ? 'Objetivo: vacío · '
+                            '${nombreTurno(coincidencia.objetivoTurno!)} '
                             '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}'
                         : 'Objetivo: ${coincidencia.objetivoFijo} · '
-                            '${coincidencia.objetivoTurno} '
+                            '${nombreTurno(coincidencia.objetivoTurno!)} '
                             '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -443,38 +446,6 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
       ),
     );
   }
-}
-
-/// Domingo de la semana del primer día del dibujo menos una semana.
-(DateTime, int) _ventanaDePatron(PatronTabla patron) {
-  final primero = sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMin);
-  final ultimo = sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMax);
-  return _ventana(primero, ultimo, extra: 1);
-}
-
-/// La ventana de una aparición: una semana por encima y una por debajo.
-(DateTime, int) _ventanaDeCoincidencia(
-  PatronTabla patron,
-  CoincidenciaPatron coincidencia,
-) {
-  final base = fechaDeOrden(coincidencia.ordenAncla);
-  return _ventana(
-    sumarDias(base, patron.diasMin),
-    sumarDias(base, patron.diasMax),
-    extra: 1,
-  );
-}
-
-(DateTime, int) _ventana(DateTime primero, DateTime ultimo, {int extra = 1}) {
-  final domingo = DateTime(
-    primero.year,
-    primero.month,
-    primero.day - (primero.weekday % 7),
-  );
-  final inicio = sumarDias(domingo, -7 * extra);
-  final fin = sumarDias(ultimo, 7 * extra);
-  final semanas = (diasEntre(inicio, fin) ~/ 7) + 1;
-  return (inicio, semanas);
 }
 
 /// El dibujo dentro de su marco de semanas: una fila por semana y siete
@@ -532,7 +503,7 @@ class RejillaPatron extends StatelessWidget {
                 SizedBox(
                   width: lado * 7,
                   child: Text(
-                    turnos[i],
+                    nombreTurno(turnos[i]),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 9,

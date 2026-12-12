@@ -99,8 +99,8 @@ void main() {
     expect(find.text('Historial por mes'), findsOneWidget);
     expect(find.text('12 sorteos'), findsOneWidget);
 
-    // Predicciones (vacío)
-    await tester.tap(find.text('Predicciones'));
+    // Guardadas (vacío)
+    await tester.tap(find.text('Guardadas'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Todavía no has guardado'), findsOneWidget);
 

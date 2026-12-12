@@ -75,6 +75,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // La jugada principal vive en la tarjeta de la predicción, arriba.
+    expect(find.text('Jugada principal'), findsOneWidget);
+
+    // La tarjeta del asesor, con los campos, queda más abajo.
+    await tester.dragUntilVisible(
+      find.text('Jugada recomendada'),
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Jugada recomendada'), findsOneWidget);
     expect(find.text('Fijos con más coincidencias'), findsOneWidget);
     expect(find.textContaining('El asesor cruza'), findsOneWidget);
@@ -96,6 +106,12 @@ void main() {
     expect(find.textContaining('ya llegaste a la meta'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(1), '2500');
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.textContaining('La cuenta pide'),
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('La cuenta pide'), findsOneWidget);
   });
