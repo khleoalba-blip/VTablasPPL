@@ -93,13 +93,14 @@ TablaExportable construirCubabingo({
       for (final turno in turnos) {
         final fijo = celdas['$dia-$mes-$turno'];
         final color = fijo == null ? null : colorDe(fijo);
+        // La clave va aunque no haya sorteo: esa casilla puede ser el
+        // objetivo de una búsqueda de patrones.
+        final existe = DateTime(anio, mes, dia).day == dia;
         fila.add(
           CeldaTabla(
             texto: fijo ?? '',
             fondo: color,
-            clave: fijo == null
-                ? null
-                : '${anio * 10000 + mes * 100 + dia}|$turno',
+            clave: existe ? '${anio * 10000 + mes * 100 + dia}|$turno' : null,
             colorTexto: color == null
                 ? null
                 : (ColorEngine.esClaro(color)
@@ -211,8 +212,13 @@ TablaExportable construirSensei({
         final delDia = porFecha[_clave(dia)];
         final String? fijo =
             enRango && delDia != null ? delDia[turnos[i]] : null;
+        final claveDia = '${dia.year * 10000 + dia.month * 100 + dia.day}|'
+            '${turnos[i]}';
         if (fijo == null) {
-          fila.add(CeldaTabla(texto: enRango && dia.day == 1 ? '${dia.day}°' : ''));
+          fila.add(CeldaTabla(
+            texto: enRango && dia.day == 1 ? '${dia.day}°' : '',
+            clave: claveDia,
+          ));
           continue;
         }
         final color = colorDe(fijo);
@@ -220,8 +226,7 @@ TablaExportable construirSensei({
           CeldaTabla(
             texto: dia.day == 1 ? '$fijo°' : fijo,
             fondo: color,
-            clave: '${dia.year * 10000 + dia.month * 100 + dia.day}|'
-                '${turnos[i]}',
+            clave: claveDia,
             colorTexto: color == null
                 ? null
                 : (ColorEngine.esClaro(color)

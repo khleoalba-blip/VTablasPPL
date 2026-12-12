@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../export/compartir.dart';
+import '../export/imagen_tabla.dart';
+import '../export/patron_png.dart';
+import '../logic/color_engine.dart';
 import '../logic/patron_tabla.dart';
 import '../state/app_state.dart';
 
@@ -9,25 +13,27 @@ const Color _tinta = Color(0xFF0F172A);
 const Color _gris = Color(0xFF64748B);
 const Color _borde = Color(0xFFE2E8F0);
 const Color _fondoSuave = Color(0xFFF8FAFC);
+const Color _ambar = Color(0xFFB45309);
+const Color _ambarClaro = Color(0xFFFFF7E6);
 
 /// Ventana de resultados del patrón: arriba el dibujo, abajo sus apariciones
 /// de la más nueva a la más vieja.
 ///
-/// En cada aparición solo llevan color las casillas del patrón; el resto queda
-/// en blanco para que la forma se lea de un vistazo.
+/// En cada aparición se ven los fijos de toda la ventana —las casillas del
+/// patrón con su color y el resto en blanco— y lo que salió en el objetivo.
 class PatronResultadosPage extends StatefulWidget {
   const PatronResultadosPage({
     super.key,
     required this.state,
     required this.patron,
-    this.indice,
+    required this.indices,
+    this.filtros = FiltrosPatron.nada,
   });
 
   final AppState state;
   final PatronTabla patron;
-
-  /// Serie ya indexada, si quien abre la página la tiene.
-  final Map<int, Map<String, String>>? indice;
+  final Map<String, Map<int, Map<String, String>>> indices;
+  final FiltrosPatron filtros;
 
   @override
   State<PatronResultadosPage> createState() => _PatronResultadosPageState();
@@ -47,9 +53,9 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     final estado = widget.patron.estado;
     _sorteos = widget.state.datos.where((s) => s.state == estado).length;
     _coincidencias = buscarPatron(
-      datos: widget.state.datos,
+      indices: widget.indices,
       patron: widget.patron,
-      indice: widget.indice,
+      filtros: widget.filtros,
     );
   }
 
@@ -63,6 +69,14 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
         title: const Text('Patrón encontrado'),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
+        foregroundColor: _tinta,
+        actions: <Widget>[
+          IconButton(
+            onPressed: _exportar,
+            icon: const Icon(Icons.ios_share, size: 20),
+            tooltip: 'Exportar PNG',
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
@@ -109,11 +123,46 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     );
   }
 
+  // --- exportación ---------------------------------------------------------
+
+  Future<void> _exportar() async {
+    final mensajero = ScaffoldMessenger.of(context);
+    final tabla = tablaDePatron(
+      patron: widget.patron,
+      coincidencias: _coincidencias,
+      indices: widget.indices,
+      etiquetaFiltros: widget.filtros.etiquetas.join(' · '),
+    );
+
+    mensajero.showSnackBar(const SnackBar(
+      duration: Duration(seconds: 3),
+      content: Text('Generando imagen…'),
+    ));
+    try {
+      final bytes = await renderizarTablaPng(tabla);
+      final nombre = 'patron_${widget.patron.estado}_'
+          '${widget.patron.cantidad}.png';
+      final archivo = await archivoTemporal(nombre, bytes);
+      await compartirArchivo(
+        archivo,
+        texto: 'Patrón ${nombreEstado(widget.patron.estado)} · '
+            '${_coincidencias.length} apariciones',
+      );
+    } catch (error) {
+      mensajero.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text('No se pudo generar la imagen: $error'),
+      ));
+    }
+  }
+
   // --- cabecera ------------------------------------------------------------
 
   Widget _cabecera(PatronTabla patron) {
     final desde = formatearOrden(patron.origen.first.orden);
     final hasta = formatearOrden(patron.origen.last.orden);
+    final indice = widget.indices[patron.estado] ?? const <int, Map<String, String>>{};
+    final ventana = _ventanaDePatron(patron);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
@@ -143,16 +192,55 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             ],
           ),
           const SizedBox(height: 10),
-          VistaPatron(
-            patron: patron,
-            ancla: patron.origen.first.orden,
+          RejillaPatron(
+            indice: indice,
+            domingo: ventana.$1,
+            semanas: ventana.$2,
+            turnos: patron.turnos,
+            claves: <String>{
+              for (final celda in patron.origen)
+                '${celda.orden}|${celda.turno}',
+            },
+            objetivo: patron.objetivo == null
+                ? null
+                : '${patron.objetivo!.orden}|${patron.objetivo!.turno}',
             colorDe: widget.state.colorDe,
           ),
           const SizedBox(height: 10),
           Text(
-            'Dibujo original: $desde → $hasta · turnos ${patron.turnos.join(', ')}',
+            'Dibujo original: $desde → $hasta · turnos '
+            '${patron.turnos.join(', ')}',
             style: const TextStyle(fontSize: 10.5, color: _gris),
           ),
+          if (patron.objetivo != null) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              'Objetivo: ${patron.objetivo!.fijo.isEmpty ? 'casilla vacía' : patron.objetivo!.fijo}'
+              ' · ${formatearOrden(patron.objetivo!.orden)} '
+              '${patron.objetivo!.turno} (no entra en la comparación)',
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: _ambar,
+              ),
+            ),
+          ],
+          const SizedBox(height: 3),
+          Text(
+            widget.filtros.resumen,
+            style: const TextStyle(fontSize: 10.5, height: 1.35, color: _gris),
+          ),
+          if (widget.filtros.activo) ...<Widget>[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final etiqueta in widget.filtros.etiquetas)
+                  _pastilla(etiqueta),
+              ],
+            ),
+          ],
           const SizedBox(height: 3),
           const Text(
             'Se busca por la distancia entre las casillas: no exige caer en el '
@@ -186,7 +274,9 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
               ),
               const SizedBox(width: 8),
               Text(
-                'en $_sorteos sorteos',
+                widget.filtros.global
+                    ? 'en ${widget.indices.values.fold<int>(0, (a, m) => a + m.length)} días'
+                    : 'en $_sorteos sorteos',
                 style: const TextStyle(fontSize: 11, color: _gris),
               ),
             ],
@@ -259,7 +349,8 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             ),
             SizedBox(height: 4),
             Text(
-              'Probá con menos casillas o con otra lotería.',
+              'Probá con menos casillas, con filtros más flexibles o con otra '
+              'lotería.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: _gris),
             ),
@@ -273,7 +364,13 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     PatronTabla patron,
     CoincidenciaPatron coincidencia,
   ) {
-    final siguiente = coincidencia.siguienteFijo;
+    final indice = widget.indices[coincidencia.estado] ??
+        const <int, Map<String, String>>{};
+    final ventana = _ventanaDeCoincidencia(patron, coincidencia);
+    final objetivo = coincidencia.objetivoTurno == null ||
+            coincidencia.ordenObjetivo == null
+        ? null
+        : '${coincidencia.ordenObjetivo}|${coincidencia.objetivoTurno}';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -301,27 +398,42 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
+              _pastilla(coincidencia.serie),
             ],
           ),
           const SizedBox(height: 6),
-          VistaPatron(
-            patron: patron,
-            ancla: coincidencia.ordenAncla,
+          RejillaPatron(
+            indice: indice,
+            domingo: ventana.$1,
+            semanas: ventana.$2,
+            turnos: coincidencia.turnos,
+            claves: coincidencia.claves,
+            objetivo: objetivo,
             colorDe: widget.state.colorDe,
           ),
-          if (siguiente != null && coincidencia.siguienteOrden != null) ...<Widget>[
+          if (coincidencia.objetivoTurno != null) ...<Widget>[
             const SizedBox(height: 6),
             Row(
               children: <Widget>[
-                const Icon(Icons.east, size: 11, color: _gris),
+                const Icon(Icons.my_location, size: 11, color: _ambar),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Después: $siguiente · ${coincidencia.siguienteTurno} '
-                    '${formatearOrden(coincidencia.siguienteOrden!)}',
+                    coincidencia.objetivoFijo == null ||
+                            coincidencia.objetivoFijo!.isEmpty
+                        ? 'Objetivo: vacío · ${coincidencia.objetivoTurno} '
+                            '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}'
+                        : 'Objetivo: ${coincidencia.objetivoFijo} · '
+                            '${coincidencia.objetivoTurno} '
+                            '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: _gris),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: _ambar,
+                    ),
                   ),
                 ),
               ],
@@ -333,47 +445,66 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
   }
 }
 
+/// Domingo de la semana del primer día del dibujo menos una semana.
+(DateTime, int) _ventanaDePatron(PatronTabla patron) {
+  final primero = sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMin);
+  final ultimo = sumarDias(fechaDeOrden(patron.origen.first.orden), patron.diasMax);
+  return _ventana(primero, ultimo, extra: 1);
+}
+
+/// La ventana de una aparición: una semana por encima y una por debajo.
+(DateTime, int) _ventanaDeCoincidencia(
+  PatronTabla patron,
+  CoincidenciaPatron coincidencia,
+) {
+  final base = fechaDeOrden(coincidencia.ordenAncla);
+  return _ventana(
+    sumarDias(base, patron.diasMin),
+    sumarDias(base, patron.diasMax),
+    extra: 1,
+  );
+}
+
+(DateTime, int) _ventana(DateTime primero, DateTime ultimo, {int extra = 1}) {
+  final domingo = DateTime(
+    primero.year,
+    primero.month,
+    primero.day - (primero.weekday % 7),
+  );
+  final inicio = sumarDias(domingo, -7 * extra);
+  final fin = sumarDias(ultimo, 7 * extra);
+  final semanas = (diasEntre(inicio, fin) ~/ 7) + 1;
+  return (inicio, semanas);
+}
+
 /// El dibujo dentro de su marco de semanas: una fila por semana y siete
-/// columnas por turno.
+/// columnas por turno, con todos los fijos de la ventana.
 ///
-/// Solo las casillas del patrón llevan color; el resto queda en blanco con un
-/// borde tenue. Si el patrón abarca muchas semanas se muestra una lista de
-/// casillas, porque una rejilla de veinte filas no se lee.
-class VistaPatron extends StatelessWidget {
-  const VistaPatron({
+/// Solo las casillas del patrón llevan color; el objetivo se marca en ámbar y
+/// el resto queda en blanco.
+class RejillaPatron extends StatelessWidget {
+  const RejillaPatron({
     super.key,
-    required this.patron,
-    required this.ancla,
+    required this.indice,
+    required this.domingo,
+    required this.semanas,
+    required this.turnos,
+    required this.claves,
     required this.colorDe,
+    this.objetivo,
   });
 
-  final PatronTabla patron;
-
-  /// Fecha de la casilla ancla del patrón.
-  final int ancla;
+  final Map<int, Map<String, String>> indice;
+  final DateTime domingo;
+  final int semanas;
+  final List<String> turnos;
+  final Set<String> claves;
   final Color? Function(String) colorDe;
+  final String? objetivo;
 
   @override
   Widget build(BuildContext context) {
-    final fechas = <String, (String, Color?)>{};
-    for (final celda in patron.celdas) {
-      final orden = ordenDeFecha(sumarDias(fechaDeOrden(ancla), celda.dias));
-      fechas['$orden-${celda.turno}'] = (celda.fijo, colorDe(celda.fijo));
-    }
-
-    final inicio = sumarDias(fechaDeOrden(ancla), patron.diasMin);
-    // Domingo de la semana del primer día del dibujo.
-    final domingo = DateTime(
-      inicio.year,
-      inicio.month,
-      inicio.day - (inicio.weekday % 7),
-    );
-    final ultimo = sumarDias(fechaDeOrden(ancla), patron.diasMax);
-    final semanas = (diasEntre(domingo, ultimo) ~/ 7) + 1;
-
-    if (semanas > 6) return _listaCasillas(fechas);
-
-    final turnos = patron.turnos;
+    if (semanas > 10) return _listaCasillas();
 
     return LayoutBuilder(
       builder: (context, limites) {
@@ -437,8 +568,8 @@ class VistaPatron extends StatelessWidget {
                   if (t > 0) const SizedBox(width: 8),
                   for (var d = 0; d < 7; d++)
                     _casilla(
-                      fechas['${ordenDeFecha(sumarDias(domingoFila, d))}-'
-                          '${turnos[t]}'],
+                      sumarDias(domingoFila, d),
+                      turnos[t],
                       lado,
                       alto,
                       fuente,
@@ -459,74 +590,67 @@ class VistaPatron extends StatelessWidget {
   }
 
   Widget _casilla(
-    (String, Color?)? dato,
+    DateTime fecha,
+    String turno,
     double lado,
     double alto,
     double fuente,
   ) {
-    final esPatron = dato != null;
-    final fondo = dato?.$2 ?? Colors.white;
+    final orden = ordenDeFecha(fecha);
+    final clave = '$orden|$turno';
+    final fijo = indice[orden]?[turno];
+    final esPatron = claves.contains(clave);
+    final esObjetivo = clave == objetivo;
+    final colorRegla = fijo == null ? null : colorDe(fijo);
+
+    final fondo = esPatron
+        ? (colorRegla ?? const Color(0xFFEFF6FF))
+        : (esObjetivo ? _ambarClaro : Colors.white);
+    final borde = esObjetivo
+        ? const Border.fromBorderSide(
+            BorderSide(color: Color(0xFFF59E0B), width: 1.6),
+          )
+        : (esPatron
+            ? const Border.fromBorderSide(
+                BorderSide(color: _acento, width: 1.3),
+              )
+            : const Border.fromBorderSide(
+                BorderSide(color: Color(0xFFEDF2F7), width: 0.6),
+              ));
+
+    Color texto;
+    if (esPatron) {
+      texto = ColorEngine.esClaro(fondo)
+          ? const Color(0xFF111111)
+          : Colors.white;
+    } else if (esObjetivo) {
+      texto = _ambar;
+    } else {
+      texto = _gris;
+    }
 
     return Container(
       width: lado,
       height: alto,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: esPatron ? fondo : Colors.white,
-        border: esPatron
-            ? Border.all(color: _acento, width: 1.3)
-            : Border.all(color: const Color(0xFFE8EDF3), width: 0.5),
-      ),
-      child: esPatron
-          ? Text(
-              dato.$1,
+      decoration: BoxDecoration(color: fondo, border: borde),
+      child: (fijo == null || fijo.isEmpty)
+          ? null
+          : Text(
+              fijo,
               style: TextStyle(
                 fontSize: fuente,
-                fontWeight: FontWeight.w700,
-                color: fondo.computeLuminance() > 0.6
-                    ? const Color(0xFF111111)
-                    : Colors.white,
+                fontWeight:
+                    esPatron || esObjetivo ? FontWeight.w700 : FontWeight.w500,
+                color: texto,
               ),
-            )
-          : null,
+            ),
     );
   }
 
   /// Para dibujos que abarcan muchas semanas: una línea por casilla.
-  Widget _listaCasillas(Map<String, (String, Color?)> fechas) {
-    final celdas = patron.celdas.toList()
-      ..sort((a, b) {
-        final porDia = a.dias.compareTo(b.dias);
-        return porDia != 0
-            ? porDia
-            : ordenDeTurno(patron.estado, a.turno)
-                .compareTo(ordenDeTurno(patron.estado, b.turno));
-      });
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: <Widget>[
-        for (final celda in celdas)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            decoration: BoxDecoration(
-              color: fechas['${ordenDeFecha(sumarDias(fechaDeOrden(ancla), celda.dias))}-${celda.turno}']
-                      ?.$2 ??
-                  Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: _acento, width: 1.2),
-            ),
-            child: Text(
-              '${celda.fijo} · ${celda.turno} +${celda.dias}d',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF111111),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget _listaCasillas() => const Text(
+        'El dibujo abarca demasiadas semanas para mostrarlo como rejilla.',
+        style: TextStyle(fontSize: 10.5, color: _gris),
+      );
 }

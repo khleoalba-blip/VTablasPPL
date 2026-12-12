@@ -99,17 +99,13 @@ Future<AppState> _montar(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('se activa el modo patrón y se eligen casillas', (tester) async {
+  testWidgets('modo patrón: casillas, objetivo y ventana de búsqueda',
+      (tester) async {
     await _montar(tester);
 
-    expect(find.byTooltip('Buscar patrón'), findsOneWidget);
     await tester.tap(find.byTooltip('Buscar patrón'));
     await tester.pumpAndSettle();
-
     expect(find.textContaining('Patrón · 0 casillas'), findsOneWidget);
-    expect(find.text('Buscar'), findsOneWidget);
-
-    // La tabla no cambió: sigue en su sitio, con las mismas casillas.
     expect(find.byType(TablaGrid), findsOneWidget);
 
     for (final clave in <String>['20260105|M', '20260107|E']) {
@@ -120,35 +116,47 @@ void main() {
       await tester.tap(celda);
       await tester.pumpAndSettle();
     }
-
     expect(find.textContaining('Patrón · 2 casillas'), findsOneWidget);
 
-    // Al tocar de nuevo la misma casilla se deselecciona.
-    final otraVez = find.byKey(const ValueKey<String>('patron-20260105|M'));
-    await tester.ensureVisible(otraVez);
+    // Pulsación larga: marca el objetivo, con fijo o sin él.
+    final objetivo = find.byKey(const ValueKey<String>('patron-20260111|E'));
+    await tester.ensureVisible(objetivo);
     await tester.pumpAndSettle();
-    await tester.tap(otraVez);
+    await tester.longPress(objetivo);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Patrón · 1 casilla'), findsOneWidget);
+    expect(find.textContaining('Objetivo:'), findsOneWidget);
 
-    // Salir vuelve a la barra normal.
-    await tester.tap(find.byTooltip('Salir del modo patrón'));
+    // Buscar abre la hoja con los filtros y los dos caminos.
+    await tester.tap(find.widgetWithText(FilledButton, 'Buscar'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Buscar patrón'), findsOneWidget);
-    expect(find.textContaining('Patrón ·'), findsNothing);
+    expect(find.text('Buscar el patrón'), findsOneWidget);
+    expect(find.text('Rotativo'), findsOneWidget);
+    expect(find.text('Búsqueda global'), findsOneWidget);
+
+    final boton = find.widgetWithText(OutlinedButton, 'Buscar');
+    await tester.ensureVisible(boton);
+    await tester.pumpAndSettle();
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Patrón dibujado'), findsOneWidget);
+    expect(find.textContaining('Objetivo:'), findsWidgets);
   });
 
-  testWidgets('la ventana de resultados muestra el patrón y sus apariciones',
+  testWidgets('la ventana muestra el patrón, los fijos del marco y el objetivo',
       (tester) async {
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final datos = _serie();
+    _poner(datos, DateTime(2026, 1, 4), 'M', '88'); // vecino de arriba
     _poner(datos, DateTime(2026, 1, 5), 'M', '91');
     _poner(datos, DateTime(2026, 1, 7), 'E', '92');
+    _poner(datos, DateTime(2026, 1, 9), 'E', '77'); // objetivo
     _poner(datos, DateTime(2026, 2, 10), 'M', '91');
     _poner(datos, DateTime(2026, 2, 12), 'E', '92');
+    _poner(datos, DateTime(2026, 2, 14), 'E', '33');
 
     final estado = AppState(_RepoFalso(datos));
     await estado.init();
@@ -159,12 +167,17 @@ void main() {
         const CeldaOrigen(orden: 20260105, turno: 'M', fijo: '91'),
         const CeldaOrigen(orden: 20260107, turno: 'E', fijo: '92'),
       ],
+      objetivo: const CeldaOrigen(orden: 20260109, turno: 'E', fijo: '77'),
     )!;
 
     await tester.pumpWidget(
       MaterialApp(
         theme: construirTema(),
-        home: PatronResultadosPage(state: estado, patron: patron),
+        home: PatronResultadosPage(
+          state: estado,
+          patron: patron,
+          indices: indicesDe(datos),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -175,10 +188,11 @@ void main() {
     expect(find.text('2 apariciones'), findsOneWidget);
     expect(find.textContaining('10/02/26'), findsWidgets);
     expect(find.textContaining('05/01/26'), findsWidgets);
-    expect(find.textContaining('Después:'), findsWidgets);
-    // Solo las casillas del patrón llevan valor.
-    expect(find.text('91'), findsWidgets);
-    expect(find.text('92'), findsWidgets);
+    // El objetivo se lee en cada aparición, y cambia.
+    expect(find.textContaining('Objetivo: 77'), findsWidgets);
+    expect(find.textContaining('Objetivo: 33'), findsWidgets);
+    // Los fijos del marco también se ven, no solo los del patrón.
+    expect(find.text('88'), findsWidgets);
   });
 
   testWidgets('sin apariciones avisa con claridad', (tester) async {
@@ -204,7 +218,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: construirTema(),
-        home: PatronResultadosPage(state: estado, patron: patron),
+        home: PatronResultadosPage(
+          state: estado,
+          patron: patron,
+          indices: indicesDe(datos),
+        ),
       ),
     );
     await tester.pumpAndSettle();

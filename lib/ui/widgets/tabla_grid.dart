@@ -18,14 +18,21 @@ class TablaGrid extends StatefulWidget {
     required this.zoom,
     this.modoPatron = false,
     this.seleccion = const <String>{},
+    this.objetivo,
     this.onCelda,
+    this.onCeldaLarga,
   });
 
   final TablaExportable tabla;
   final double zoom;
   final bool modoPatron;
   final Set<String> seleccion;
+
+  /// Casilla marcada como objetivo (`aaaammdd|turno`).
+  final String? objetivo;
+
   final ValueChanged<String>? onCelda;
+  final ValueChanged<String>? onCeldaLarga;
 
   @override
   State<TablaGrid> createState() => _TablaGridState();
@@ -113,6 +120,7 @@ class _TablaGridState extends State<TablaGrid> {
         firma.write('.');
       } else {
         firma.write(widget.seleccion.contains(clave) ? 's$clave' : 'n$clave');
+        if (clave == widget.objetivo) firma.write('o');
       }
     }
     final texto = firma.toString();
@@ -147,22 +155,24 @@ class _TablaGridState extends State<TablaGrid> {
   Widget _celda(CeldaTabla celda, double ancho, double alto) {
     final clave = celda.clave;
     final elegida = clave != null && widget.seleccion.contains(clave);
+    final esObjetivo = clave != null && clave == widget.objetivo;
     final tocable = widget.modoPatron && clave != null;
 
     // Las casillas que son un sorteo se reusan entre rebuilds; las etiquetas
     // se reconstruyen, que son pocas.
     if (clave != null) {
-      final llave = '$clave|${elegida ? 1 : 0}|${tocable ? 1 : 0}|'
-          '${celda.fondo?.toARGB32() ?? 0}|${celda.texto}|'
-          '${celda.negrita ? 1 : 0}';
+      final llave = '$clave|${elegida ? 1 : 0}|${esObjetivo ? 1 : 0}|'
+          '${tocable ? 1 : 0}|${celda.fondo?.toARGB32() ?? 0}|'
+          '${celda.texto}|${celda.negrita ? 1 : 0}';
       final guardada = _memo[llave];
       if (guardada != null) return guardada;
-      final construida = _construir(celda, ancho, alto, elegida, tocable);
+      final construida =
+          _construir(celda, ancho, alto, elegida, esObjetivo, tocable);
       _memo[llave] = construida;
       return construida;
     }
 
-    return _construir(celda, ancho, alto, elegida, tocable);
+    return _construir(celda, ancho, alto, elegida, esObjetivo, tocable);
   }
 
   Widget _construir(
@@ -170,6 +180,7 @@ class _TablaGridState extends State<TablaGrid> {
     double ancho,
     double alto,
     bool elegida,
+    bool esObjetivo,
     bool tocable,
   ) {
     final fondo = celda.fondo ?? Colors.white;
@@ -177,18 +188,27 @@ class _TablaGridState extends State<TablaGrid> {
         (ColorEngine.esClaro(fondo) ? const Color(0xFF111111) : Colors.white);
     final clave = celda.clave;
 
+    // Sobre un fondo oscuro el azul no se ve: el indicador se pinta claro.
+    final anillo = esObjetivo
+        ? const Color(0xFFF59E0B)
+        : (fondo.computeLuminance() < 0.45
+            ? const Color(0xFF7DD3FC)
+            : const Color(0xFF0E63C4));
+
+    Border? borde;
+    if (esObjetivo) {
+      borde = Border.all(color: anillo, width: 2.4);
+    } else if (elegida) {
+      borde = Border.all(color: anillo, width: 2.2);
+    } else if (celda.borde) {
+      borde = Border.all(color: const Color(0xFF2B2B2B), width: 0.6);
+    }
+
     final caja = Container(
       width: ancho,
       height: alto,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fondo,
-        border: elegida
-            ? Border.all(color: const Color(0xFF0E63C4), width: 2.2)
-            : (celda.borde
-                ? Border.all(color: const Color(0xFF2B2B2B), width: 0.6)
-                : null),
-      ),
+      decoration: BoxDecoration(color: fondo, border: borde),
       child: celda.texto.isEmpty
           ? null
           : Padding(
@@ -216,18 +236,32 @@ class _TablaGridState extends State<TablaGrid> {
       key: ValueKey<String>('patron-$clave'),
       behavior: HitTestBehavior.opaque,
       onTap: () => widget.onCelda?.call(clave),
+      onLongPress: () => widget.onCeldaLarga?.call(clave),
       child: Stack(
         children: <Widget>[
           caja,
-          if (elegida)
+          if (esObjetivo)
+            Positioned(
+              top: 1,
+              right: 1,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF59E0B),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            )
+          else if (elegida)
             Positioned(
               top: 1,
               right: 1,
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF0E63C4),
+                decoration: BoxDecoration(
+                  color: anillo,
                   shape: BoxShape.circle,
                 ),
               ),

@@ -4,6 +4,10 @@
 /// casillas elegidas. Si dibujás un fijo en M y otro dos días después en E, el
 /// patrón es «M en el día 0, E en el día +2», y eso se busca en cualquier
 /// semana de cualquier año: no importa que el original haya caído lunes.
+///
+/// Además de las casillas del dibujo se puede marcar un **objetivo**: una
+/// casilla, vacía o no, cuya suerte se quiere ver en cada aparición. El
+/// objetivo no participa de la comparación, solo se lee.
 library;
 
 import '../core/constants.dart';
@@ -37,36 +41,132 @@ class CeldaPatron {
   final String fijo;
 }
 
+/// Qué se le exige a cada casilla al comparar.
+///
+/// Los filtros se pueden combinar; la pantalla se encarga de no ofrecer los que
+/// se pisan entre sí (decena con terminal, global sin turno, etc.).
+class FiltrosPatron {
+  const FiltrosPatron({
+    this.rotativo = false,
+    this.decena = false,
+    this.terminal = false,
+    this.parejas = false,
+    this.sinTurno = false,
+    this.global = false,
+    this.semana = false,
+    this.diaMes = false,
+  });
+
+  /// Los mismos fijos, sin importar en qué casilla del dibujo caen.
+  final bool rotativo;
+
+  /// Compara solo la decena del fijo.
+  final bool decena;
+
+  /// Compara solo la terminal del fijo.
+  final bool terminal;
+
+  /// Si el fijo dibujado es una pareja, cualquier pareja vale.
+  final bool parejas;
+
+  /// Busca el dibujo también en los otros turnos de la misma lotería.
+  final bool sinTurno;
+
+  /// Busca en las tres loterías y en todos los turnos.
+  final bool global;
+
+  /// Exige el mismo día de la semana que el dibujo original.
+  final bool semana;
+
+  /// Exige el mismo día del mes que el dibujo original.
+  final bool diaMes;
+
+  static const FiltrosPatron nada = FiltrosPatron();
+
+  bool get activo =>
+      rotativo || decena || terminal || parejas || sinTurno || global ||
+      semana || diaMes;
+
+  int get cantidad => <bool>[
+        rotativo,
+        decena,
+        terminal,
+        parejas,
+        sinTurno || global,
+        semana,
+        diaMes,
+      ].where((v) => v).length;
+
+  List<String> get etiquetas => <String>[
+        if (rotativo) 'Rotativo',
+        if (decena) 'Decena',
+        if (terminal) 'Terminal',
+        if (parejas) 'Parejas',
+        if (sinTurno && !global) 'Sin turno',
+        if (global) 'Global',
+        if (semana) 'Misma semana',
+        if (diaMes) 'Mismo día del mes',
+      ];
+
+  /// Cómo compara un fijo con la referencia del dibujo, en una línea.
+  String get resumen {
+    if (!activo) return 'Los mismos fijos en las mismas posiciones.';
+    final partes = <String>[];
+    if (global) {
+      partes.add('busca en las tres loterías y todos los turnos');
+    } else if (sinTurno) {
+      partes.add('busca en todos los turnos de la lotería');
+    }
+    if (parejas) partes.add('una pareja vale por cualquier pareja');
+    if (decena) partes.add('compara solo la decena');
+    if (terminal) partes.add('compara solo la terminal');
+    if (rotativo) partes.add('los fijos pueden caer en otra casilla');
+    if (semana) partes.add('el ancla cae el mismo día de la semana');
+    if (diaMes) partes.add('el ancla cae el mismo día del mes');
+    final texto = partes.join('; ');
+    return '${texto[0].toUpperCase()}${texto.substring(1)}.';
+  }
+}
+
 /// Una aparición del patrón en el historial.
 class CoincidenciaPatron {
   const CoincidenciaPatron({
+    required this.estado,
+    required this.turno,
     required this.ordenAncla,
-    required this.turnoAncla,
     required this.ordenHasta,
-    this.siguienteOrden,
-    this.siguienteFijo,
-    this.siguienteTurno,
+    required this.turnos,
+    required this.claves,
+    this.ordenObjetivo,
+    this.objetivoTurno,
+    this.objetivoFijo,
   });
 
-  /// Fecha de la casilla que sirve de ancla.
-  final int ordenAncla;
-  final String turnoAncla;
+  /// La serie donde apareció (importa con los filtros sin turno y global).
+  final String estado;
+  final String turno;
 
-  /// Fecha de la última casilla del patrón.
+  final int ordenAncla;
   final int ordenHasta;
 
-  /// Qué salió después, en el mismo turno de la última casilla.
-  final int? siguienteOrden;
-  final String? siguienteFijo;
-  final String? siguienteTurno;
+  /// Turnos que hay que dibujar en la rejilla de esta aparición.
+  final List<String> turnos;
 
-  /// Etiqueta corta: `12/11/26 · M`.
-  String get etiqueta => '${formatearOrden(ordenAncla)} · $turnoAncla';
+  /// Posiciones del patrón: `aaaammdd|turno`.
+  final Set<String> claves;
+
+  final int? ordenObjetivo;
+  final String? objetivoTurno;
+
+  /// Lo que salió en la casilla objetivo. Nulo cuando quedó vacía.
+  final String? objetivoFijo;
 
   String get rango {
-    if (ordenHasta == ordenAncla) return etiqueta;
+    if (ordenHasta == ordenAncla) return formatearOrden(ordenAncla);
     return '${formatearOrden(ordenAncla)} → ${formatearOrden(ordenHasta)}';
   }
+
+  String get serie => '$estado · $turno';
 }
 
 /// El patrón listo para buscar.
@@ -75,6 +175,7 @@ class PatronTabla {
     required this.estado,
     required this.origen,
     required this.celdas,
+    this.objetivo,
   });
 
   final String estado;
@@ -85,13 +186,23 @@ class PatronTabla {
   /// Las mismas casillas, con la distancia en días respecto del ancla.
   final List<CeldaPatron> celdas;
 
+  /// Casilla marcada como objetivo (no participa de la comparación).
+  final CeldaOrigen? objetivo;
+
   int get cantidad => celdas.length;
 
   int get diasMin => celdas.map((c) => c.dias).reduce((a, b) => a < b ? a : b);
   int get diasMax => celdas.map((c) => c.dias).reduce((a, b) => a > b ? a : b);
 
-  /// Días que abarca el dibujo, contando el ancla.
-  int get anchoDias => diasMax - diasMin + 1;
+  /// Días desde el ancla hasta el objetivo.
+  int? get objetivoDias {
+    final c = objetivo;
+    if (c == null) return null;
+    return diasEntre(
+      fechaDeOrden(origen.first.orden),
+      fechaDeOrden(c.orden),
+    );
+  }
 
   /// Los turnos que usa el patrón, en el orden del día.
   List<String> get turnos {
@@ -105,15 +216,17 @@ class PatronTabla {
     ];
   }
 
-  /// Firma estable del patrón, para no repetir búsquedas.
+  /// Firma estable del patrón, sus filtros no incluidos.
   String get huella =>
-      '$estado|${celdas.map((c) => '${c.dias}${c.turno}${c.fijo}').join(',')}';
+      '$estado|${objetivo == null ? '-' : '${objetivo!.orden}${objetivo!.turno}'}|'
+      '${celdas.map((c) => '${c.dias}${c.turno}${c.fijo}').join(',')}';
 
   /// Arma el patrón a partir de las casillas elegidas. Devuelve `null` si hay
   /// menos de dos casillas distintas: con una sola no hay dibujo que buscar.
   static PatronTabla? construir({
     required String estado,
     required List<CeldaOrigen> elegidas,
+    CeldaOrigen? objetivo,
   }) {
     final unicas = <String, CeldaOrigen>{};
     for (final celda in elegidas) {
@@ -141,6 +254,7 @@ class PatronTabla {
             fijo: celda.fijo,
           ),
       ],
+      objetivo: objetivo,
     );
   }
 }
@@ -179,129 +293,247 @@ String formatearOrden(int orden) {
       '${(fecha.year % 100).toString().padLeft(2, '0')}';
 }
 
-/// La serie indexada: `aaaammdd` → turno → fijo.
+/// Todos los sorteos indexados: estado → `aaaammdd` → turno → fijo.
 ///
-/// Se puede construir una vez y reusar: recorrer los 66 000 sorteos en cada
+/// Se construye una vez y se reusa: recorrer los 66 000 sorteos en cada
 /// búsqueda se nota en un teléfono.
-Map<int, Map<String, String>> indiceDeSerie(
-  List<Sorteo> datos,
-  String estado,
-) {
-  final mapa = <int, Map<String, String>>{};
+Map<String, Map<int, Map<String, String>>> indicesDe(List<Sorteo> datos) {
+  final salida = <String, Map<int, Map<String, String>>>{};
   for (final sorteo in datos) {
-    if (sorteo.state != estado) continue;
     if (!sorteo.fechaValida || sorteo.fijos.isEmpty) continue;
-    (mapa[sorteo.orden] ??= <String, String>{})[sorteo.draw] =
+    final estado = salida[sorteo.state] ??= <int, Map<String, String>>{};
+    (estado[sorteo.orden] ??= <String, String>{})[sorteo.draw] =
         sorteo.fijos.first;
   }
-  return mapa;
+  return salida;
 }
+
+/// Índice de una sola lotería: `aaaammdd` → turno → fijo.
+Map<int, Map<String, String>> indiceDeSerie(List<Sorteo> datos, String estado) =>
+    indicesDe(datos)[estado] ?? <int, Map<String, String>>{};
 
 class _Serie {
-  _Serie(this.mapa, this.ordenesPorTurno);
+  const _Serie(this.estado, this.turno);
 
-  final Map<int, Map<String, String>> mapa;
-  final Map<String, List<int>> ordenesPorTurno;
+  final String estado;
 
-  factory _Serie.de(Map<int, Map<String, String>> mapa) {
-    final ordenes = <String, List<int>>{};
-    for (final entrada in mapa.entries) {
-      for (final turno in entrada.value.keys) {
-        (ordenes[turno] ??= <int>[]).add(entrada.key);
-      }
-    }
-    for (final lista in ordenes.values) {
-      lista.sort();
-    }
-    return _Serie(mapa, ordenes);
-  }
-
-  String? fijoEn(int orden, String turno) => mapa[orden]?[turno];
-
-  /// Primer sorteo de ese turno después de `desde`.
-  int? siguiente(String turno, int desde) {
-    final lista = ordenesPorTurno[turno];
-    if (lista == null) return null;
-    var bajo = 0;
-    var alto = lista.length - 1;
-    int? encontrado;
-    while (bajo <= alto) {
-      final medio = (bajo + alto) ~/ 2;
-      if (lista[medio] > desde) {
-        encontrado = lista[medio];
-        alto = medio - 1;
-      } else {
-        bajo = medio + 1;
-      }
-    }
-    return encontrado;
-  }
+  /// Cuando no es nulo, todas las casillas se comparan en este turno.
+  final String? turno;
 }
 
-/// Busca el patrón en toda la serie del estado, de lo más nuevo a lo más viejo.
+List<_Serie> _seriesDe(PatronTabla patron, FiltrosPatron filtros) {
+  if (filtros.global) {
+    return <_Serie>[
+      for (final estado in kEstados)
+        for (final turno in kTurnosPorState[estado] ?? const <String>['M'])
+          _Serie(estado, turno),
+    ];
+  }
+  if (filtros.sinTurno) {
+    return <_Serie>[
+      for (final turno
+          in kTurnosPorState[patron.estado] ?? const <String>['M'])
+        _Serie(patron.estado, turno),
+    ];
+  }
+  return <_Serie>[_Serie(patron.estado, null)];
+}
+
+bool _esPareja(String fijo) => fijo.length == 2 && fijo[0] == fijo[1];
+
+/// La referencia de una casilla según los filtros: fijo completo, decena o
+/// terminal.
+String _referencia(String fijo, FiltrosPatron filtros) {
+  if (fijo.length < 2) return fijo;
+  if (filtros.decena) return fijo[0];
+  if (filtros.terminal) return fijo[1];
+  return fijo;
+}
+
+/// Compara los valores encontrados con lo dibujado.
 ///
-/// Compara por fijo y por distancia: no exige que las casillas caigan en el
-/// mismo día de la semana ni en el mismo mes que el dibujo original.
+/// Con `rotativo` los fijos pueden caer en otra casilla: se comparan las dos
+/// listas como conjuntos con repetición. Las parejas marcadas como comodín se
+/// descuentan aparte.
+bool _cumple(
+  List<String> valores,
+  List<CeldaPatron> celdas,
+  FiltrosPatron filtros,
+) {
+  final comodines = <int>[];
+  final referencias = <String>[];
+  for (var i = 0; i < celdas.length; i++) {
+    final fijo = celdas[i].fijo;
+    if (filtros.parejas && _esPareja(fijo)) {
+      comodines.add(i);
+    } else {
+      referencias.add(_referencia(fijo, filtros));
+    }
+  }
+  final sueltos = <String>[...valores];
+
+  if (filtros.rotativo) {
+    for (final referencia in referencias) {
+      final indice =
+          sueltos.indexWhere((v) => _referencia(v, filtros) == referencia);
+      if (indice < 0) return false;
+      sueltos.removeAt(indice);
+    }
+    for (var comodin = 0; comodin < comodines.length; comodin++) {
+      final indice = sueltos.indexWhere(_esPareja);
+      if (indice < 0) return false;
+      sueltos.removeAt(indice);
+    }
+    return true;
+  }
+
+  // Sin rotativo cada referencia pertenece a su casilla.
+  for (var i = 0; i < celdas.length; i++) {
+    final valor = valores[i];
+    final fijo = celdas[i].fijo;
+    if (filtros.parejas && _esPareja(fijo)) {
+      if (!_esPareja(valor)) return false;
+    } else if (_referencia(valor, filtros) != _referencia(fijo, filtros)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Busca el patrón en el historial, de lo más nuevo a lo más viejo.
+///
+/// Compara por fijo (o por decena, terminal, pareja o conjunto, según los
+/// filtros) y por distancia: no exige que las casillas caigan en el mismo día
+/// de la semana ni en el mismo mes que el dibujo original.
 List<CoincidenciaPatron> buscarPatron({
-  required List<Sorteo> datos,
+  required Map<String, Map<int, Map<String, String>>> indices,
   required PatronTabla patron,
+  FiltrosPatron filtros = FiltrosPatron.nada,
   int limite = 500,
-  Map<int, Map<String, String>>? indice,
 }) {
-  final serie = _Serie.de(
-    indice ?? indiceDeSerie(datos, patron.estado),
-  );
-  if (serie.mapa.isEmpty) return <CoincidenciaPatron>[];
+  final salida = <CoincidenciaPatron>[];
+  for (final serie in _seriesDe(patron, filtros)) {
+    final indice = indices[serie.estado];
+    if (indice == null || indice.isEmpty) continue;
+    salida.addAll(
+      _buscarEnSerie(
+        indice: indice,
+        patron: patron,
+        filtros: filtros,
+        serie: serie,
+        limite: limite - salida.length,
+      ),
+    );
+    if (salida.length >= limite) break;
+  }
+
+  salida.sort((a, b) {
+    final porFecha = b.ordenAncla.compareTo(a.ordenAncla);
+    if (porFecha != 0) return porFecha;
+    final porEstado = a.estado.compareTo(b.estado);
+    if (porEstado != 0) return porEstado;
+    return ordenDeTurno(a.estado, a.turno)
+        .compareTo(ordenDeTurno(b.estado, b.turno));
+  });
+  return salida.length > limite ? salida.sublist(0, limite) : salida;
+}
+
+List<CoincidenciaPatron> _buscarEnSerie({
+  required Map<int, Map<String, String>> indice,
+  required PatronTabla patron,
+  required FiltrosPatron filtros,
+  required _Serie serie,
+  required int limite,
+}) {
+  if (limite <= 0) return <CoincidenciaPatron>[];
 
   final ancla = patron.celdas.first;
-  final ultima = patron.celdas.reduce(
-    (a, b) => (a.dias > b.dias ||
-            (a.dias == b.dias &&
-                ordenDeTurno(patron.estado, a.turno) >
-                    ordenDeTurno(patron.estado, b.turno)))
-        ? a
-        : b,
-  );
+  final turnoAncla = serie.turno ?? ancla.turno;
+
+  final celdas = <(int, String, String)>[
+    for (final celda in patron.celdas)
+      (celda.dias, serie.turno ?? celda.turno, celda.fijo),
+  ];
+  final objetivo = patron.objetivo;
+  final objetivoDias = patron.objetivoDias;
+  final objetivoTurno = objetivo == null
+      ? null
+      : (serie.turno ?? objetivo.turno);
+
+  final original = fechaDeOrden(patron.origen.first.orden);
+  final diaSemana = original.weekday;
+  final diaMes = original.day;
 
   // De mayor a menor: el recorrido ya sale de lo más nuevo a lo más viejo.
   final candidatos = <int>[
-    for (final orden in serie.mapa.keys)
-      if (serie.mapa[orden]!.containsKey(ancla.turno)) orden,
+    for (final orden in indice.keys)
+      if (indice[orden]!.containsKey(turnoAncla)) orden,
   ]..sort((a, b) => b.compareTo(a));
 
-  // El desplazamiento de cada casilla, ya resuelto a días.
-  final desplazamientos = <(int, String, String)>[
-    for (final celda in patron.celdas) (celda.dias, celda.turno, celda.fijo),
-  ];
+  final turnos = <String>[
+    for (final turno in patron.turnos) serie.turno ?? turno,
+    if (objetivoTurno != null &&
+        !patron.turnos.contains(objetivoTurno) &&
+        !(serie.turno != null && patron.turnos.contains(serie.turno)))
+      objetivoTurno,
+  ]..sort((a, b) => ordenDeTurno(serie.estado, a)
+      .compareTo(ordenDeTurno(serie.estado, b)));
 
-  final resultados = <CoincidenciaPatron>[];
+  final salida = <CoincidenciaPatron>[];
   for (final orden in candidatos) {
+    if (salida.length >= limite) break;
     final base = fechaDeOrden(orden);
-    var cumple = true;
-    for (final (dias, turno, fijo) in desplazamientos) {
-      final fecha = sumarDias(base, dias);
-      if (serie.fijoEn(ordenDeFecha(fecha), turno) != fijo) {
-        cumple = false;
+    if (filtros.semana && base.weekday != diaSemana) continue;
+    if (filtros.diaMes && base.day != diaMes) continue;
+
+    final valores = <String>[];
+    var faltante = false;
+    for (final (dias, turno, _) in celdas) {
+      final valor = indice[ordenDeFecha(sumarDias(base, dias))]?[turno];
+      if (valor == null) {
+        faltante = true;
         break;
       }
+      valores.add(valor);
     }
-    if (!cumple) continue;
+    if (faltante) continue;
+    if (!_cumple(valores, patron.celdas, filtros)) continue;
 
-    final fechaUltima = ordenDeFecha(sumarDias(base, ultima.dias));
-    final siguiente = serie.siguiente(ultima.turno, fechaUltima);
-    resultados.add(
+    final claves = <String>{};
+    for (final (dias, turno, _) in celdas) {
+      claves.add('${ordenDeFecha(sumarDias(base, dias))}|$turno');
+    }
+
+    int? ordenObjetivo;
+    String? fijoObjetivo;
+    if (objetivoDias != null) {
+      ordenObjetivo = ordenDeFecha(sumarDias(base, objetivoDias));
+      fijoObjetivo = indice[ordenObjetivo]?[objetivoTurno];
+    }
+
+    final ultima = celdas.reduce(
+      (a, b) => (a.$1 > b.$1 ||
+              (a.$1 == b.$1 &&
+                  ordenDeTurno(serie.estado, a.$2) >
+                      ordenDeTurno(serie.estado, b.$2)))
+          ? a
+          : b,
+    );
+
+    salida.add(
       CoincidenciaPatron(
+        estado: serie.estado,
+        turno: serie.turno ?? turnoAncla,
         ordenAncla: orden,
-        turnoAncla: ancla.turno,
-        ordenHasta: fechaUltima,
-        siguienteOrden: siguiente,
-        siguienteFijo:
-            siguiente == null ? null : serie.fijoEn(siguiente, ultima.turno),
-        siguienteTurno: ultima.turno,
+        ordenHasta: ordenDeFecha(sumarDias(base, ultima.$1)),
+        turnos: turnos,
+        claves: claves,
+        ordenObjetivo: ordenObjetivo,
+        objetivoTurno: objetivoTurno,
+        objetivoFijo: fijoObjetivo,
       ),
     );
-    if (resultados.length >= limite) break;
   }
 
-  return resultados;
+  return salida;
 }

@@ -600,37 +600,70 @@ con dos partes:
 
 El botón de la mano (junto a **Filtros**) enciende el **modo patrón**. La tabla
 no cambia: se sigue viendo con sus colores, su zoom y sus filtros. Lo único que
-pasa es que las casillas con fijo se pueden tocar.
+pasa es que las casillas se pueden tocar.
 
 1. Tocá las casillas que forman el dibujo: las de M, las de E y las de N que
    quieras, en el mismo día o separadas por varios. Cada toque marca la casilla
-   con un contorno azul; otro toque la saca.
-2. **Buscar** abre la ventana de resultados con todas las apariciones, de la más
-   nueva a la más vieja.
+   con un contorno azul; otro toque la saca. Sobre un fondo oscuro el contorno
+   se pinta celeste, para que se vea igual.
+2. **Mantené pulsada** una casilla —con fijo o vacía— para marcarla como
+   **objetivo**: es la casilla cuya suerte querés leer en cada aparición. No
+   entra en la comparación, así que el patrón puede ser de dos casillas y el
+   objetivo la tercera del día siguiente. Se mueve manteniendo pulsada otra, y
+   se saca con **Limpiar**.
+3. **Buscar** abre la hoja de búsqueda, con dos caminos: **Buscar** tal cual o
+   **Buscar con filtro**.
 
 Lo que se busca no es la foto de la pantalla, sino **la distancia entre las
 casillas**. Si dibujás un fijo en M y otro dos días después en E, el patrón es
 «M en el día 0, E en el día +2»; da igual que el original haya caído lunes. Por
 eso encuentra figuras en cualquier semana, mes y año.
 
+### Los filtros
+
+Los filtros aflojan la comparación, uno por uno y combinables mientras no se
+contradigan (decena y terminal son excluyentes; global ya incluye sin turno).
+
+| Filtro | Qué afloja |
+| --- | --- |
+| **Rotativo** | Los mismos fijos, sin importar en qué casilla del dibujo caen. |
+| **Fijar con decena** | Compara solo la decena: 73 y 75 son lo mismo. |
+| **Fijar con terminal** | Compara solo la terminal: 73 y 43 son lo mismo. |
+| **Fijar con parejas** | Si el fijo dibujado es pareja (00, 11…99), cualquier pareja vale. |
+| **Búsqueda sin turno** | El dibujo se busca también en los otros turnos de la lotería. |
+| **Búsqueda global** | En las tres loterías y en todos los turnos. |
+| **Respetar semana** | El dibujo tiene que caer el mismo día de la semana que el original. |
+| **Respetar día del mes** | El dibujo tiene que caer el mismo día del mes que el original. |
+
+Sin turno y global comparan **el dibujo entero** contra cada turno o cada
+lotería, no casilla por casilla: un patrón tomado en FL M se busca en FL M y en
+FL E. Semana y día del mes se aplican al ancla (la primera casilla), que es lo
+coherente cuando lo que se mide son días de distancia.
+
 ### La ventana de resultados
 
 - Arriba, el dibujo tal como lo hiciste, con sus colores, y el resumen: cuántas
-  casillas, cuántas apariciones y sobre cuántos sorteos se buscó.
+  casillas, qué filtros, cuántas apariciones y sobre cuántos sorteos se buscó.
+  La barra es blanca con letras oscuras, así que la flecha de volver se ve.
 - Debajo, una tarjeta por aparición, de la más reciente a la más antigua. Cada
-  una reproduce la figura en su marco de semanas: una fila por semana y siete
-  columnas por turno, con el mes a la izquierda.
-- **Solo las casillas del patrón llevan color**; el resto queda en blanco con un
-  borde tenue, para que la forma se lea de un vistazo. Como la búsqueda exige
-  los mismos fijos, el color de cada aparición coincide con el que dibujaste.
-- Cada tarjeta cierra con **qué salió después** en el turno de la última casilla
-  (`Después: 23 · M 04/03/26`). Es un dato histórico: no cambia la probabilidad
-  del próximo sorteo.
+  una reproduce la figura en su marco: **una semana completa por encima y otra
+  por debajo**, una fila por semana y siete columnas por turno, con el mes a la
+  izquierda.
+- **Todas las casillas muestran su fijo**, no solo las del patrón: así se ve qué
+  había alrededor. Solo las del patrón llevan color; el objetivo va en ámbar y el
+  resto en blanco con un borde tenue.
+- Cada tarjeta cierra con **qué salió en el objetivo** en esa aparición
+  (`Objetivo: 23 · E 12/01/26`, o `Objetivo: vacío` si esa casilla no tenía
+  sorteo). Es un dato histórico: no cambia la probabilidad del próximo sorteo.
+- El botón de compartir de la barra **exporta la lista de apariciones como
+  PNG** (`patron_GA_3.png`), una fila por aparición con sus fijos y el objetivo.
+  Se corta a las 120 más recientes para que la imagen se lea.
 
-El motor está en `lib/logic/patron_tabla.dart` y la ventana en
-`lib/ui/patron_resultados_page.dart`. El índice de la serie se calcula una vez y
-se reusa entre búsquedas (`indiceDeSerie`), y la rejilla memoriza sus casillas
-para que marcar una no reconstruya las otras mil.
+El motor está en `lib/logic/patron_tabla.dart`, la ventana en
+`lib/ui/patron_resultados_page.dart` y la imagen en `lib/export/patron_png.dart`.
+Las series de las tres loterías se indexan una vez y se reusan (`indicesDe`), y
+la rejilla memoriza sus casillas para que marcar una no reconstruya las otras
+mil.
 
-Si cambiás de lotería, año, mes o vista con casillas elegidas, la selección se
-limpia: esas casillas ya no existen en la tabla nueva.
+Si cambiás de lotería, año, mes o vista con casillas elegidas, la selección y el
+objetivo se limpian: esas casillas ya no existen en la tabla nueva.

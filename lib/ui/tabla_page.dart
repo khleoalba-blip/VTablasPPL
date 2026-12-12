@@ -27,9 +27,12 @@ class _TablaPageState extends State<TablaPage> {
   /// limpia: las casillas elegidas ya no existen.
   String _firma = '';
 
-  /// Serie indexada por `aaaammdd` → turno → fijo, para no recorrerla en cada
+  /// Casilla marcada como objetivo: su suerte se lee en cada aparición.
+  CeldaOrigen? _objetivo;
+
+  /// Series indexadas por lotería, para no recorrer los 66 000 sorteos en cada
   /// búsqueda.
-  Map<int, Map<String, String>>? _indice;
+  Map<String, Map<int, Map<String, String>>>? _indices;
   String _firmaIndice = '';
 
   AppState get state => widget.state;
@@ -45,6 +48,7 @@ class _TablaPageState extends State<TablaPage> {
     if (firma != _firma) {
       _firma = firma;
       _seleccion.clear();
+      _objetivo = null;
     }
   }
 
@@ -52,6 +56,7 @@ class _TablaPageState extends State<TablaPage> {
     setState(() {
       _modoPatron = true;
       _seleccion.clear();
+      _objetivo = null;
       _firma = _firmaActual;
     });
   }
@@ -60,28 +65,60 @@ class _TablaPageState extends State<TablaPage> {
     setState(() {
       _modoPatron = false;
       _seleccion.clear();
+      _objetivo = null;
     });
   }
 
   void _tocarCelda(String clave) {
+    final partes = clave.split('|');
+    final orden = int.tryParse(partes.first) ?? 0;
+    final turno = partes.length > 1 ? partes[1] : 'M';
+    // Una casilla vacía no se puede seleccionar, pero sí marcar como objetivo.
+    if (_indiceDeLaSerie(state.estado)[orden]?[turno] == null) return;
+
     setState(() {
       if (!_seleccion.remove(clave)) _seleccion.add(clave);
+      if (_objetivo != null && '${_objetivo!.orden}|${_objetivo!.turno}' == clave) {
+        _objetivo = null;
+      }
     });
   }
 
-  Map<int, Map<String, String>> _indiceDeLaSerie() {
-    final firma = '${state.estado}|${state.datos.length}|${state.ultimaFecha}';
-    final cache = _indice;
+  void _marcarObjetivo(String clave) {
+    final partes = clave.split('|');
+    final orden = int.tryParse(partes.first) ?? 0;
+    final turno = partes.length > 1 ? partes[1] : 'M';
+    final actual = _objetivo;
+    if (actual != null && actual.orden == orden && actual.turno == turno) {
+      setState(() => _objetivo = null);
+      return;
+    }
+    setState(() {
+      _objetivo = CeldaOrigen(
+        orden: orden,
+        turno: turno,
+        fijo: _indiceDeLaSerie(state.estado)[orden]?[turno] ?? '',
+      );
+      _seleccion.remove(clave);
+    });
+  }
+
+  Map<String, Map<int, Map<String, String>>> _indicesDeDatos() {
+    final firma = '${state.datos.length}|${state.ultimaFecha}';
+    final cache = _indices;
     if (cache != null && firma == _firmaIndice) return cache;
-    final nuevo = indiceDeSerie(state.datos, state.estado);
-    _indice = nuevo;
+    final nuevo = indicesDe(state.datos);
+    _indices = nuevo;
     _firmaIndice = firma;
     return nuevo;
   }
 
+  Map<int, Map<String, String>> _indiceDeLaSerie(String estado) =>
+      _indicesDeDatos()[estado] ?? <int, Map<String, String>>{};
+
   /// Las casillas elegidas, con el fijo que tenían en el historial.
   List<CeldaOrigen> _elegidas() {
-    final indice = _indiceDeLaSerie();
+    final indice = _indiceDeLaSerie(state.estado);
     final salida = <CeldaOrigen>[];
     for (final clave in _seleccion) {
       final partes = clave.split('|');
@@ -94,11 +131,13 @@ class _TablaPageState extends State<TablaPage> {
     return salida;
   }
 
-  void _buscarPatron() {
+  void _buscarCon(FiltrosPatron filtros) {
     final patron = PatronTabla.construir(
       estado: state.estado,
       elegidas: _elegidas(),
+      objetivo: _objetivo,
     );
+    Navigator.of(context).pop();
     if (patron == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         duration: Duration(seconds: 3),
@@ -112,9 +151,218 @@ class _TablaPageState extends State<TablaPage> {
         builder: (_) => PatronResultadosPage(
           state: state,
           patron: patron,
-          indice: _indiceDeLaSerie(),
+          indices: _indicesDeDatos(),
+          filtros: filtros,
         ),
       ),
+    );
+  }
+
+  /// Hoja con los dos caminos: buscar tal cual o con filtros.
+  Future<void> _abrirBusqueda() {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (hoja) {
+        var filtros = FiltrosPatron.nada;
+
+        return StatefulBuilder(
+          builder: (context, refrescar) {
+            void alternar(FiltrosPatron nuevo) => refrescar(() => filtros = nuevo);
+
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Text(
+                      'Buscar el patrón',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '«Buscar» compara los mismos fijos en las mismas '
+                      'posiciones. Los filtros aflojan la comparación.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _opcion(
+                      titulo: 'Rotativo',
+                      detalle: 'Los mismos fijos, sin importar en qué casilla '
+                          'del dibujo caen.',
+                      valor: filtros.rotativo,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: v,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Fijar con decena',
+                      detalle: 'Compara solo la decena del fijo.',
+                      valor: filtros.decena,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: v,
+                        terminal: v ? false : filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Fijar con terminal',
+                      detalle: 'Compara solo la terminal del fijo.',
+                      valor: filtros.terminal,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: v ? false : filtros.decena,
+                        terminal: v,
+                        parejas: filtros.parejas,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Fijar con parejas',
+                      detalle: 'Si el fijo dibujado es pareja, cualquier pareja '
+                          'vale.',
+                      valor: filtros.parejas,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: v,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Búsqueda sin turno',
+                      detalle: 'El dibujo se busca también en los otros turnos '
+                          'de la lotería.',
+                      valor: filtros.sinTurno || filtros.global,
+                      bloqueado: filtros.global,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: v,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Búsqueda global',
+                      detalle: 'En las tres loterías y en todos los turnos.',
+                      valor: filtros.global,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: v ? true : filtros.sinTurno,
+                        global: v,
+                        semana: filtros.semana,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Respetar semana',
+                      detalle: 'El dibujo tiene que caer el mismo día de la '
+                          'semana que el original.',
+                      valor: filtros.semana,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: v,
+                        diaMes: filtros.diaMes,
+                      )),
+                    ),
+                    _opcion(
+                      titulo: 'Respetar día del mes',
+                      detalle: 'El dibujo tiene que caer el mismo día del mes '
+                          'que el original.',
+                      valor: filtros.diaMes,
+                      onChanged: (v) => alternar(FiltrosPatron(
+                        rotativo: filtros.rotativo,
+                        decena: filtros.decena,
+                        terminal: filtros.terminal,
+                        parejas: filtros.parejas,
+                        sinTurno: filtros.sinTurno,
+                        global: filtros.global,
+                        semana: filtros.semana,
+                        diaMes: v,
+                      )),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: () => _buscarCon(filtros),
+                      icon: const Icon(Icons.filter_alt, size: 18),
+                      label: Text(filtros.activo
+                          ? 'Buscar con filtro (${filtros.cantidad})'
+                          : 'Buscar con filtro'),
+                    ),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: () => _buscarCon(FiltrosPatron.nada),
+                      icon: const Icon(Icons.search, size: 18),
+                      label: const Text('Buscar'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _opcion({
+    required String titulo,
+    required String detalle,
+    required bool valor,
+    required ValueChanged<bool> onChanged,
+    bool bloqueado = false,
+  }) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      value: valor,
+      onChanged: bloqueado ? null : onChanged,
+      dense: true,
+      title: Text(
+        titulo,
+        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(detalle, style: const TextStyle(fontSize: 10.5)),
     );
   }
 
@@ -144,7 +392,11 @@ class _TablaPageState extends State<TablaPage> {
                       zoom: state.zoom,
                       modoPatron: _modoPatron,
                       seleccion: _seleccion,
+                      objetivo: _objetivo == null
+                          ? null
+                          : '${_objetivo!.orden}|${_objetivo!.turno}',
                       onCelda: _tocarCelda,
+                      onCeldaLarga: _marcarObjetivo,
                     ),
             ),
           ),
@@ -244,9 +496,12 @@ class _TablaPageState extends State<TablaPage> {
                 ),
               ),
               TextButton(
-                onPressed: elegidas == 0
+                onPressed: elegidas == 0 && _objetivo == null
                     ? null
-                    : () => setState(_seleccion.clear),
+                    : () => setState(() {
+                          _seleccion.clear();
+                          _objetivo = null;
+                        }),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -254,7 +509,7 @@ class _TablaPageState extends State<TablaPage> {
                 child: const Text('Limpiar', style: TextStyle(fontSize: 11.5)),
               ),
               FilledButton.icon(
-                onPressed: elegidas < 2 ? null : _buscarPatron,
+                onPressed: elegidas < 2 ? null : _abrirBusqueda,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -270,10 +525,23 @@ class _TablaPageState extends State<TablaPage> {
               ),
             ],
           ),
-          const Text(
-            'Toca las casillas del dibujo. Se busca la distancia entre ellas, '
-            'no el día de la semana.',
-            style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+          Text(
+            _objetivo == null
+                ? 'Toca las casillas del dibujo. Mantené pulsada una casilla '
+                    'para marcarla como objetivo.'
+                : 'Objetivo: ${_objetivo!.fijo.isEmpty ? 'casilla vacía' : _objetivo!.fijo}'
+                    ' · ${_objetivo!.turno} '
+                    '${formatearOrden(_objetivo!.orden)}. Mantené pulsada otra '
+                    'casilla para moverlo.',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: _objetivo == null ? FontWeight.w400 : FontWeight.w600,
+              color: _objetivo == null
+                  ? const Color(0xFF64748B)
+                  : const Color(0xFFB45309),
+            ),
           ),
         ],
       ),
