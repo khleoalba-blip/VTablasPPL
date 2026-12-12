@@ -188,7 +188,7 @@ class _TablaPageState extends State<TablaPage> {
                     const SizedBox(height: 4),
                     Text(
                       '«Buscar» compara los mismos fijos en las mismas '
-                      'posiciones. Los filtros aflojan la comparación.',
+                      'posiciones; los filtros aflojan la comparación.',
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.35,
@@ -198,8 +198,7 @@ class _TablaPageState extends State<TablaPage> {
                     const SizedBox(height: 12),
                     _opcion(
                       titulo: 'Rotativo',
-                      detalle: 'Los mismos fijos, sin importar en qué casilla '
-                          'del dibujo caen.',
+                      detalle: 'Los mismos fijos en cualquier casilla.',
                       valor: filtros.rotativo,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: v,
@@ -214,7 +213,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Fijar con decena',
-                      detalle: 'Compara solo la decena del fijo.',
+                      detalle: 'Compara solo la decena.',
                       valor: filtros.decena,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -229,7 +228,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Fijar con terminal',
-                      detalle: 'Compara solo la terminal del fijo.',
+                      detalle: 'Compara solo la terminal.',
                       valor: filtros.terminal,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -244,8 +243,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Fijar con parejas',
-                      detalle: 'Si el fijo dibujado es pareja, cualquier pareja '
-                          'vale.',
+                      detalle: 'Cualquier pareja vale por la dibujada.',
                       valor: filtros.parejas,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -260,8 +258,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Búsqueda sin turno',
-                      detalle: 'El dibujo se busca también en los otros turnos '
-                          'de la lotería.',
+                      detalle: 'También en los otros turnos.',
                       valor: filtros.sinTurno || filtros.global,
                       bloqueado: filtros.global,
                       onChanged: (v) => alternar(FiltrosPatron(
@@ -277,7 +274,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Búsqueda global',
-                      detalle: 'En las tres loterías y en todos los turnos.',
+                      detalle: 'Las tres loterías, todos los turnos.',
                       valor: filtros.global,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -292,8 +289,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Respetar semana',
-                      detalle: 'El dibujo tiene que caer el mismo día de la '
-                          'semana que el original.',
+                      detalle: 'Mismo día de la semana que el original.',
                       valor: filtros.semana,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -308,8 +304,7 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     _opcion(
                       titulo: 'Respetar día del mes',
-                      detalle: 'El dibujo tiene que caer el mismo día del mes '
-                          'que el original.',
+                      detalle: 'Mismo día del mes que el original.',
                       valor: filtros.diaMes,
                       onChanged: (v) => alternar(FiltrosPatron(
                         rotativo: filtros.rotativo,
@@ -322,19 +317,41 @@ class _TablaPageState extends State<TablaPage> {
                         diaMes: v,
                       )),
                     ),
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: () => _buscarCon(filtros),
-                      icon: const Icon(Icons.filter_alt, size: 18),
-                      label: Text(filtros.activo
-                          ? 'Buscar con filtro (${filtros.cantidad})'
-                          : 'Buscar con filtro'),
-                    ),
-                    const SizedBox(height: 6),
-                    OutlinedButton.icon(
-                      onPressed: () => _buscarCon(FiltrosPatron.nada),
-                      icon: const Icon(Icons.search, size: 18),
-                      label: const Text('Buscar'),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _buscarCon(FiltrosPatron.nada),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            icon: const Icon(Icons.search, size: 17),
+                            label: const Text(
+                              'Buscar',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _buscarCon(filtros),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            icon: const Icon(Icons.filter_alt, size: 17),
+                            label: Text(
+                              filtros.activo
+                                  ? 'Con filtro (${filtros.cantidad})'
+                                  : 'Con filtro',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -358,9 +375,10 @@ class _TablaPageState extends State<TablaPage> {
       value: valor,
       onChanged: bloqueado ? null : onChanged,
       dense: true,
+      visualDensity: VisualDensity.compact,
       title: Text(
         titulo,
-        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       subtitle: Text(detalle, style: const TextStyle(fontSize: 10.5)),
     );
