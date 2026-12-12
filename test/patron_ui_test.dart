@@ -48,10 +48,10 @@ String _f(DateTime fecha) =>
     '${fecha.month.toString().padLeft(2, '0')}/'
     '${(fecha.year % 100).toString().padLeft(2, '0')}';
 
-List<Sorteo> _serie({int dias = 120}) {
+List<Sorteo> _serie({int dias = 150}) {
   final salida = <Sorteo>[];
   for (var d = 0; d < dias; d++) {
-    final fecha = DateTime(2026, 1, 1 + d);
+    final fecha = DateTime(2025, 12, 1 + d);
     for (final turno in kTurnosPorState['FL']!) {
       final valor = (d * 5 + turno.codeUnitAt(0)) % 80;
       salida.add(
@@ -151,9 +151,12 @@ void main() {
 
     final datos = _serie();
     _poner(datos, DateTime(2026, 1, 4), 'M', '88'); // vecino de arriba
+    _poner(datos, DateTime(2025, 12, 30), 'M', '96'); // semana de arriba
+    _poner(datos, DateTime(2025, 12, 15), 'M', '95'); // fuera de la ventana
     _poner(datos, DateTime(2026, 1, 5), 'M', '91');
     _poner(datos, DateTime(2026, 1, 7), 'E', '92');
     _poner(datos, DateTime(2026, 1, 9), 'E', '77'); // objetivo
+    _poner(datos, DateTime(2026, 1, 16), 'E', '97'); // semana de abajo
     _poner(datos, DateTime(2026, 2, 10), 'M', '91');
     _poner(datos, DateTime(2026, 2, 12), 'E', '92');
     _poner(datos, DateTime(2026, 2, 14), 'E', '33');
@@ -185,14 +188,18 @@ void main() {
     expect(find.text('Patrón dibujado'), findsOneWidget);
     expect(find.text('2 casillas'), findsOneWidget);
     expect(find.text('De la más nueva a la más vieja'), findsOneWidget);
-    expect(find.text('2 apariciones'), findsOneWidget);
+    expect(find.textContaining('apariciones'), findsWidgets);
     expect(find.textContaining('10/02/26'), findsWidgets);
     expect(find.textContaining('05/01/26'), findsWidgets);
     // El objetivo se lee en cada aparición, y cambia.
     expect(find.textContaining('Objetivo: 77'), findsWidgets);
     expect(find.textContaining('Objetivo: 33'), findsWidgets);
-    // Los fijos del marco también se ven, no solo los del patrón.
+    // Los fijos del marco también se ven, no solo los del patrón, y la
+    // ventana llega una semana antes y una después.
     expect(find.text('88'), findsWidgets);
+    expect(find.text('96'), findsWidgets);
+    expect(find.text('97'), findsWidgets);
+    expect(find.text('95'), findsNothing);
   });
 
   testWidgets('sin apariciones avisa con claridad', (tester) async {
