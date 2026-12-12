@@ -313,6 +313,19 @@ JugadaAsesorada asesorar({
   // enteras —que repartiría votos a medio tablero—, la decena dominante nombra
   // sus fijos en el orden de las terminales más salidas, y la terminal
   // dominante hace lo mismo con las decenas. El cruce de las dos queda primero.
+  final vecesDe = <int, int>{
+    for (final f in analisis.fijos) f.fijo: f.veces,
+  };
+
+  /// Ordena una lista de fijos por sus salidas en la serie (y por número, a
+  /// igualdad). Así una fuente que nombra un bloque —un cuadrante, un color—
+  /// vota por lo más salido dentro del bloque, no por los primeros números.
+  List<int> porSalidas(List<int> lista) => lista.toList()
+    ..sort((a, b) {
+      final porVeces = (vecesDe[b] ?? 0).compareTo(vecesDe[a] ?? 0);
+      return porVeces != 0 ? porVeces : a.compareTo(b);
+    });
+
   final decenasOrden = analisis.decenas.toList()
     ..sort((a, b) => b.veces.compareTo(a.veces));
   final terminalesOrden = analisis.terminales.toList()
@@ -339,7 +352,10 @@ JugadaAsesorada asesorar({
   // 8. Cuadrante dominante de la convergencia: votan sus 25 fijos, pero solo
   // cuentan al final porque un cuadrante es un cuarto del tablero.
   if (motor.cuadranteDominante >= 1) {
-    aportar(_fijosDelCuadrante(motor.cuadranteDominante), FuenteAsesor.todas[6]);
+    aportar(
+      porSalidas(_fijosDelCuadrante(motor.cuadranteDominante)),
+      FuenteAsesor.todas[6],
+    );
   }
 
   // 9. Racha corta: lo más salido en los últimos 50 sorteos del turno. Es otra
@@ -376,13 +392,12 @@ JugadaAsesorada asesorar({
             ..sort((a, b) => b.value.compareTo(a.value)))
           .first
           .key;
-      final delColor = <int>[
-        for (final f in (analisis.fijos.toList()
-              ..sort((a, b) => b.veces.compareTo(a.veces))))
+      final delColor = porSalidas(<int>[
+        for (final f in analisis.fijos)
           if (colorDe(f.fijo.toString().padLeft(2, '0'))?.toARGB32() ==
               dominante)
             f.fijo,
-      ];
+      ]);
       aportar(delColor, FuenteAsesor.todas[9]);
     }
   }
@@ -416,7 +431,7 @@ JugadaAsesorada asesorar({
     }
     if (conteo[cuadrante - 1] > 0) {
       aportar(
-        _fijosDelCuadrante(cuadrante),
+        porSalidas(_fijosDelCuadrante(cuadrante)),
         FuenteAsesor.todas[10],
         nota: '$ventana sorteos',
       );
