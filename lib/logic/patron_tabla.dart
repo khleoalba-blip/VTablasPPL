@@ -483,8 +483,11 @@ int columnaCubabingo(int mes, String turno, List<String> turnos) {
 /// que el año viene como corrimiento.
 (int, int, String) mesDeColumnaCubabingo(int columna, List<String> turnos) {
   final ancho = turnos.length;
-  final anio = (columna / (12 * ancho)).floor();
-  final resto = columna - anio * 12 * ancho;
+  // La división de Dart trunca hacia cero y acá hace falta el piso: la columna
+  // -1 es diciembre del año anterior, no enero de este.
+  final bloque = 12 * ancho;
+  final anio = (columna - columna % bloque) ~/ bloque;
+  final resto = columna % bloque;
   return (anio, resto ~/ ancho + 1, turnos[resto % ancho]);
 }
 

@@ -53,6 +53,17 @@ void _poner(List<Sorteo> datos, String fecha, String turno, String fijo) {
 }
 
 void main() {
+  test('las columnas antes de enero son diciembre del ano anterior', () {
+    final turnos = <String>['M', 'E'];
+    expect(columnaCubabingo(1, 'M', turnos), 0);
+    expect(columnaCubabingo(2, 'E', turnos), 3);
+    // Una columna a la izquierda de enero cae en diciembre del ano anterior.
+    expect(mesDeColumnaCubabingo(-1, turnos), (-1, 12, 'E'));
+    expect(mesDeColumnaCubabingo(-2, turnos), (-1, 12, 'M'));
+    // Y una columna despues de diciembre, en enero del siguiente.
+    expect(mesDeColumnaCubabingo(24, turnos), (1, 1, 'M'));
+  });
+
   test('en Cubabingo la figura se mide en filas de día y columnas de mes', () {
     final datos = _diasDelAnio(<int>[1, 2, 4, 5, 6, 7]);
     // El dibujo: 15 el 28/01 a la mañana y 71 el 02/02 a la tarde. En la tabla

@@ -943,8 +943,10 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
 
   _Columna _columna(int absoluta) {
     final ancho = _turnos.length;
-    final mes = absoluta ~/ ancho;
-    return (mes ~/ 12, mes % 12 + 1, _turnos[absoluta % ancho]);
+    // Piso, no truncamiento: la columna -1 es diciembre del año anterior.
+    final mes = (absoluta - absoluta % ancho) ~/ ancho;
+    final anio = (mes - mes % 12) ~/ 12;
+    return (anio, mes % 12 + 1, _turnos[absoluta % ancho]);
   }
 
   void _armarRegion() {
