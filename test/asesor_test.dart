@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jugada recomendada'), findsOneWidget);
     expect(find.text('Fijos con más coincidencias'), findsOneWidget);
-    expect(find.textContaining('El asesor junta'), findsOneWidget);
+    expect(find.textContaining('El asesor mira todo'), findsOneWidget);
 
     // Vaciar el capital no hace desaparecer el campo.
     await tester.enterText(find.byType(TextField).first, '');

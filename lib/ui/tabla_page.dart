@@ -209,8 +209,12 @@ class _TablaPageState extends State<TablaPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '«Buscar» compara los mismos fijos en las mismas '
-                      'posiciones; los filtros aflojan la comparación.',
+                      state.vista == 0
+                          ? 'En Cubabingo la figura se busca con la forma de '
+                              'la tabla: filas de días y columnas de mes con '
+                              'turno.'
+                          : '«Buscar» compara los mismos fijos en las mismas '
+                              'posiciones; los filtros aflojan la comparación.',
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.35,
@@ -225,6 +229,10 @@ class _TablaPageState extends State<TablaPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             for (final opcion in _opcionesPatron)
+                              // En Cubabingo la forma ya es la regla de la
+                              // rejilla y «sin turno» no dice nada: el ancla
+                              // puede caer en cualquier turno de cualquier mes.
+                              if (state.vista != 0 || !opcion.soloTurnos)
                               _opcion(
                                 titulo: opcion.titulo,
                                 detalle: opcion.detalle,
@@ -314,9 +322,10 @@ class _TablaPageState extends State<TablaPage> {
   static final List<_OpcionPatron> _opcionesPatron = <_OpcionPatron>[
     _OpcionPatron(
       'Mantener aspecto',
-      'Conserva las repeticiones internas del dibujo.',
+      'La figura conserva su forma y se corre entera de turno.',
       (f) => f.mantenerAspecto,
       (f, v) => f.copyWith(mantenerAspecto: v, rotativo: v ? false : null),
+      soloTurnos: true,
     ),
     _OpcionPatron(
       'Rotativo',
@@ -348,6 +357,7 @@ class _TablaPageState extends State<TablaPage> {
       (f) => f.sinTurno || f.global,
       (f, v) => f.copyWith(sinTurno: v),
       bloqueado: (f) => f.global,
+      soloTurnos: true,
     ),
     _OpcionPatron(
       'Búsqueda global',
@@ -831,6 +841,7 @@ class _OpcionPatron {
     this.leer,
     this.aplicar, {
     this.bloqueado,
+    this.soloTurnos = false,
   });
 
   final String titulo;
@@ -840,4 +851,7 @@ class _OpcionPatron {
 
   /// Cuándo la opción queda fija y no se puede tocar.
   final bool Function(FiltrosPatron)? bloqueado;
+
+  /// Solo tiene sentido en la vista por turnos; en Cubabingo no se ofrece.
+  final bool soloTurnos;
 }

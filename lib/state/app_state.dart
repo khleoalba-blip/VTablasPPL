@@ -37,6 +37,7 @@ class AppState extends ChangeNotifier {
   List<ReglaColor> _reglas = <ReglaColor>[];
   List<PrediccionGuardada> _historial = <PrediccionGuardada>[];
   DateTime? _ultimaLecturaAlertas;
+  DateTime? _panelLimpiado;
   ColorEngine _motor = ColorEngine(const <ReglaColor>[]);
   PagoBanca _pago = const PagoBanca();
 
@@ -134,6 +135,9 @@ class AppState extends ChangeNotifier {
       _reglasVersion++;
 
       _historial = await _repo.cargarHistorial();
+      // La fusión con la copia externa también va aparte: si el teléfono no
+      // contesta, la app arranca igual con el historial de adentro.
+      unawaited(_fusionarHistorialDescargas());
       final pagoGuardado = await _repo.cargarPago();
       if (pagoGuardado != null) _pago = pagoGuardado;
     // La marca de leídas se carga aparte: si el almacenamiento no responde,
@@ -323,12 +327,21 @@ class AppState extends ChangeNotifier {
 
   // --- historial de predicciones -------------------------------------------
 
+  /// Guarda el historial adentro y manda su copia a `Descargas/vtablasppl`.
+  ///
+  /// La copia va por su cuenta: escribir en la carpeta pública puede tardar o
+  /// no estar permitido, y la pantalla no tiene por qué esperarla.
+  Future<void> _guardarHistorial() async {
+    await _repo.guardarHistorial(_historial);
+    unawaited(_repo.guardarHistorialDescargas(_historial));
+  }
+
   Future<void> registrarPrediccion(PrediccionGuardada prediccion) async {
     _historial = <PrediccionGuardada>[prediccion, ..._historial];
     if (_historial.length > 100) {
       _historial = _historial.sublist(0, 100);
     }
-    await _repo.guardarHistorial(_historial);
+    await _guardarHistorial();
     notifyListeners();
   }
 
@@ -352,7 +365,7 @@ class AppState extends ChangeNotifier {
       for (var i = 0; i < _historial.length; i++)
         if (i == indice) prediccion else _historial[i],
     ];
-    await _repo.guardarHistorial(_historial);
+    await _guardarHistorial();
     notifyListeners();
     return true;
   }
@@ -363,7 +376,7 @@ class AppState extends ChangeNotifier {
       for (final prediccion in _historial)
         if (prediccion.fecha != fecha) prediccion,
     ];
-    await _repo.guardarHistorial(_historial);
+    await _guardarHistorial();
     notifyListeners();
   }
 
@@ -374,6 +387,11 @@ class AppState extends ChangeNotifier {
       final marca = await _repo.cargarUltimaLecturaAlertas();
       if (marca != null) {
         _ultimaLecturaAlertas = marca;
+        notifyListeners();
+      }
+      final limpieza = await _repo.cargarPanelLimpiado();
+      if (limpieza != null) {
+        _panelLimpiado = limpieza;
         notifyListeners();
       }
     } catch (_) {
@@ -403,26 +421,72 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Quita del historial las predicciones que se guardaron por una alerta.
-  Future<void> vaciarAlertas() async {
-    _historial = <PrediccionGuardada>[
-      for (final prediccion in _historial)
-        if (prediccion.motivo == null) prediccion,
-    ];
-    await _repo.guardarHistorial(_historial);
+  /// Limpia el panel de notificaciones.
+  ///
+  /// Solo deja de mostrar las alertas: las predicciones siguen en Prdcn, que
+  /// es el registro de lo que se jugó. Antes esta acción las borraba del
+  /// historial, y con ellas la jugada y su resultado.
+  Future<void> limpiarPanelAlertas() async {
+    _panelLimpiado = DateTime.now();
+    try {
+      await _repo.guardarPanelLimpiado(_panelLimpiado!);
+    } catch (_) {
+      // Si no se puede guardar, al menos la sesión queda limpia.
+    }
     notifyListeners();
   }
 
-  /// Alertas = predicciones que se guardaron solas por una señal.
+  /// Alertas = predicciones que se guardaron solas por una señal y que siguen
+  /// visibles en el panel (las anteriores a la última limpieza ya no).
   List<PrediccionGuardada> get alertas => <PrediccionGuardada>[
         for (final prediccion in _historial)
-          if (prediccion.motivo != null) prediccion,
+          if (prediccion.motivo != null && _visibleEnPanel(prediccion))
+            prediccion,
       ];
+
+  bool _visibleEnPanel(PrediccionGuardada prediccion) {
+    final desde = _panelLimpiado;
+    if (desde == null) return true;
+    final fecha = DateTime.tryParse(prediccion.fecha);
+    if (fecha == null) return true;
+    return fecha.isAfter(desde);
+  }
 
   Future<void> borrarHistorial() async {
     _historial = <PrediccionGuardada>[];
-    await _repo.guardarHistorial(_historial);
+    await _guardarHistorial();
     notifyListeners();
+  }
+
+  /// Suma al historial lo que haya en `Descargas/vtablasppl/Prdcn.json`.
+  ///
+  /// El archivo externo es la copia que sobrevive a una desinstalación: si
+  /// trae predicciones que el teléfono no tiene, se recuperan. Si el teléfono
+  /// tiene más, se quedan las dos y se vuelve a escribir el archivo.
+  Future<void> _fusionarHistorialDescargas() async {
+    try {
+      final externo = await _repo.cargarHistorialDescargas();
+      if (externo.isEmpty) {
+        if (_historial.isNotEmpty) {
+          await _repo.guardarHistorialDescargas(_historial);
+        }
+        return;
+      }
+      final conocidas = <String>{for (final p in _historial) p.fecha};
+      final nuevas = <PrediccionGuardada>[
+        for (final prediccion in externo)
+          if (conocidas.add(prediccion.fecha)) prediccion,
+      ];
+      if (nuevas.isEmpty) return;
+      _historial = <PrediccionGuardada>[..._historial, ...nuevas]
+        ..sort((a, b) => b.fecha.compareTo(a.fecha));
+      if (_historial.length > 100) {
+        _historial = _historial.sublist(0, 100);
+      }
+      await _guardarHistorial();
+    } catch (_) {
+      // Si el archivo externo está roto, el historial interno sigue mandando.
+    }
   }
 
   // --- actualización -------------------------------------------------------

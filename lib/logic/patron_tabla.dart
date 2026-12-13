@@ -33,12 +33,22 @@ class CeldaPatron {
     required this.dias,
     required this.turno,
     required this.fijo,
+    this.mes = 1,
+    this.dia = 1,
   });
 
   /// Días de calendario desde el ancla (el ancla es 0).
   final int dias;
   final String turno;
   final String fijo;
+
+  /// Mes y día del calendario donde se dibujó la casilla.
+  ///
+  /// En la vista por turnos la distancia en días ya dice todo; en Cubabingo la
+  /// fila es el día del mes y la columna es el mes, así que la posición del
+  /// dibujo es esta, no la distancia.
+  final int mes;
+  final int dia;
 }
 
 /// Qué se le exige a cada casilla al comparar.
@@ -82,9 +92,12 @@ class FiltrosPatron {
   /// Exige el mismo día del mes que el dibujo original.
   final bool diaMes;
 
-  /// Exige que el dibujo encontrado conserve el aspecto del original: las
-  /// mismas repeticiones internas (fijos iguales, misma decena, misma
-  /// terminal, inversos y parejas) en las mismas casillas.
+  /// Exige que el dibujo encontrado conserve su forma en la rejilla: cada
+  /// casilla cae a la misma distancia en días y en la misma columna de turno
+  /// que en el original, contando también la casilla objetivo.
+  ///
+  /// Con «sin turno» y «global» la figura entera se corre de columna, nunca se
+  /// aplasta en una sola: una L dibujada en M y E sigue siendo una L.
   final bool mantenerAspecto;
 
   static const FiltrosPatron nada = FiltrosPatron();
@@ -156,7 +169,7 @@ class FiltrosPatron {
     if (semana) partes.add('el ancla cae el mismo día de la semana');
     if (diaMes) partes.add('el ancla cae el mismo día del mes');
     if (mantenerAspecto) {
-      partes.add('el dibujo conserva sus repeticiones internas');
+      partes.add('la figura conserva su forma y se corre entera de turno');
     }
     final texto = partes.join('; ');
     return '${texto[0].toUpperCase()}${texto.substring(1)}.';
@@ -302,6 +315,8 @@ class PatronTabla {
             dias: diasEntre(base, fechaDeOrden(celda.orden)),
             turno: celda.turno,
             fijo: celda.fijo,
+            mes: (celda.orden ~/ 100) % 100,
+            dia: celda.orden % 100,
           ),
       ],
       objetivo: objetivo,
@@ -363,16 +378,41 @@ Map<int, Map<String, String>> indiceDeSerie(List<Sorteo> datos, String estado) =
     indicesDe(datos)[estado] ?? <int, Map<String, String>>{};
 
 class _Serie {
-  const _Serie(this.estado, this.turno);
+  const _Serie(this.estado, this.turno, {this.corrimiento = 0});
 
   final String estado;
 
   /// Cuando no es nulo, todas las casillas se comparan en este turno.
   final String? turno;
+
+  /// Columnas que se corre la figura entera, para conservar su forma.
+  final int corrimiento;
+}
+
+/// Cuántas columnas de turno tiene la lotería más ancha (hoy, tres).
+int _anchoDeTurnos() {
+  var ancho = 1;
+  for (final turnos in kTurnosPorState.values) {
+    if (turnos.length > ancho) ancho = turnos.length;
+  }
+  return ancho;
 }
 
 List<_Serie> _seriesDe(PatronTabla patron, FiltrosPatron filtros) {
+  // Corrimientos posibles de la figura completa: de una columna a la otra
+  // punta. Los que se salgan de una lotería se descartan al dibujar.
+  final corrimientos = filtros.mantenerAspecto
+      ? <int>[for (var d = 1 - _anchoDeTurnos(); d < _anchoDeTurnos(); d++) d]
+      : const <int>[0];
+
   if (filtros.global) {
+    if (filtros.mantenerAspecto) {
+      return <_Serie>[
+        for (final estado in kEstados)
+          for (final corrimiento in corrimientos)
+            _Serie(estado, null, corrimiento: corrimiento),
+      ];
+    }
     return <_Serie>[
       for (final estado in kEstados)
         for (final turno in kTurnosPorState[estado] ?? const <String>['M'])
@@ -380,6 +420,12 @@ List<_Serie> _seriesDe(PatronTabla patron, FiltrosPatron filtros) {
     ];
   }
   if (filtros.sinTurno) {
+    if (filtros.mantenerAspecto) {
+      return <_Serie>[
+        for (final corrimiento in corrimientos)
+          _Serie(patron.estado, null, corrimiento: corrimiento),
+      ];
+    }
     return <_Serie>[
       for (final turno
           in kTurnosPorState[patron.estado] ?? const <String>['M'])
@@ -391,6 +437,57 @@ List<_Serie> _seriesDe(PatronTabla patron, FiltrosPatron filtros) {
 
 bool _esPareja(String fijo) => fijo.length == 2 && fijo[0] == fijo[1];
 
+/// Turno de destino al correr la figura `delta` columnas.
+///
+/// Devuelve `null` cuando la columna se sale de la lotería: en Georgia hay tres
+/// turnos y en Florida dos, así que una figura de tres columnas no entra en una
+/// rejilla de dos.
+String? turnoDesplazado(List<String> turnos, String turno, int delta) {
+  final desde = turnos.indexOf(turno);
+  if (desde < 0) return null;
+  final hasta = desde + delta;
+  if (hasta < 0 || hasta >= turnos.length) return null;
+  return turnos[hasta];
+}
+
+/// El primer día en que cada turno tuvo sorteo.
+///
+/// No todas las loterías arrancaron con todos los turnos: Florida empezó con
+/// Tarde y el Día vino después. Sin esta marca, una figura podía «aparecer» en
+/// un año donde su casilla objetivo todavía no existía, y el conteo salía con
+/// vacíos que nunca fueron una salida posible.
+Map<String, int> _primeraAparicion(
+  String estado,
+  Map<int, Map<String, String>> indice,
+) {
+  final salida = <String, int>{};
+  for (final orden in indice.keys) {
+    for (final turno in indice[orden]!.keys) {
+      final previo = salida[turno];
+      if (previo == null || orden < previo) salida[turno] = orden;
+    }
+  }
+  return salida;
+}
+
+/// Columna de la rejilla Cubabingo: cada mes ocupa tantas columnas como turnos
+/// tenga la lotería.
+int columnaCubabingo(int mes, String turno, List<String> turnos) {
+  final indice = turnos.indexOf(turno);
+  return (mes - 1) * turnos.length + (indice < 0 ? 0 : indice);
+}
+
+/// Vuelve de una columna de la rejilla a su año, su mes y su turno.
+///
+/// La columna puede salirse del año (la figura cruza de diciembre a enero), así
+/// que el año viene como corrimiento.
+(int, int, String) mesDeColumnaCubabingo(int columna, List<String> turnos) {
+  final ancho = turnos.length;
+  final anio = (columna / (12 * ancho)).floor();
+  final resto = columna - anio * 12 * ancho;
+  return (anio, resto ~/ ancho + 1, turnos[resto % ancho]);
+}
+
 /// La referencia de una casilla según los filtros: fijo completo, decena o
 /// terminal.
 String _referencia(String fijo, FiltrosPatron filtros) {
@@ -398,32 +495,6 @@ String _referencia(String fijo, FiltrosPatron filtros) {
   if (filtros.decena) return fijo[0];
   if (filtros.terminal) return fijo[1];
   return fijo;
-}
-
-/// Firma del aspecto de un dibujo: qué relación tiene cada par de casillas.
-///
-/// Dos fijos pueden parecerse de varias maneras y eso es lo que se ve al mirar
-/// el dibujo: los que se repiten, los que comparten decena, los que comparten
-/// terminal, los que son el inverso del otro y los que son pareja. La firma
-/// guarda esa estructura, no los números.
-String firmaDeAspecto(List<String> fijos) {
-  final partes = <String>[];
-  for (var i = 0; i < fijos.length; i++) {
-    final a = fijos[i];
-    partes.add('p${_esPareja(a) ? 1 : 0}');
-    for (var j = i + 1; j < fijos.length; j++) {
-      final b = fijos[j];
-      final igual = a == b ? 1 : 0;
-      final decena = a.length == 2 && b.length == 2 && a[0] == b[0] ? 1 : 0;
-      final terminal = a.length == 2 && b.length == 2 && a[1] == b[1] ? 1 : 0;
-      final inverso =
-          a.length == 2 && b.length == 2 && a[0] == b[1] && a[1] == b[0]
-              ? 1
-              : 0;
-      partes.add('$i-$j|$igual$decena$terminal$inverso');
-    }
-  }
-  return partes.join(',');
 }
 
 /// Compara los valores encontrados con lo dibujado.
@@ -486,6 +557,7 @@ List<CoincidenciaPatron> buscarPatron({
   required PatronTabla patron,
   FiltrosPatron filtros = FiltrosPatron.nada,
   int limite = 500,
+  bool cubabingo = false,
 }) {
   // Mantener el aspecto es mantener la posición de cada repetición: con
   // rotativo las casillas cambian de lugar y el aspecto ya no significa nada.
@@ -493,6 +565,36 @@ List<CoincidenciaPatron> buscarPatron({
       filtros.mantenerAspecto ? filtros.copyWith(rotativo: false) : filtros;
 
   final salida = <CoincidenciaPatron>[];
+  if (cubabingo) {
+    // En Cubabingo la rejilla es otra: las filas son días del mes y las
+    // columnas meses con sus turnos. La forma del dibujo se busca tal cual en
+    // esa rejilla, así que «mantener aspecto» no es una opción: es la regla.
+    for (final estado in filtros.global ? kEstados : <String>[patron.estado]) {
+      final indice = indices[estado];
+      if (indice == null || indice.isEmpty) continue;
+      salida.addAll(
+        _buscarEnCubabingo(
+          indice: indice,
+          patron: patron,
+          filtros: efectivos.copyWith(mantenerAspecto: false),
+          estado: estado,
+          limite: limite - salida.length,
+          primeraAparicion: _primeraAparicion(estado, indice),
+        ),
+      );
+      if (salida.length >= limite) break;
+    }
+    salida.sort((a, b) {
+      final porFecha = b.ordenAncla.compareTo(a.ordenAncla);
+      if (porFecha != 0) return porFecha;
+      final porEstado = a.estado.compareTo(b.estado);
+      if (porEstado != 0) return porEstado;
+      return ordenDeTurno(a.estado, a.turno)
+          .compareTo(ordenDeTurno(b.estado, b.turno));
+    });
+    return salida.length > limite ? salida.sublist(0, limite) : salida;
+  }
+
   for (final serie in _seriesDe(patron, efectivos)) {
     final indice = indices[serie.estado];
     if (indice == null || indice.isEmpty) continue;
@@ -503,6 +605,7 @@ List<CoincidenciaPatron> buscarPatron({
         filtros: efectivos,
         serie: serie,
         limite: limite - salida.length,
+        primeraAparicion: _primeraAparicion(serie.estado, indice),
       ),
     );
     if (salida.length >= limite) break;
@@ -525,21 +628,34 @@ List<CoincidenciaPatron> _buscarEnSerie({
   required FiltrosPatron filtros,
   required _Serie serie,
   required int limite,
+  Map<String, int> primeraAparicion = const <String, int>{},
 }) {
   if (limite <= 0) return <CoincidenciaPatron>[];
 
-  final ancla = patron.celdas.first;
-  final turnoAncla = serie.turno ?? ancla.turno;
+  final turnosDeLaLoteria =
+      kTurnosPorState[serie.estado] ?? const <String>['M'];
 
-  final celdas = <(int, String, String)>[
-    for (final celda in patron.celdas)
-      (celda.dias, serie.turno ?? celda.turno, celda.fijo),
-  ];
+  // Con «mantener aspecto» cada casilla guarda su columna y la figura se corre
+  // entera; si alguna columna se sale de la lotería, la figura no cabe y no se
+  // busca. Nunca se aplastan todas las casillas en un solo turno: eso rompía
+  // cualquier dibujo que ocupara más de una columna.
+  final celdas = <(int, String, String)>[];
+  for (final celda in patron.celdas) {
+    final turno = serie.turno ??
+        turnoDesplazado(turnosDeLaLoteria, celda.turno, serie.corrimiento);
+    if (turno == null) return <CoincidenciaPatron>[];
+    celdas.add((celda.dias, turno, celda.fijo));
+  }
+  final turnoAncla = celdas.first.$2;
   final objetivo = patron.objetivo;
   final objetivoDias = patron.objetivoDias;
   final objetivoTurno = objetivo == null
       ? null
-      : (serie.turno ?? objetivo.turno);
+      : (serie.turno ??
+          turnoDesplazado(turnosDeLaLoteria, objetivo.turno, serie.corrimiento));
+  if (objetivo != null && objetivoTurno == null) {
+    return <CoincidenciaPatron>[];
+  }
 
   final original = fechaDeOrden(patron.origen.first.orden);
   final diaSemana = original.weekday;
@@ -556,16 +672,11 @@ List<CoincidenciaPatron> _buscarEnSerie({
   // un conjunto: con «sin turno» o «global» todos caen en el mismo, y antes se
   // agregaba dos veces y la rejilla salía duplicada.
   final turnos = <String>{
-    for (final turno in patron.turnos) serie.turno ?? turno,
+    for (final (_, turno, _) in celdas) turno,
     if (objetivoTurno != null) objetivoTurno,
   }.toList()
     ..sort((a, b) => ordenDeTurno(serie.estado, a)
         .compareTo(ordenDeTurno(serie.estado, b)));
-
-  // La firma del dibujo no cambia entre candidatos: se calcula una vez.
-  final firmaPatron = filtros.mantenerAspecto
-      ? firmaDeAspecto(<String>[for (final celda in patron.celdas) celda.fijo])
-      : null;
 
   final salida = <CoincidenciaPatron>[];
   for (final orden in candidatos) {
@@ -585,9 +696,6 @@ List<CoincidenciaPatron> _buscarEnSerie({
       valores.add(valor);
     }
     if (faltante) continue;
-    if (firmaPatron != null && firmaDeAspecto(valores) != firmaPatron) {
-      continue;
-    }
     if (!_cumple(valores, patron.celdas, filtros)) continue;
 
     final claves = <String>{};
@@ -599,6 +707,11 @@ List<CoincidenciaPatron> _buscarEnSerie({
     String? fijoObjetivo;
     if (objetivoDias != null) {
       ordenObjetivo = ordenDeFecha(sumarDias(base, objetivoDias));
+      // Si la lotería todavía no jugaba ese turno, la casilla objetivo no
+      // existía: la aparición no cuenta. Un turno que ya jugaba y ese día no
+      // sorteó sí cuenta, y va como vacío.
+      final inicio = primeraAparicion[objetivoTurno];
+      if (inicio != null && ordenObjetivo < inicio) continue;
       fijoObjetivo = indice[ordenObjetivo]?[objetivoTurno];
     }
 
@@ -618,6 +731,137 @@ List<CoincidenciaPatron> _buscarEnSerie({
         ordenAncla: orden,
         ordenHasta: ordenDeFecha(sumarDias(base, ultima.$1)),
         turnos: turnos,
+        claves: claves,
+        ordenObjetivo: ordenObjetivo,
+        objetivoTurno: objetivoTurno,
+        objetivoFijo: fijoObjetivo,
+      ),
+    );
+  }
+
+  return salida;
+}
+
+/// Busca la figura en la rejilla de Cubabingo: filas de días del mes y
+/// columnas de mes con turno.
+///
+/// La forma se toma de la tabla, no del calendario: una casilla a tres filas
+/// abajo y dos columnas a la derecha del ancla cae siempre ahí, aunque entre las
+/// dos fechas haya veinte días o dos. Es la forma que el usuario ve dibujada.
+List<CoincidenciaPatron> _buscarEnCubabingo({
+  required Map<int, Map<String, String>> indice,
+  required PatronTabla patron,
+  required FiltrosPatron filtros,
+  required String estado,
+  required int limite,
+  required Map<String, int> primeraAparicion,
+}) {
+  if (limite <= 0) return <CoincidenciaPatron>[];
+
+  final turnos = kTurnosPorState[estado] ?? const <String>['M'];
+  final ancla = patron.celdas.first;
+  final colAncla = columnaCubabingo(ancla.mes, ancla.turno, turnos);
+
+  final celdas = <(int, int, String)>[
+    for (final celda in patron.celdas)
+      (
+        celda.dia - ancla.dia,
+        columnaCubabingo(celda.mes, celda.turno, turnos) - colAncla,
+        celda.fijo,
+      ),
+  ];
+
+  final objetivo = patron.objetivo;
+  final objetivoForma = objetivo == null
+      ? null
+      : (
+          (objetivo.orden % 100) - ancla.dia,
+          columnaCubabingo((objetivo.orden ~/ 100) % 100, objetivo.turno, turnos) -
+              colAncla,
+        );
+
+  final original = fechaDeOrden(patron.origen.first.orden);
+  final diaSemana = original.weekday;
+  final diaMes = original.day;
+
+  final candidatos = <(int, String)>[
+    for (final orden in indice.keys)
+      for (final turno in indice[orden]!.keys) (orden, turno),
+  ]..sort((a, b) {
+      final porFecha = b.$1.compareTo(a.$1);
+      if (porFecha != 0) return porFecha;
+      return ordenDeTurno(estado, a.$2).compareTo(ordenDeTurno(estado, b.$2));
+    });
+
+  final salida = <CoincidenciaPatron>[];
+  for (final (orden, turnoAncla) in candidatos) {
+    if (salida.length >= limite) break;
+    final base = fechaDeOrden(orden);
+    if (filtros.semana && base.weekday != diaSemana) continue;
+    if (filtros.diaMes && base.day != diaMes) continue;
+    // El ancla también tiene que existir para ese turno.
+    final inicioAncla = primeraAparicion[turnoAncla];
+    if (inicioAncla != null && orden < inicioAncla) continue;
+
+    final colBase = columnaCubabingo(base.month, turnoAncla, turnos);
+
+    final valores = <String>[];
+    final claves = <String>{};
+    final usados = <String>{};
+    var faltante = false;
+    var ordenHasta = orden;
+    for (final (dd, dc, _) in celdas) {
+      final (salto, mes, turno) = mesDeColumnaCubabingo(colBase + dc, turnos);
+      final dia = base.day + dd;
+      if (dia < 1 || dia > 31) {
+        faltante = true;
+        break;
+      }
+      final fecha = DateTime(base.year + salto, mes, dia);
+      // El día 30 de febrero no existe: la figura no cabe en ese mes.
+      if (fecha.month != mes || fecha.day != dia) {
+        faltante = true;
+        break;
+      }
+      final claveOrden = ordenDeFecha(fecha);
+      final valor = indice[claveOrden]?[turno];
+      if (valor == null) {
+        faltante = true;
+        break;
+      }
+      valores.add(valor);
+      claves.add('$claveOrden|$turno');
+      if (claveOrden > ordenHasta) ordenHasta = claveOrden;
+    }
+    if (faltante) continue;
+    if (!_cumple(valores, patron.celdas, filtros)) continue;
+
+    int? ordenObjetivo;
+    String? objetivoTurno;
+    String? fijoObjetivo;
+    if (objetivoForma != null) {
+      final (dd, dc) = objetivoForma;
+      final (salto, mes, turno) = mesDeColumnaCubabingo(colBase + dc, turnos);
+      final dia = base.day + dd;
+      if (dia < 1 || dia > 31) continue;
+      final fecha = DateTime(base.year + salto, mes, dia);
+      if (fecha.month != mes || fecha.day != dia) continue;
+      ordenObjetivo = ordenDeFecha(fecha);
+      objetivoTurno = turno;
+      final inicio = primeraAparicion[turno];
+      if (inicio != null && ordenObjetivo < inicio) continue;
+      fijoObjetivo = indice[ordenObjetivo]?[turno];
+    }
+
+    salida.add(
+      CoincidenciaPatron(
+        estado: estado,
+        turno: turnoAncla,
+        ordenAncla: orden,
+        ordenHasta: ordenHasta,
+        turnos: usados.toList()
+          ..sort((a, b) => ordenDeTurno(estado, a)
+              .compareTo(ordenDeTurno(estado, b))),
         claves: claves,
         ordenObjetivo: ordenObjetivo,
         objetivoTurno: objetivoTurno,

@@ -18,14 +18,14 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 |---|---|
 | **Tabla** | Barra con el resumen activo, **Reglas de color**, **Buscar patrón**, **Filtros** (hoja inferior: año, mes, lotería, vista y zoom) y **Exportar**. El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
-| **Predicción** | La tarjeta del sorteo (top 10, decena, terminal, cuadrantes) y debajo el **asesor** con el estudio completo de once fuentes, la cobertura que pide la cuenta, la jugada concreta y un sello con las fuentes que votaron; convergencia de cinco métodos (horario, estado, arriba, lateral izquierdo y derecho) con secuencias 4, 3 y 2, y la de 1 opcional; eficiencia medida en vivo y detalle completo por método. |
+| **Predicción** | La tarjeta del sorteo (top 10, decena, terminal, cuadrantes) y debajo el **asesor**, que estudia la serie con veintiuna fuentes —las once de siempre más posiciones atrasadas, dobles, los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo el historial), el mismo mes y la misma semana de años anteriores, y la charada del último fijo con sus sucesores medidos—, propone la cobertura que pide la cuenta y la jugada concreta, y muestra la charada del último fijo como se lee en la calle. La predicción se guarda sola en Prdcn, sin botón. |
 | **Jugada** (menú) | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
-| **Historial** | Resultados de hoy, historial por mes, **Prdcn** (cada predicción con su día, su jugada principal y su resultado) y extras (adivinanza, charada numérica y cadena de charada). |
+| **Historial** | Resultados de hoy, historial por mes, **Prdcn** (cada predicción con su día, su jugada principal y su resultado, copiado además en `Descargas/vtablasppl/Prdcn.json`) y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Se abre desde la barra de la tabla: alta y borrado de reglas de color (fijo completo, pareja 00…99, dígito, decena, terminal). |
 | **Predictor** | Motor de sugerencias para Florida (día y tarde) con resonancia cromática, radar temporal y transición día→tarde. |
 | **Ayuda** | Se abre desde el menú de tres puntos: glosario de columnas, cuándo jugar, rendimiento medido, versión y autor. |
 | **Laboratorio** | Se abre desde el menú de tres puntos: buscador de 40 métodos con corrección por falsos descubrimientos (en cuatro ventanas de años) y optimizador de la cobertura que maximiza la probabilidad de llegar a una meta. |
-| **Notificaciones** | La campana de la barra superior reúne las alertas guardadas; se marcan leídas solas al abrir el panel. |
+| **Notificaciones** | La campana de la barra superior reúne las alertas del panel; se marcan leídas solas al abrir. **Limpiar panel** vacía la campana y no toca Prdcn. |
 | **Datos** | Se abre con el icono de nube con la flecha de descarga de la barra: primero la aclaración de la actualización, después el estado de la base local. |
 
 Los turnos se leen **Día, Tarde y Noche** en toda la app. La data interna
@@ -654,21 +654,28 @@ contradigan (decena y terminal son excluyentes; global ya incluye sin turno).
 | **Búsqueda global** | En las tres loterías y en todos los turnos. |
 | **Respetar semana** | El dibujo tiene que caer el mismo día de la semana que el original. |
 | **Respetar día del mes** | El dibujo tiene que caer el mismo día del mes que el original. |
-| **Mantener aspecto** | El dibujo encontrado conserva las repeticiones internas del original: los que se repiten se repiten, los que comparten decena la comparten, igual con la terminal, los inversos y las parejas. |
+| **Mantener aspecto** | La figura conserva su forma en la rejilla: cada casilla cae a la misma distancia en días y en la misma columna de turno, y la casilla objetivo entra en la figura. Con sin turno o global la figura se corre entera de columna, nunca se aplasta en una sola. |
 
 Sin turno y global comparan **el dibujo entero** contra cada turno o cada
 lotería, no casilla por casilla: un patrón tomado en FL M se busca en FL M y en
 FL E. Semana y día del mes se aplican al ancla (la primera casilla), que es lo
 coherente cuando lo que se mide son días de distancia.
 
-**Mantener aspecto** es el filtro que mira la figura, no los números. Un dibujo
-se ve de una manera porque sus casillas se repiten o se parecen: dos fijos
-iguales, dos que comparten decena, dos que comparten terminal, un inverso
-(34 y 43), una pareja (44). Con decena o terminal la búsqueda deja entrar
-números distintos y la figura puede cambiar de forma; con este filtro se exige
-que la estructura sea la misma en las mismas casillas. Se lleva mal con
-rotativo —si las casillas cambian de lugar ya no hay figura que conservar—, así
-que activar uno apaga el otro.
+**Mantener aspecto** es el filtro que mira la forma del dibujo en la rejilla.
+Si dibujás una L —una casilla en Mañana, otra dos días después en Tarde y la
+objetivo al lado—, lo que se busca no es solo la distancia entre las casillas:
+la figura tiene que seguir siendo una L, con cada casilla en su columna. La
+casilla objetivo también forma parte de la figura.
+
+Con **sin turno** o **global** este filtro cambia lo que hace la búsqueda. Sin
+él, las casillas se comparan todas en un mismo turno, y una figura que ocupaba
+dos columnas se aplasta en una. Con él, la figura entera se corre de columna: la
+misma L dibujada en Mañana y Tarde se busca en Tarde y Noche (Georgia) o se
+queda sin resultado en Florida, que solo juega dos turnos y no tiene dónde
+meterla. Nunca se inventa una casilla que la lotería no tiene.
+
+Se lleva mal con rotativo —si las casillas cambian de lugar ya no hay figura que
+conservar—, así que activar uno apaga el otro.
 
 ### La ventana de resultados
 
@@ -678,11 +685,12 @@ que activar uno apaga el otro.
 - **La rejilla es la de la tabla donde dibujaste.** Si dibujaste en Cubabingo,
   el dibujo y cada aparición se ven en la rejilla de Cubabingo: los días del mes
   en las filas, y cada mes con sus turnos en las columnas, con el mes arriba, el
-  turno debajo y el número del día a la izquierda. Si dibujaste en la vista por
-  turnos, se ven como siempre: una semana completa por encima y otra por debajo,
-  una fila por semana y siete columnas por turno. Cuando la figura no entra, la
-  rejilla se queda con un alto fijo y se mueve en los dos ejes, con la primera
-  vista puesta en la casilla objetivo.
+  turno debajo y el número del día a la izquierda. No se muestra la tabla
+  completa: se recorta a la zona de la figura más **dos casillas de margen** por
+  cada borde, y la rejilla se mueve en los dos ejes con la primera vista puesta
+  en la casilla objetivo. Si dibujaste en la vista por turnos, se ven como
+  siempre: una semana completa por encima y otra por debajo, una fila por semana
+  y siete columnas por turno.
 - **Objetivos**: los fijos que salieron en la casilla objetivo en todas las
   apariciones, agrupados por repeticiones y ordenados de mayor a menor, con su
   barra y su porcentaje. Las que quedaron vacías van al final.
@@ -708,10 +716,31 @@ que activar uno apaga el otro.
   entrar y los textos largos se parten en líneas. Se incluyen las 20
   apariciones más recientes de las encontradas, y si hay más se avisa al pie.
 
-El motor está en `lib/logic/patron_tabla.dart` (búsqueda, aspecto, objetivos y
-anillo), la ventana en `lib/ui/patron_resultados_page.dart` (con las dos
-rejillas, `RejillaPatron` y `RejillaCubabingo`) y la imagen en
-`lib/export/patron_imagen.dart`.
+### Buscar dentro de Cubabingo
+
+La rejilla de Cubabingo no es la de turnos, así que la búsqueda también cambia.
+Ahí las filas son **días del mes** y las columnas son **cada mes con sus
+turnos**: la figura se mide sobre esa rejilla, no por días de calendario. Una
+casilla dos filas abajo y una columna a la derecha del ancla cae siempre ahí,
+aunque entre las dos fechas haya veinte días. Por eso **mantener aspecto no se
+ofrece en Cubabingo**: la forma ya es la regla de la rejilla.
+
+Los filtros que sí tienen sentido ahí son los de la comparación —rotativo,
+decena, terminal, parejas, global, misma semana y mismo día del mes—; sin turno
+no aporta nada porque el ancla ya puede caer en cualquier turno de cualquier
+mes.
+
+Una advertencia del histórico: **no todas las loterías jugaron todos los turnos
+desde el principio**. Florida empezó con un solo turno y después sumó el otro, y
+lo mismo pasó en las otras. Cuando la casilla objetivo caía en un turno que
+todavía no existía, antes se contaba como «vacío» y ensuciaba el conteo. Ahora
+esa aparición no cuenta: no es un vacío, es una casilla que no estaba. Un turno
+que ya jugaba y ese día no sorteó sí cuenta, y va como vacío.
+
+El motor está en `lib/logic/patron_tabla.dart` (búsqueda por turnos y por
+Cubabingo, objetivos y anillo), la ventana en
+`lib/ui/patron_resultados_page.dart` (con las dos rejillas, `RejillaPatron` y
+`RejillaCubabingo`) y la imagen en `lib/export/patron_imagen.dart`.
 Las series de las tres loterías se indexan una vez y se reusan (`indicesDe`), y
 la rejilla memoriza sus casillas para que marcar una no reconstruya las otras
 mil.

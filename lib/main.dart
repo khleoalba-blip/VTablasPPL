@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/charadas.dart';
 import 'data/repositorio.dart';
 import 'state/app_state.dart';
 import 'ui/home_shell.dart';
@@ -7,6 +8,8 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // La charada del asesor se carga de una vez, mientras arranca la interfaz.
+  Charadas.cargar();
   runApp(const VTablasPPLApp());
 }
 

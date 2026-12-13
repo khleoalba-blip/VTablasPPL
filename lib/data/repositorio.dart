@@ -25,6 +25,11 @@ class Repositorio {
   static const String archivoAlertas = 'alertas_leidas.json';
   static const String archivoPago = 'pago_banca.json';
 
+  /// Copia del historial de predicciones a la vista del usuario, en la carpeta
+  /// de descargas del teléfono. Es la que sobrevive a una desinstalación.
+  static const String carpetaDescargas = 'vtablasppl';
+  static const String archivoPrdcn = 'Prdcn.json';
+
   /// Marca de la semilla aplicada. Si cambia la semilla, se sube el número
   /// para que las instalaciones existentes la vuelvan a fusionar.
   static const String _marcaSemilla = 'semilla_1988_v1.ok';
@@ -187,26 +192,138 @@ class Repositorio {
     await archivo.writeAsString(jsonEncode(pago.toJson()));
   }
 
-  Future<DateTime?> cargarUltimaLecturaAlertas() async {
+  /// Lee las marcas de la campana. El archivo guarda dos fechas: la última
+  /// lectura (`iso`) y la última limpieza del panel (`panel`).
+  Future<Map<String, dynamic>> _leerMarcasAlertas() async {
     try {
       final archivo = await _archivo(archivoAlertas);
-      if (!await archivo.exists()) return null;
+      if (!await archivo.exists()) return <String, dynamic>{};
       final datos = jsonDecode(await archivo.readAsString());
-      if (datos is Map && datos['iso'] is String) {
-        return DateTime.tryParse(datos['iso'] as String);
-      }
-      return null;
+      if (datos is Map) return Map<String, dynamic>.from(datos);
+      return <String, dynamic>{};
     } catch (_) {
-      return null;
+      return <String, dynamic>{};
     }
   }
 
-  Future<void> guardarUltimaLecturaAlertas(DateTime fecha) async {
-    final archivo = await _archivo(archivoAlertas);
-    await archivo.writeAsString(jsonEncode(<String, String>{
-      'iso': fecha.toIso8601String(),
-    }));
+  Future<DateTime?> _leerMarca(String clave) async {
+    final datos = await _leerMarcasAlertas();
+    final valor = datos[clave];
+    return valor is String ? DateTime.tryParse(valor) : null;
   }
+
+  Future<void> _guardarMarca(String clave, DateTime fecha) async {
+    final datos = await _leerMarcasAlertas();
+    datos[clave] = fecha.toIso8601String();
+    final archivo = await _archivo(archivoAlertas);
+    await archivo.writeAsString(jsonEncode(datos));
+  }
+
+  /// Carpeta `Descargas/vtablasppl`.
+  ///
+  /// En Android la carpeta pública de descargas es la primera opción; si el
+  /// sistema no deja escribir ahí (permiso de almacenamiento sin conceder), se
+  /// usa la carpeta de descargas de la app, que siempre está disponible. En
+  /// escritorio se pregunta al sistema.
+  Future<Directory?> _dirDescargas() async {
+    final candidatos = <Directory>[];
+    try {
+      if (Platform.isAndroid) {
+        candidatos
+            .add(Directory('/storage/emulated/0/Download/$carpetaDescargas'));
+      } else {
+        final descargas = await getDownloadsDirectory();
+        if (descargas != null) {
+          candidatos
+              .add(Directory('${descargas.path}${Platform.pathSeparator}'
+                  '$carpetaDescargas'));
+        }
+      }
+    } catch (_) {
+      // Sin carpeta de descargas del sistema: queda la de documentos.
+    }
+    try {
+      final documentos = await _dir();
+      candidatos.add(
+        Directory('${documentos.path}${Platform.pathSeparator}$carpetaDescargas'),
+      );
+    } catch (_) {
+      // Sin documentos de la app no hay dónde escribir.
+    }
+
+    for (final carpeta in candidatos) {
+      try {
+        if (!await carpeta.exists()) await carpeta.create(recursive: true);
+        // Se prueba escribir de verdad: en Android 11 el permiso se concede
+        // fuera de la app y la carpeta pública existe igual.
+        final prueba = File('${carpeta.path}${Platform.pathSeparator}.ok');
+        await prueba.writeAsString('ok', flush: true);
+        await prueba.delete();
+        return carpeta;
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /// Historial de predicciones guardado en `Descargas/vtablasppl/Prdcn.json`.
+  ///
+  /// Devuelve una lista vacía si todavía no existe el archivo o si el teléfono
+  /// no deja leerlo: el historial interno sigue siendo la fuente de verdad.
+  Future<List<PrediccionGuardada>> cargarHistorialDescargas() async {
+    try {
+      final carpeta = await _dirDescargas();
+      if (carpeta == null) return <PrediccionGuardada>[];
+      final archivo = File('${carpeta.path}${Platform.pathSeparator}$archivoPrdcn');
+      if (!await archivo.exists()) return <PrediccionGuardada>[];
+      final crudo = await archivo.readAsString();
+      if (crudo.trim().isEmpty) return <PrediccionGuardada>[];
+      final datos = jsonDecode(crudo);
+      if (datos is! List) return <PrediccionGuardada>[];
+      final salida = <PrediccionGuardada>[];
+      for (final item in datos) {
+        if (item is! Map) continue;
+        final prediccion =
+            PrediccionGuardada.fromJson(Map<String, dynamic>.from(item));
+        if (prediccion != null) salida.add(prediccion);
+      }
+      return salida;
+    } catch (_) {
+      return <PrediccionGuardada>[];
+    }
+  }
+
+  /// Escribe la copia externa del historial. No lanza: si el teléfono no deja,
+  /// el historial interno ya quedó guardado.
+  Future<void> guardarHistorialDescargas(
+    List<PrediccionGuardada> historial,
+  ) async {
+    try {
+      final carpeta = await _dirDescargas();
+      if (carpeta == null) return;
+      final archivo = File('${carpeta.path}${Platform.pathSeparator}$archivoPrdcn');
+      await archivo.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(<Map<String, dynamic>>[
+          for (final prediccion in historial) prediccion.toJson(),
+        ]),
+        flush: true,
+      );
+    } catch (_) {
+      // Queda la copia interna.
+    }
+  }
+
+  Future<DateTime?> cargarUltimaLecturaAlertas() => _leerMarca('iso');
+
+  Future<void> guardarUltimaLecturaAlertas(DateTime fecha) =>
+      _guardarMarca('iso', fecha);
+
+  /// Cuándo se limpió el panel de notificaciones por última vez.
+  Future<DateTime?> cargarPanelLimpiado() => _leerMarca('panel');
+
+  Future<void> guardarPanelLimpiado(DateTime fecha) =>
+      _guardarMarca('panel', fecha);
 }
 
 /// Lee el archivo y lo parsea. Vive fuera de la clase para poder ejecutarse

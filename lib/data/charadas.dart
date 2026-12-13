@@ -9,6 +9,21 @@ class Charadas {
   static Map<String, List<String>>? _porNumero;
   static Map<String, List<CadenaCharada>>? _cadena;
 
+  /// La cadena de la charada que ya se cargó, si se cargó.
+  ///
+  /// El asesor la lee de acá: la carga se hace una vez al arrancar y no se
+  /// vuelve a tocar. Si todavía no está, el estudio sigue sin las palabras.
+  static Map<String, List<CadenaCharada>>? get cache => _cadena;
+
+  /// Carga la cadena sin romper nada si falla. Se llama al arrancar la app.
+  static Future<void> cargar() async {
+    try {
+      await cadena();
+    } catch (_) {
+      // Sin charada el asesor estudia igual, solo que sin las palabras.
+    }
+  }
+
   static Future<Map<String, List<String>>> numeros() async {
     final cache = _porNumero;
     if (cache != null) return cache;

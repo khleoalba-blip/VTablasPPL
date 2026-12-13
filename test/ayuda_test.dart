@@ -108,9 +108,12 @@ void main() {
     await estado.marcarAlertasLeidas();
     expect(estado.alertasNoLeidas, 0);
 
-    await estado.vaciarAlertas();
+    // Limpiar el panel solo vacía la campana: las dos predicciones siguen en
+    // Prdcn, que es el registro de lo que se jugó.
+    await estado.limpiarPanelAlertas();
     expect(estado.alertas, isEmpty);
-    expect(estado.historial.length, 1);
+    expect(estado.historial.length, 2);
+    expect(estado.historial.any((p) => p.motivo != null), isTrue);
   });
 
   testWidgets('la ayuda muestra versión, autor y glosario', (tester) async {
@@ -126,7 +129,7 @@ void main() {
     expect(find.text('Cómo funciona la app'), findsOneWidget);
 
     // La tarjeta "Acerca de" está al final: hay que bajar hasta ella.
-    for (var paso = 0; paso < 8; paso++) {
+    for (var paso = 0; paso < 20; paso++) {
       await tester.drag(find.byType(ListView), const Offset(0, -700));
       await tester.pumpAndSettle();
     }

@@ -1,4 +1,4 @@
-﻿/// Constantes compartidas de la app.
+/// Constantes compartidas de la app.
 ///
 /// Las rutas de scraping son las mismas páginas públicas que usa la versión
 /// de escritorio: no requieren cuenta ni cookies de sesión.
@@ -7,7 +7,7 @@ library;
 const String kBaseUrl = 'https://www.lotterycorner.com';
 
 /// Versión visible en la app (debe coincidir con pubspec.yaml).
-const String kVersionApp = '1.17.0';
+const String kVersionApp = '1.18.0';
 
 const String kDesarrollador = 'Ing.YaeCk';
 

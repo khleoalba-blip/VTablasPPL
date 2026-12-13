@@ -15,6 +15,33 @@ List<Sorteo> _serie(List<(String, String, String)> datos) => <Sorteo>[
         ),
     ];
 
+List<Sorteo> _serieGa(List<(String, String, String)> datos) => <Sorteo>[
+      for (final (fecha, turno, fijo) in datos)
+        Sorteo(
+          date: fecha,
+          state: 'GA',
+          draw: turno,
+          numbers: '0-0-0',
+          fijos: <String>[fijo],
+        ),
+    ];
+
+List<CeldaOrigen> _celdasGa(List<(String, String, String)> datos) =>
+    <CeldaOrigen>[
+      for (final (fecha, turno, fijo) in datos)
+        CeldaOrigen(
+          orden: ordenDeFecha(
+            DateTime(
+              2000 + int.parse(fecha.substring(6)),
+              int.parse(fecha.substring(3, 5)),
+              int.parse(fecha.substring(0, 2)),
+            ),
+          ),
+          turno: turno,
+          fijo: fijo,
+        ),
+    ];
+
 List<CeldaOrigen> _celdas(List<(String, String, String)> datos) => <CeldaOrigen>[
       for (final (fecha, turno, fijo) in datos)
         CeldaOrigen(
@@ -31,65 +58,77 @@ List<CeldaOrigen> _celdas(List<(String, String, String)> datos) => <CeldaOrigen>
     ];
 
 void main() {
-  test('la firma del aspecto guarda las relaciones, no los números', () {
-    final base = firmaDeAspecto(<String>['33', '45']);
-    expect(firmaDeAspecto(<String>['66', '45']), base);
-    // Una pareja en la primera casilla pesa: 66 y 33 son igual de parejas.
-    expect(firmaDeAspecto(<String>['66', '45']).contains('p1'), isTrue);
-    // Compartir terminal cambia el aspecto.
-    expect(firmaDeAspecto(<String>['77', '47']), isNot(base));
-    // Compartir decena también.
-    expect(firmaDeAspecto(<String>['33', '35']), isNot(base));
-    // El inverso también.
-    expect(firmaDeAspecto(<String>['34', '43']),
-        isNot(firmaDeAspecto(<String>['34', '45'])));
-    expect(firmaDeAspecto(<String>['56', '65']), firmaDeAspecto(<String>['34', '43']));
-  });
-
-  test('mantener aspecto descarta los dibujos que cambian sus repeticiones',
-      () {
-    final datos = _serie(<(String, String, String)>[
+  test('mantener aspecto corre la figura entera de turno', () {
+    // Georgia tiene tres turnos: una L dibujada en Mañana y Tarde puede
+    // aparecer corrida una columna, en Tarde y Noche.
+    final datos = _serieGa(<(String, String, String)>[
       ('05/01/26', 'M', '33'),
       ('07/01/26', 'E', '45'),
-      ('05/02/26', 'M', '66'),
-      ('07/02/26', 'E', '45'),
-      ('05/03/26', 'M', '77'),
-      ('07/03/26', 'E', '47'),
+      ('05/02/26', 'E', '33'),
+      ('07/02/26', 'N', '45'),
+      // Un señuelo que solo se ve si la figura se aplasta en una columna.
+      ('05/03/26', 'M', '33'),
+      ('07/03/26', 'M', '45'),
     ]);
     final indices = indicesDe(datos);
     final patron = PatronTabla.construir(
-      estado: 'FL',
-      elegidas: _celdas(<(String, String, String)>[
+      estado: 'GA',
+      elegidas: _celdasGa(<(String, String, String)>[
         ('05/01/26', 'M', '33'),
         ('07/01/26', 'E', '45'),
       ]),
     )!;
 
-    // Sin aspecto: la pareja vale por pareja y la decena por decena, así que
-    // entran las tres fechas.
-    final sueltos = buscarPatron(
+    // Sin turno y sin forma: las dos casillas tienen que caer en el mismo
+    // turno, así que entra el señuelo del 05/03.
+    final aplastado = buscarPatron(
       indices: indices,
       patron: patron,
-      filtros: const FiltrosPatron(parejas: true, decena: true),
+      filtros: const FiltrosPatron(sinTurno: true),
     );
-    expect(sueltos.length, 3);
+    expect(aplastado.map((c) => c.ordenAncla), contains(20260305));
 
-    // Con aspecto, el 77 y el 47 comparten terminal y el dibujo original no.
-    final conAspecto = buscarPatron(
+    // Con la forma, el 05/03 queda afuera y entra el 05/02, que es la misma
+    // figura corrida una columna.
+    final conForma = buscarPatron(
       indices: indices,
       patron: patron,
-      filtros: const FiltrosPatron(
-        parejas: true,
-        decena: true,
-        mantenerAspecto: true,
-      ),
+      filtros: const FiltrosPatron(sinTurno: true, mantenerAspecto: true),
     );
-    expect(conAspecto.length, 2);
-    expect(
-      conAspecto.any((c) => c.ordenAncla == 20260305),
-      isFalse,
-      reason: 'el 05/03 cambia las repeticiones internas del dibujo',
+    expect(conForma.map((c) => c.ordenAncla), contains(20260205));
+    expect(conForma.map((c) => c.ordenAncla), isNot(contains(20260305)));
+    final corrida = conForma.firstWhere((c) => c.ordenAncla == 20260205);
+    expect(corrida.turno, 'E');
+  });
+
+  test('una figura de tres columnas no entra en una lotería de dos turnos',
+      () {
+    final datos = _serieGa(<(String, String, String)>[
+      ('05/01/26', 'M', '11'),
+      ('07/01/26', 'E', '22'),
+      ('09/01/26', 'N', '33'),
+      ('05/02/26', 'M', '11'),
+      ('07/02/26', 'E', '22'),
+      ('09/02/26', 'N', '33'),
+    ]);
+    final patron = PatronTabla.construir(
+      estado: 'GA',
+      elegidas: _celdasGa(<(String, String, String)>[
+        ('05/01/26', 'M', '11'),
+        ('07/01/26', 'E', '22'),
+        ('09/01/26', 'N', '33'),
+      ]),
+    )!;
+
+    // La misma figura, pero Florida solo juega dos turnos: en su rejilla la
+    // tercera columna se sale y la figura no cabe. No se inventa un resultado.
+    final global = buscarPatron(
+      indices: indicesDe(datos),
+      patron: patron,
+      filtros: const FiltrosPatron(global: true, mantenerAspecto: true),
     );
+    expect(global, isNotEmpty);
+    expect(global.every((c) => c.estado == 'GA'), isTrue);
   });
 
   test('mantener aspecto apaga el rotativo', () {

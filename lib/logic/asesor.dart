@@ -3,8 +3,12 @@
 /// No inventa una fórmula nueva. Junta lo que ya calcula cada pantalla
 /// —convergencia de los cinco métodos, puntaje FFG, fijos críticos, frecuencia,
 /// atraso, racha corta, decena y terminal dominantes, cuadrante dominante y
-/// cuadrante medido, y el color dominante de las reglas— y cuenta cuántas
-/// fuentes independientes coinciden en cada fijo.
+/// cuadrante medido, y el color dominante de las reglas— y le suma el estudio
+/// de siempre del bolitero: los dígitos por posición, los dobles, las cuatro
+/// ventanas del historial (tres meses, año actual, tres a cinco años y todo),
+/// el mismo mes y la misma semana de los años anteriores, y la charada del
+/// último fijo con sus sucesores medidos. Con todo eso cuenta cuántas fuentes
+/// coinciden en cada fijo.
 ///
 /// Dos cosas lo mantienen honesto:
 ///
@@ -21,6 +25,7 @@ import 'dart:ui' show Color;
 import '../models/sorteo.dart';
 import 'estadisticas.dart';
 import 'medidas_vivas.dart';
+import 'pensador.dart';
 import 'plan.dart';
 import 'prediccion.dart';
 
@@ -49,6 +54,16 @@ class FuenteAsesor {
     FuenteAsesor('Racha corta', 1.1, 'los más salidos en los últimos 50'),
     FuenteAsesor('Color dominante', 0.9, 'el color más salido en los últimos 60'),
     FuenteAsesor('Cuadrante medido', 1.1, 'el cuadrante que la medición sostiene'),
+    FuenteAsesor('Posición atrasada', 1.3, 'la decena y la terminal que más tardan'),
+    FuenteAsesor('Dobles atrasados', 1.2, 'los dobles que hace más tiempo no salen'),
+    FuenteAsesor('Dígitos 3 meses', 1.1, 'las posiciones de los últimos 3 meses'),
+    FuenteAsesor('Dígitos del año', 1, 'las posiciones de lo que va del año'),
+    FuenteAsesor('Dígitos 3 a 5 años', 0.9, 'las posiciones del medio plazo'),
+    FuenteAsesor('Dígitos del historial', 0.8, 'las posiciones de toda la serie'),
+    FuenteAsesor('Mes de años anteriores', 1.1, 'este mes en los años que ya se jugaron'),
+    FuenteAsesor('Semana del año', 1, 'esta semana en los años anteriores'),
+    FuenteAsesor('Charada del último fijo', 1.2, 'la cadena de palabras del último fijo'),
+    FuenteAsesor('Sucesores medidos', 1.4, 'los fijos que salieron después del último'),
   ];
 }
 
@@ -85,6 +100,9 @@ class JugadaAsesorada {
     this.cuadranteVentana = 30,
     this.cuadranteZ = 0,
     this.corte = 1,
+    this.ultimoFijo,
+    this.ultimoPalabra,
+    this.transicion,
   });
 
   /// Los cien fijos ordenados por consenso (los que no recibieron voto van al
@@ -111,6 +129,15 @@ class JugadaAsesorada {
 
   /// Cuántos fijos sostienen tres fuentes o más (el corte del estudio).
   final int corte;
+
+  /// El último fijo de la serie, como se escribe en la charada (`05`).
+  final String? ultimoFijo;
+
+  /// La primera palabra que representa a ese fijo (`MONJA`).
+  final String? ultimoPalabra;
+
+  /// Qué salió después de ese fijo, medido sobre la serie.
+  final TransicionFijo? transicion;
 
   bool get vacio => ranking.isEmpty || ranking.first.puntaje <= 0;
 
@@ -236,6 +263,7 @@ JugadaAsesorada asesorar({
   bool secuencia1 = false,
   Convergencia? convergencia,
   Color? Function(String fijo)? colorDe,
+  Map<String, List<({int fijo, String palabra})>>? charada,
 }) {
   final registros = datos
       .where((s) => s.state == estado && s.draw == turno)
@@ -260,6 +288,17 @@ JugadaAsesorada asesorar({
       final fijo = limpia[i];
       puntos[fijo] = (puntos[fijo] ?? 0) + fuente.peso * (tope - i) / tope;
       (razones[fijo] ??= <String>[]).add('${fuente.nombre} #${i + 1}');
+    }
+  }
+
+  /// Suma peso sin votar una lista: se usa cuando el estudio dice que una
+  /// familia entera de fijos está cargada y no un número concreto.
+  void bonificar(List<int> lista, double peso, String razon) {
+    if (lista.isEmpty) return;
+    for (final fijo in lista) {
+      if (fijo < 0 || fijo > 99) continue;
+      puntos[fijo] = (puntos[fijo] ?? 0) + peso;
+      (razones[fijo] ??= <String>[]).add(razon);
     }
   }
 
@@ -438,6 +477,129 @@ JugadaAsesorada asesorar({
     }
   }
 
+  // 12. Posición atrasada: en un fijo de dos dígitos manda la decena y la
+  // terminal. Se cruza la decena que más tarda con las terminales ordenadas
+  // por atraso, y al revés, para no votar por un solo dígito suelto.
+  final porAtrasoDecena = analisis.decenas.toList()
+    ..sort((a, b) => b.atraso.compareTo(a.atraso));
+  final porAtrasoTerminal = analisis.terminales.toList()
+    ..sort((a, b) => b.atraso.compareTo(a.atraso));
+  if (porAtrasoDecena.isNotEmpty && porAtrasoTerminal.isNotEmpty) {
+    final decenaTarde = porAtrasoDecena.first.digito;
+    aportar(
+      <int>[
+        for (final t in porAtrasoTerminal) decenaTarde * 10 + t.digito,
+      ],
+      FuenteAsesor.todas[11],
+      nota: 'decena $decenaTarde, ${porAtrasoDecena.first.atraso} sorteos',
+    );
+    final terminalTarde = porAtrasoTerminal.first.digito;
+    aportar(
+      <int>[
+        for (final d in porAtrasoDecena) d.digito * 10 + terminalTarde,
+      ],
+      FuenteAsesor.todas[11],
+      nota: 'terminal $terminalTarde, ${porAtrasoTerminal.first.atraso} sorteos',
+    );
+  }
+
+  // 13. Dobles: los individuales que más tardan y, si el conjunto está
+  // cargado, un empujón a todos. Un doble es una salida más del tablero, no
+  // una promesa.
+  final doblesPorAtraso = analisis.dobles.toList()
+    ..sort((a, b) => b.atraso.compareTo(a.atraso));
+  if (doblesPorAtraso.isNotEmpty) {
+    aportar(
+      <int>[for (final d in doblesPorAtraso.take(10)) d.fijo],
+      FuenteAsesor.todas[12],
+    );
+  }
+  final general = analisis.doblesGeneral;
+  final doblesCargados =
+      general.totalDobles > 0 && general.estado != EstadoFfg.frio;
+  if (doblesCargados) {
+    bonificar(
+      <int>[for (var f = 0; f < 100; f++) if (f % 11 == 0) f],
+      0.35,
+      'Dobles en general · atraso ${general.atraso}',
+    );
+    usadas.add('Dobles en general · atraso ${general.atraso}');
+  }
+
+  // 14-17. Los dígitos por posición en las cuatro ventanas. Cada una mira su
+  // propio corte de la serie: lo de los últimos meses no es lo del historial.
+  final ventanas = <(Horizonte, FuenteAsesor)>[
+    (Horizonte.tresMeses, FuenteAsesor.todas[13]),
+    (Horizonte.anioActual, FuenteAsesor.todas[14]),
+    (Horizonte.medio, FuenteAsesor.todas[15]),
+    (Horizonte.completo, FuenteAsesor.todas[16]),
+  ];
+  for (final (horizonte, fuente) in ventanas) {
+    final estudio = estudiarDigitos(ventanaDe(registros, horizonte));
+    if (estudio.total < 30) continue;
+    aportar(estudio.fijos, fuente, nota: horizonte.etiqueta);
+  }
+
+  // 18. El mismo mes de los años anteriores: el calendario del bolitero.
+  final ultimaFecha = registros.last.fecha;
+  if (ultimaFecha != null) {
+    final delMes = estudiarDigitos(
+      mesDeAnios(registros, ultimaFecha.month, ultimaFecha.year),
+    );
+    if (delMes.total >= 30) {
+      aportar(
+        delMes.fijos,
+        FuenteAsesor.todas[17],
+        nota: '${_mesesCortos[ultimaFecha.month - 1]} de otros años',
+      );
+    }
+
+    // 19. La misma semana del año, de domingo a domingo, en los años que ya se
+    // jugaron.
+    final deLaSemana = estudiarDigitos(semanaDeAnios(registros, ultimaFecha));
+    if (deLaSemana.total >= 20) {
+      aportar(
+        deLaSemana.fijos,
+        FuenteAsesor.todas[18],
+        nota: 'semana ${semanaDelAnio(ultimaFecha) + 1} de otros años',
+      );
+    }
+  }
+
+  // 20-21. La charada del último fijo: la cadena de palabras que el bolitero
+  // tiene en la cabeza y los sucesores que de verdad salieron después.
+  String? ultimoEtiqueta;
+  String? ultimaPalabra;
+  TransicionFijo? transicionDelUltimo;
+  if (registros.last.fijos.isNotEmpty) {
+    final ultimo = int.tryParse(registros.last.fijos.first);
+    if (ultimo != null && ultimo >= 0 && ultimo <= 99) {
+      ultimoEtiqueta = ultimo.toString().padLeft(2, '0');
+      final eslabones = charada?[ultimoEtiqueta];
+      if (eslabones != null && eslabones.isNotEmpty) {
+        for (final eslabon in eslabones) {
+          if (eslabon.fijo == ultimo) ultimaPalabra = eslabon.palabra;
+        }
+        aportar(
+          <int>[for (final eslabon in eslabones) eslabon.fijo],
+          FuenteAsesor.todas[19],
+          nota: 'cadena del ${ultimo.toString().padLeft(2, '0')}',
+        );
+      }
+
+      final transicion = transicionDe(registros, ultimo);
+      transicionDelUltimo = transicion;
+      if (!transicion.vacia) {
+        aportar(
+          <int>[for (final sucesor in transicion.sucesores) sucesor.fijo],
+          FuenteAsesor.todas[20],
+          nota: 'después del ${ultimo.toString().padLeft(2, '0')} '
+              '(${transicion.total} veces)',
+        );
+      }
+    }
+  }
+
   // Los cien fijos: primero los que coinciden en más fuentes y, a igualdad,
   // los de más peso. Así la lista se lee de mayor a menor consenso.
   final ranking = <FijoAsesorado>[
@@ -468,8 +630,17 @@ JugadaAsesorada asesorar({
     cuadranteVentana: ventana,
     cuadranteZ: z,
     corte: corte,
+    ultimoFijo: ultimoEtiqueta,
+    ultimoPalabra: ultimaPalabra,
+    transicion: transicionDelUltimo,
   );
 }
+
+/// Los meses en corto para las notas del estudio.
+const List<String> _mesesCortos = <String>[
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
+  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
 
 /// Los 25 fijos de un cuadrante del tablero (1 a 4).
 List<int> _fijosDelCuadrante(int cuadrante) => <int>[

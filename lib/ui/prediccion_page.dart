@@ -1,9 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../data/charadas.dart';
 import '../logic/asesor.dart';
 import '../logic/economia.dart';
 import '../logic/medidas_vivas.dart';
+import '../logic/pensador.dart';
 import '../logic/plan.dart';
 import '../logic/prediccion.dart';
 import '../logic/rendimiento.dart';
@@ -44,6 +46,26 @@ class _PrediccionPageState extends State<PrediccionPage> {
   /// Estudio del asesor, con la firma que lo produjo.
   JugadaAsesorada _asesor = JugadaAsesorada.vacia;
   String _firmaAsesor = '';
+
+  /// Cadena de la charada por número, armada una vez a partir de la que
+  /// cargó la app: es la que usa el bolitero para leer la jugada en palabras.
+  Map<String, List<({int fijo, String palabra})>>? _charadaCache;
+
+  Map<String, List<({int fijo, String palabra})>>? get _charada {
+    final cadena = Charadas.cache;
+    if (cadena == null) return null;
+    final cache = _charadaCache;
+    if (cache != null) return cache;
+    final mapa = <String, List<({int fijo, String palabra})>>{};
+    cadena.forEach((clave, eslabones) {
+      mapa[clave] = <({int fijo, String palabra})>[
+        for (final eslabon in eslabones)
+          if (int.tryParse(eslabon.numero) case final fijo?)
+            (fijo: fijo, palabra: eslabon.palabra),
+      ];
+    });
+    return _charadaCache = mapa;
+  }
 
   EficienciaViva _viva = EficienciaViva.vacia;
   bool _midiendo = false;
@@ -94,19 +116,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
       final turnos = kTurnosPorState[valor] ?? const <String>['M'];
       if (!turnos.contains(_turno)) _turno = turnos.first;
     });
-  }
-
-  Future<void> _guardar() async {
-    final resultado = _resultado;
-    if (resultado.vacio) return;
-
-    final prediccion = _armarPrediccion(resultado);
-
-    await widget.state.registrarPrediccion(prediccion);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      duration: const Duration(seconds: 3),content: Text('Predicción guardada en el historial.')),
-    );
   }
 
   /// Arma la predicción que va al historial, con la jugada principal del
@@ -182,8 +191,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
           const SizedBox(height: 10),
           _digitos(resultado),
           const SizedBox(height: 10),
-          _botonGuardar(),
-          const SizedBox(height: 10),
           _detalle(resultado),
           const SizedBox(height: 10),
           _colores(resultado),
@@ -225,6 +232,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
       secuencia1: widget.state.secuencia1,
       convergencia: resultado.vacio ? null : resultado,
       colorDe: widget.state.colorDe,
+      charada: _charada,
     );
   }
 
@@ -252,8 +260,13 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
+  /// Guarda la predicción del sorteo en Prdcn, haya alerta o no.
+  ///
+  /// Antes solo se guardaba cuando saltaba una señal y, para lo demás, había
+  /// un botón. Ahora el registro es el mismo que ve la pestaña: al abrirla,
+  /// esa lotería y ese turno quedan anotados con su jugada y su resultado.
   Future<void> _autoGuardar(Convergencia c) async {
-    if (c.alertas.isEmpty) return;
+    if (c.vacio || c.top.isEmpty) return;
     final firma = '$_estado|$_turno|${c.ordenUltimo}|'
         '${c.alertas.map((a) => a.titulo).join(';')}';
     if (!_guardadas.add(firma)) return;
@@ -269,14 +282,14 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
     if (yaGuardada) return;
 
+    final motivo = c.alertas.isEmpty
+        ? null
+        : c.alertas.map((a) => a.titulo).take(3).join(' · ');
     await widget.state.registrarPrediccion(
-      _armarPrediccion(
-        c,
-        motivo: c.alertas.map((a) => a.titulo).take(3).join(' · '),
-      ),
+      _armarPrediccion(c, motivo: motivo),
     );
 
-    if (mounted) {
+    if (mounted && c.alertas.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
@@ -909,11 +922,14 @@ class _PrediccionPageState extends State<PrediccionPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'El asesor junta lo que ya calcula cada pantalla —convergencia de '
-            'los cinco métodos, puntaje FFG, fijos críticos, frecuencia, '
-            'atraso, racha corta, decena y terminal dominantes, cuadrante '
-            'dominante y cuadrante medido, y el color dominante— y cuenta '
-            'cuántas fuentes coinciden en cada fijo.',
+            'El asesor mira todo lo que ya calcula la app —convergencia de los '
+            'cinco métodos, puntaje FFG, fijos críticos, frecuencia, atraso, '
+            'racha corta, decena y terminal dominantes, cuadrantes y color— y '
+            'le suma el estudio del bolitero: posiciones atrasadas, dobles, '
+            'los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo '
+            'el historial), el mismo mes y la misma semana de años anteriores, '
+            'y la charada del último fijo con sus sucesores medidos. Después '
+            'cuenta cuántas fuentes coinciden en cada fijo.',
             style: TextStyle(fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 10),
@@ -1017,6 +1033,10 @@ class _PrediccionPageState extends State<PrediccionPage> {
                 color: Color(0xFF94A3B8),
               ),
             ),
+            if (asesor.ultimoFijo != null) ...<Widget>[
+              const SizedBox(height: 10),
+              _charadaDelUltimo(asesor),
+            ],
             const SizedBox(height: 12),
             _tablaJugadas(asesor, capital: capital, meta: meta, pago: pago),
             const SizedBox(height: 12),
@@ -1039,6 +1059,62 @@ class _PrediccionPageState extends State<PrediccionPage> {
               color: Color(0xFF64748B),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// La charada con la que el bolitero lee la jugada: qué representa el
+  /// último fijo y qué salió después de él, con la palabra de cada número.
+  Widget _charadaDelUltimo(JugadaAsesorada asesor) {
+    final transicion = asesor.transicion;
+    final palabra = asesor.ultimoPalabra;
+    final sucesores = transicion?.sucesores ?? const <Sucesor>[];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Después del ${asesor.ultimoFijo}'
+            '${palabra == null || palabra.isEmpty ? '' : ' $palabra'}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          if (sucesores.isEmpty)
+            const Text(
+              'Todavía no hay repeticiones suficientes de ese fijo para medir '
+              'qué sale detrás.',
+              style: TextStyle(fontSize: 10, height: 1.35, color: Color(0xFF64748B)),
+            )
+          else ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              'De ${transicion!.total} veces que salió, lo que más se repitió '
+              'detrás: ${<String>[for (final s in sucesores) '${s.etiqueta} (${s.veces}×)'].join(' · ')}.',
+              style: const TextStyle(
+                fontSize: 10,
+                height: 1.4,
+                color: Color(0xFF334155),
+              ),
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'Es una transición contada, no una regla: sirve para leer la '
+              'jugada como se lee en la calle, no para creer que se repite.',
+              style: TextStyle(fontSize: 9.5, height: 1.35, color: Color(0xFF94A3B8)),
+            ),
+          ],
         ],
       ),
     );
@@ -1569,17 +1645,6 @@ class _PrediccionPageState extends State<PrediccionPage> {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _botonGuardar() {
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton.icon(
-        onPressed: _guardar,
-        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-        label: const Text('Guardar esta predicción en el historial'),
-      ),
     );
   }
 

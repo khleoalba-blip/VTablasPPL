@@ -24,6 +24,10 @@ class AyudaPage extends StatelessWidget {
         const SizedBox(height: 10),
         _cuandoJugar(),
         const SizedBox(height: 10),
+        _patrones(),
+        const SizedBox(height: 10),
+        _asesor(),
+        const SizedBox(height: 10),
         _alertas(),
         const SizedBox(height: 10),
         _laboratorio(),
@@ -234,15 +238,27 @@ class AyudaPage extends StatelessWidget {
         children: const <Widget>[
           Text(
             'La campana de arriba reúne las alertas: serie sugerida y atrasos '
-            'fulminantes. Cada alerta se guarda sola en el historial para que '
-            'puedas comprobar después si acertó o falló: ese registro es la '
-            'única forma honesta de saber si una marca sirve.',
+            'fulminantes. Cada predicción se guarda sola en Prdcn, con alerta o '
+            'sin ella, para que puedas comprobar después si acertó o falló: ese '
+            'registro es la única forma honesta de saber si una marca sirve.',
             style: TextStyle(fontSize: 12, height: 1.45),
           ),
           SizedBox(height: 8),
           Text(
-            'En el historial puedes borrar una predicción concreta con el '
-            'botón de la papelera, sin tocar las demás.',
+            'Limpiar el panel solo vacía la campana: las predicciones siguen '
+            'en Prdcn con su jugada y su resultado. En el historial puedes '
+            'borrar una predicción concreta con el botón de la papelera, sin '
+            'tocar las demás.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'El historial de Prdcn queda copiado en '
+            'Descargas/vtablasppl/Prdcn.json. Ese archivo sobrevive a una '
+            'desinstalación: al abrir la app se lee y se juntan las '
+            'predicciones que falten. Para escribir en Descargas la app pide '
+            'una vez el permiso de almacenamiento; si no se concede, sigue '
+            'guardando su copia interna.',
             style: TextStyle(fontSize: 12, height: 1.45),
           ),
         ],
@@ -518,6 +534,125 @@ class AyudaPage extends StatelessWidget {
     );
   }
 
+  Widget _patrones() {
+    return _tarjeta(
+      titulo: 'Buscar un patrón dibujado',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'En la tabla, toca casillas para dibujar una figura y mantén '
+            'apretada una casilla para marcarla como objetivo. La búsqueda '
+            'recorre el historial y muestra dónde volvió a aparecer esa misma '
+            'figura, de lo más nuevo a lo más viejo.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Los filtros aflojan la comparación: rotativo (los fijos pueden '
+            'caer en otra casilla), decena, terminal, parejas, sin turno '
+            '(todos los turnos de la lotería), global (las tres loterías), '
+            'misma semana y mismo día del mes.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Mantener aspecto conserva la forma del dibujo en la rejilla: cada '
+            'casilla cae a la misma distancia en días y en la misma columna de '
+            'turno, y la casilla objetivo entra en la figura. Con sin turno o '
+            'global la figura se corre entera de columna, nunca se aplasta en '
+            'una sola: una L dibujada en Mañana y Tarde sigue siendo una L.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'En Cubabingo la rejilla es otra: las filas son días del mes y las '
+            'columnas son cada mes con sus turnos. Ahí la forma se mide sobre '
+            'esa rejilla —una casilla dos filas abajo y una columna a la '
+            'derecha—, no por días de calendario, y por eso no se ofrece '
+            '«mantener aspecto»: la figura es la regla. Los resultados se '
+            'muestran recortados a la zona del dibujo con dos casillas de '
+            'margen.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Florida empezó con un solo turno y después sumó el otro, y lo '
+            'mismo pasó en las otras loterías. Cuando la casilla objetivo caía '
+            'en un turno que todavía no existía, la aparición no cuenta: no es '
+            'un vacío, es una casilla que no estaba.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _asesor() {
+    const fuentes = <String>[
+      'Convergencia de los cinco métodos',
+      'Puntaje FFG y fijos críticos',
+      'Frecuencia, atraso y racha corta del turno',
+      'Decena y terminal dominantes',
+      'Cuadrante dominante y cuadrante medido',
+      'Color dominante de las reglas',
+      'Posición atrasada (la decena y la terminal que más tardan)',
+      'Dobles: los individuales atrasados y el empuje cuando el conjunto '
+          'está cargado',
+      'Dígitos por posición en cuatro ventanas: 3 meses, año actual, 3 a 5 '
+          'años y todo el historial',
+      'El mismo mes y la misma semana (domingo a domingo) de los años '
+          'anteriores',
+      'La charada del último fijo y los fijos que salieron detrás de él',
+    ];
+
+    return _tarjeta(
+      titulo: 'El asesor',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Estudia la serie del turno con todo lo que ya calcula la app y le '
+            'suma el estudio de siempre del bolitero. Después cuenta cuántas '
+            'fuentes coinciden en cada fijo y ordena por consenso.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          for (final fuente in fuentes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                '· $fuente',
+                style: const TextStyle(fontSize: 11.5, height: 1.35),
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Text(
+            'Todo se calcula con la base del momento: cuando la app actualiza '
+            'datos, el estudio se rehace. No hay números guardados de antes.',
+            style: TextStyle(fontSize: 11.5, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'La charada se usa como se usa en la calle: «después del 5 monja '
+            'siempre tiran el 18 iglesia» es una transición contada sobre el '
+            'historial, y en la app aparece con sus veces y su porcentaje. La '
+            'cadena de palabras viene en los datos de la app (Historial → '
+            'Charada, por número y por palabra).',
+            style: TextStyle(fontSize: 11.5, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Que muchas fuentes coincidan hace la jugada explicable y '
+            'reproducible, no más probable: la probabilidad de cada fijo sigue '
+            'siendo 1 de 100 y el pago de la banca no cambia.',
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _notificaciones() {
     final total = state?.alertas.length ?? 0;
 
@@ -528,9 +663,11 @@ class AyudaPage extends StatelessWidget {
         children: <Widget>[
           Text(
             total == 0
-                ? 'No hay alertas guardadas.'
-                : 'Tienes $total alertas guardadas. Al abrir la campana se '
-                    'marcan como leídas; desde el panel puedes limpiarlas todas.',
+                ? 'No hay alertas en el panel. Las predicciones de Prdcn no se '
+                    'tocan desde acá.'
+                : 'Tienes $total alertas en el panel. Al abrir la campana se '
+                    'marcan como leídas. Limpiar el panel solo las quita de la '
+                    'campana: Prdcn queda igual.',
             style: const TextStyle(fontSize: 11.5, height: 1.4),
           ),
           const SizedBox(height: 8),
@@ -540,7 +677,7 @@ class AyudaPage extends StatelessWidget {
               onPressed: state == null || total == 0
                   ? null
                   : () async {
-                      await state!.vaciarAlertas();
+                      await state!.limpiarPanelAlertas();
                       await state!.marcarAlertasLeidas();
                     },
               icon: const Icon(Icons.delete_sweep_outlined, size: 18),

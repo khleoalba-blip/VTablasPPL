@@ -129,8 +129,8 @@ class _PanelAlertas extends StatelessWidget {
       builder: (dialogo) => AlertDialog(
         title: const Text('Limpiar notificaciones'),
         content: const Text(
-          'Se quitarán del historial las predicciones que se guardaron solas '
-          'por una alerta. Las que guardaste a mano no se tocan.',
+          'Se vacía el panel. Las predicciones siguen guardadas en Prdcn con '
+          'su jugada y su resultado: esto solo deja de mostrarlas acá.',
         ),
         actions: <Widget>[
           TextButton(
@@ -145,7 +145,7 @@ class _PanelAlertas extends StatelessWidget {
       ),
     );
     if (confirmado == true) {
-      await state.vaciarAlertas();
+      await state.limpiarPanelAlertas();
       await state.marcarAlertasLeidas();
     }
   }

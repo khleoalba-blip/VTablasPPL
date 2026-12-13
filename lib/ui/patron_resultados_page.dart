@@ -65,6 +65,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
       indices: widget.indices,
       patron: widget.patron,
       filtros: widget.filtros,
+      cubabingo: widget.vista == 0,
     );
     _objetivos = objetivosDe(_coincidencias);
     // El entorno es el anillo de la vista por turnos: en Cubabingo las casillas
@@ -248,7 +249,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
               'Objetivo: ${patron.objetivo!.fijo.isEmpty ? 'casilla vacía' : patron.objetivo!.fijo}'
               ' · ${formatearOrden(patron.objetivo!.orden)} '
               '${nombreTurno(patron.objetivo!.turno)} '
-              '(no entra en la comparación)',
+              '${widget.filtros.mantenerAspecto || widget.vista == 0 ? '(cierra la figura)' : '(no entra en la comparación)'}',
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
@@ -273,10 +274,14 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             ),
           ],
           const SizedBox(height: 3),
-          const Text(
-            'Se busca por la distancia entre las casillas: no exige caer en el '
-            'mismo día de la semana ni en el mismo mes.',
-            style: TextStyle(fontSize: 10.5, height: 1.35, color: _gris),
+          Text(
+            widget.vista == 0
+                ? 'En Cubabingo se busca la forma de la tabla: filas de días y '
+                    'columnas de mes con turno. La casilla objetivo cierra la '
+                    'figura.'
+                : 'Se busca por la distancia entre las casillas: no exige caer '
+                    'en el mismo día de la semana ni en el mismo mes.',
+            style: const TextStyle(fontSize: 10.5, height: 1.35, color: _gris),
           ),
           const SizedBox(height: 12),
           Row(
@@ -357,26 +362,26 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     required double altoMaximo,
   }) {
     if (widget.vista != 0) {
-      return RejillaPatron(
-        indice: indice,
-        domingo: inicio,
-        semanas: semanas,
-        turnos: turnos,
-        claves: claves,
-        objetivo: objetivo,
-        colorDe: widget.state.colorDe,
-      );
-    }
-    return RejillaCubabingo(
+    return RejillaPatron(
       indice: indice,
-      inicio: inicio,
-      dias: semanas * 7,
-      estado: estado,
+      domingo: inicio,
+      semanas: semanas,
+      turnos: turnos,
       claves: claves,
       objetivo: objetivo,
       colorDe: widget.state.colorDe,
-      altoMaximo: altoMaximo,
     );
+  }
+  // En Cubabingo la regilla se arma con las casillas mismas: la ventana de
+  // semanas no dice nada cuando las filas son días del mes.
+  return RejillaCubabingo(
+    indice: indice,
+    estado: estado,
+    claves: claves,
+    objetivo: objetivo,
+    colorDe: widget.state.colorDe,
+    altoMaximo: altoMaximo,
+  );
   }
 
   /// Lo que salió en la casilla objetivo, agrupado por repeticiones.
@@ -852,48 +857,48 @@ class RejillaPatron extends StatelessWidget {
       );
 }
 
-/// La ventana del patrón en la rejilla de Cubabingo: los días del mes en las
-/// filas y cada mes con sus turnos en las columnas, igual que la tabla.
+/// La figura en la rejilla de Cubabingo: los días del mes en las filas y cada
+/// mes con sus turnos en las columnas, igual que la tabla.
 ///
-/// La ventana puede cruzar dos meses, así que las columnas son los meses que
-/// toca y cada fila es un número de día: la columna de un mes solo pinta el día
-/// cuando esa fecha cae dentro de la ventana. Con muchas filas la rejilla se
-/// queda con un alto fijo y se mueve en los dos ejes, con la primera vista
-/// puesta en la casilla objetivo.
+/// Solo se pinta la región de la figura más dos casillas de margen: la tabla
+/// entera son doce meses por tres turnos y no cabía en la tarjeta. El alto se
+/// queda fijo y la región se mueve en los dos ejes, con la primera vista puesta
+/// en la casilla objetivo.
 class RejillaCubabingo extends StatefulWidget {
   const RejillaCubabingo({
     super.key,
     required this.indice,
-    required this.inicio,
-    required this.dias,
     required this.estado,
     required this.claves,
     required this.colorDe,
     this.objetivo,
     this.altoMaximo = 260,
+    this.margen = 2,
   });
 
   final Map<int, Map<String, String>> indice;
 
-  /// Primer día de la ventana (domingo de la semana anterior al dibujo).
-  final DateTime inicio;
-
-  /// Días que abarca la ventana.
-  final int dias;
-
   final String estado;
+
+  /// Casillas de la figura, como `aaaammdd|turno`.
   final Set<String> claves;
-  final Color? Function(String) colorDe;
+
   final String? objetivo;
+  final Color? Function(String) colorDe;
   final double altoMaximo;
+
+  /// Casillas de margen alrededor de la figura.
+  final int margen;
 
   @override
   State<RejillaCubabingo> createState() => _RejillaCubabingoState();
 }
 
+/// Una columna de la rejilla: un mes de un año con un turno.
+typedef _Columna = (int, int, String);
+
 class _RejillaCubabingoState extends State<RejillaCubabingo> {
-  static const double _anchoMes = 26;
-  static const double _anchoDia = 26;
+  static const double _anchoDia = 30;
   static const double _alto = 23;
   static const double _altoTitulo = 17;
   static const double _altoTurno = 15;
@@ -901,14 +906,13 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
   late final ScrollController _horizontal;
   late final ScrollController _vertical;
 
+  late final List<String> _turnos;
+  late final List<int> _filas;
+  late final List<_Columna> _columnas;
+
   /// Ancho de casilla: se estira para llenar la tarjeta y solo se queda en el
   /// mínimo cuando hay tantas columnas que no entran.
-  double _ancho = 42;
-
-  late final List<String> _turnos;
-  late final List<(int, int)> _meses;
-  late final List<int> _filas;
-  late final Set<String> _enVentana;
+  double _ancho = 34;
 
   @override
   void initState() {
@@ -916,19 +920,7 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
     _horizontal = ScrollController();
     _vertical = ScrollController();
     _turnos = kTurnosPorState[widget.estado] ?? const <String>['M'];
-
-    _meses = <(int, int)>[];
-    _filas = <int>[];
-    _enVentana = <String>{};
-    for (var i = 0; i < widget.dias; i++) {
-      final fecha = sumarDias(widget.inicio, i);
-      final mes = (fecha.year, fecha.month);
-      if (!_meses.contains(mes)) _meses.add(mes);
-      if (!_filas.contains(fecha.day)) _filas.add(fecha.day);
-      _enVentana.add(ordenDeFecha(fecha).toString());
-    }
-    _filas.sort();
-
+    _armarRegion();
     WidgetsBinding.instance.addPostFrameCallback((_) => _enfocar());
   }
 
@@ -939,6 +931,64 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
     super.dispose();
   }
 
+  /// Columna absoluta: los años corren uno detrás de otro, así que diciembre y
+  /// enero quedan pegados aunque cambie el año.
+  int _absoluta(int orden, String turno) {
+    final anio = orden ~/ 10000;
+    final mes = (orden ~/ 100) % 100;
+    final indice = _turnos.indexOf(turno);
+    return (anio * 12 + mes - 1) * _turnos.length +
+        (indice < 0 ? 0 : indice);
+  }
+
+  _Columna _columna(int absoluta) {
+    final ancho = _turnos.length;
+    final mes = absoluta ~/ ancho;
+    return (mes ~/ 12, mes % 12 + 1, _turnos[absoluta % ancho]);
+  }
+
+  void _armarRegion() {
+    final puntos = <(int, int)>[]; // (columna absoluta, día)
+    for (final clave in <String>[
+      ...widget.claves,
+      if (widget.objetivo != null) widget.objetivo!,
+    ]) {
+      final partes = clave.split('|');
+      final orden = int.tryParse(partes.first);
+      if (orden == null) continue;
+      final turno = partes.length > 1 ? partes[1] : _turnos.first;
+      puntos.add((_absoluta(orden, turno), orden % 100));
+    }
+
+    _filas = <int>[];
+    _columnas = <_Columna>[];
+    if (puntos.isEmpty) return;
+
+    var colMin = puntos.first.$1;
+    var colMax = colMin;
+    var diaMin = puntos.first.$2;
+    var diaMax = diaMin;
+    for (final (columna, dia) in puntos) {
+      if (columna < colMin) colMin = columna;
+      if (columna > colMax) colMax = columna;
+      if (dia < diaMin) diaMin = dia;
+      if (dia > diaMax) diaMax = dia;
+    }
+
+    final margen = widget.margen;
+    final desdeDia = (diaMin - margen).clamp(1, 31);
+    final hastaDia = (diaMax + margen).clamp(1, 31);
+    for (var dia = desdeDia; dia <= hastaDia; dia++) {
+      _filas.add(dia);
+    }
+
+    final desdeCol = colMin - margen;
+    final hastaCol = colMax + margen;
+    for (var columna = desdeCol; columna <= hastaCol; columna++) {
+      _columnas.add(_columna(columna));
+    }
+  }
+
   /// Deja la primera vista sobre la casilla objetivo (o la primera del dibujo).
   void _enfocar() {
     if (!mounted) return;
@@ -947,19 +997,15 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
     if (clave == null) return;
     final partes = clave.split('|');
     final orden = int.tryParse(partes.first);
-    final turno = partes.length > 1 ? partes[1] : _turnos.first;
     if (orden == null) return;
+    final turno = partes.length > 1 ? partes[1] : _turnos.first;
 
-    final fecha = fechaDeOrden(orden);
-    final fila = _filas.indexOf(fecha.day);
-    final mes = _meses.indexOf((fecha.year, fecha.month));
-    final columna = _turnos.indexOf(turno);
-    if (fila < 0 || mes < 0 || columna < 0) return;
+    final columna = _columnas.indexOf(_columna(_absoluta(orden, turno)));
+    final fila = _filas.indexOf(orden % 100);
+    if (columna < 0 || fila < 0) return;
 
-    final x = _anchoMes + _anchoDia +
-        (mes * _turnos.length + columna) * _ancho -
-        2 * _ancho;
-    final y = fila * _alto - 2 * _alto;
+    final x = _anchoDia + columna * _ancho - _ancho;
+    final y = _altoTitulo + _altoTurno + fila * _alto - _alto;
     if (_horizontal.hasClients) {
       _horizontal.jumpTo(x.clamp(0.0, _horizontal.position.maxScrollExtent));
     }
@@ -970,7 +1016,7 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
 
   @override
   Widget build(BuildContext context) {
-    final columnas = _meses.length * _turnos.length;
+    final columnas = _columnas.length;
     final altoTotal = _altoTitulo + _altoTurno + _filas.length * _alto;
     final altoCaja =
         altoTotal < widget.altoMaximo ? altoTotal : widget.altoMaximo;
@@ -980,10 +1026,9 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
         final disponible =
             limites.maxWidth.isFinite ? limites.maxWidth : 330.0;
         _ancho = columnas == 0
-            ? 42
-            : ((disponible - _anchoMes - _anchoDia) / columnas)
-                .clamp(34.0, 72.0);
-        final anchoTotal = _anchoMes + _anchoDia + columnas * _ancho;
+            ? 34
+            : ((disponible - _anchoDia) / columnas).clamp(30.0, 72.0);
+        final anchoTotal = _anchoDia + columnas * _ancho;
 
         return SizedBox(
           height: altoCaja,
@@ -1011,19 +1056,31 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
   }
 
   Widget _cabeceraMeses() {
+    // Los meses se agrupan de corrido: una figura que cruza de diciembre a
+    // enero tiene un grupo para cada uno.
+    final grupos = <(int, int, int)>[]; // (año, mes, columnas)
+    for (var i = 0; i < _columnas.length; i++) {
+      final (anio, mes, _) = _columnas[i];
+      if (grupos.isNotEmpty && grupos.last.$1 == anio && grupos.last.$2 == mes) {
+        grupos[grupos.length - 1] = (anio, mes, grupos.last.$3 + 1);
+      } else {
+        grupos.add((anio, mes, 1));
+      }
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const SizedBox(width: _anchoMes + _anchoDia, height: _altoTitulo),
-        for (final mes in _meses)
+        const SizedBox(width: _anchoDia, height: _altoTitulo),
+        for (final (_, mes, ancho) in grupos)
           SizedBox(
-            width: _turnos.length * _ancho,
+            width: ancho * _ancho,
             height: _altoTitulo,
             child: Container(
               alignment: Alignment.center,
               color: const Color(0xFF4472C4),
               child: Text(
-                nombreMes(mes.$2).substring(0, 3).toUpperCase(),
+                nombreMes(mes).substring(0, 3).toUpperCase(),
                 style: const TextStyle(
                   fontSize: 8,
                   fontWeight: FontWeight.w800,
@@ -1054,50 +1111,30 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
             ),
           ),
         ),
-        for (final _ in _meses)
-          for (final turno in _turnos)
-            Container(
-              width: _ancho,
-              height: _altoTurno,
-              alignment: Alignment.center,
-              color: const Color(0xFF6085BF),
-              child: Text(
-                nombreTurno(turno),
-                style: const TextStyle(
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+        for (final (_, _, turno) in _columnas)
+          Container(
+            width: _ancho,
+            height: _altoTurno,
+            alignment: Alignment.center,
+            color: const Color(0xFF6085BF),
+            child: Text(
+              nombreTurno(turno),
+              style: const TextStyle(
+                fontSize: 7.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
+          ),
       ],
     );
   }
 
   Widget _fila(int indice) {
     final dia = _filas[indice];
-    final antes = indice == 0 ? null : _filas[indice - 1];
-    final mesDeLaFila = _mesDeLaFila(dia);
-    final cambiaMes = antes == null ||
-        _mesDeLaFila(antes) != mesDeLaFila;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          width: _anchoMes,
-          height: _alto,
-          child: cambiaMes
-              ? Text(
-                  nombreMes(mesDeLaFila).substring(0, 3).toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 7,
-                    fontWeight: FontWeight.w700,
-                    color: _gris,
-                  ),
-                )
-              : null,
-        ),
         Container(
           width: _anchoDia,
           height: _alto,
@@ -1112,30 +1149,20 @@ class _RejillaCubabingoState extends State<RejillaCubabingo> {
             ),
           ),
         ),
-        for (final mes in _meses)
-          for (final turno in _turnos) _casilla(mes, dia, turno),
+        for (final (anio, mes, turno) in _columnas) _casilla(anio, mes, dia, turno),
       ],
     );
   }
 
-  /// El mes que se anota a la izquierda de una fila: el del primer día que la
-  /// ventana tiene en esa fila.
-  int _mesDeLaFila(int dia) {
-    for (final mes in _meses) {
-      final orden = ordenDeFecha(DateTime(mes.$1, mes.$2, dia));
-      if (_enVentana.contains(orden.toString())) return mes.$2;
-    }
-    return _meses.isEmpty ? 1 : _meses.first.$2;
-  }
-
-  Widget _casilla((int, int) mes, int dia, String turno) {
-    final fecha = DateTime(mes.$1, mes.$2, dia);
+  Widget _casilla(int anio, int mes, int dia, String turno) {
+    final fecha = DateTime(anio, mes, dia);
+    // Un 30 de febrero no existe: la casilla se queda en blanco y sin clave.
+    final existe = fecha.month == mes && fecha.day == dia;
     final orden = ordenDeFecha(fecha);
-    final enVentana = _enVentana.contains(orden.toString());
     final clave = '$orden|$turno';
-    final fijo = enVentana ? (widget.indice[orden]?[turno]) : null;
-    final esPatron = enVentana && widget.claves.contains(clave);
-    final esObjetivo = enVentana && clave == widget.objetivo;
+    final fijo = existe ? (widget.indice[orden]?[turno]) : null;
+    final esPatron = existe && widget.claves.contains(clave);
+    final esObjetivo = existe && clave == widget.objetivo;
     final colorRegla = fijo == null ? null : widget.colorDe(fijo);
 
     final fondo = esPatron
