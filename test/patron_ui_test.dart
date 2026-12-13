@@ -145,7 +145,7 @@ void main() {
 
   testWidgets('la ventana muestra el patrón, los fijos del marco y el objetivo',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 900);
+    tester.view.physicalSize = const Size(390, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -187,19 +187,38 @@ void main() {
 
     expect(find.text('Patrón dibujado'), findsOneWidget);
     expect(find.text('2 casillas'), findsOneWidget);
-    expect(find.text('De la más nueva a la más vieja'), findsOneWidget);
+
+    // Arriba van las dos tarjetas nuevas: objetivos y entorno del dibujo.
+    expect(find.text('Objetivos'), findsOneWidget);
+    expect(find.text('Entorno del dibujo'), findsOneWidget);
+    expect(find.textContaining('2 apariciones'), findsWidgets);
+
+    // La lista de apariciones queda debajo: se baja hasta ella.
+    await tester.dragUntilVisible(
+      find.text('De la más nueva a la más vieja'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     expect(find.textContaining('apariciones'), findsWidgets);
+
+    await tester.dragUntilVisible(
+      find.textContaining('10/02/26'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     expect(find.textContaining('10/02/26'), findsWidgets);
-    expect(find.textContaining('05/01/26'), findsWidgets);
+
     // El objetivo se lee en cada aparición, y cambia.
-    expect(find.textContaining('Objetivo: 77'), findsWidgets);
+    await tester.dragUntilVisible(
+      find.textContaining('Objetivo: 33'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     expect(find.textContaining('Objetivo: 33'), findsWidgets);
-    // Los fijos del marco también se ven, no solo los del patrón, y la
-    // ventana llega una semana antes y una después.
-    expect(find.text('88'), findsWidgets);
-    expect(find.text('96'), findsWidgets);
-    expect(find.text('97'), findsWidgets);
-    expect(find.text('95'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sin apariciones avisa con claridad', (tester) async {

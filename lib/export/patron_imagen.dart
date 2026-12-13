@@ -38,6 +38,7 @@ Future<Uint8List> renderizarPatronPng({
   required FiltrosPatron filtros,
   required Color? Function(String) colorDe,
   required int sorteosBuscados,
+  int vista = 1,
   int maximo = 20,
   double escala = 2.0,
 }) async {
@@ -139,6 +140,37 @@ Future<Uint8List> renderizarPatronPng({
   );
 
   pintor.hueco(14);
+
+  // Arriba, lo que dicen todas las apariciones juntas: qué salió en la casilla
+  // objetivo y qué fijos rodean al dibujo.
+  final objetivos = objetivosDe(coincidencias);
+  if (objetivos.isNotEmpty) {
+    _tarjetaConteos(
+      pintor,
+      titulo: 'Objetivos',
+      detalle: 'Lo que salió en la casilla objetivo, de más a menos repetido.',
+      conteos: objetivos,
+    );
+    pintor.hueco(10);
+  }
+
+  final entorno = vista == 1
+      ? entornoDe(
+          patron: patron,
+          coincidencias: coincidencias,
+          indices: indices,
+        )
+      : EntornoPatron.nada;
+  if (!entorno.vacio) {
+    _tarjetaConteos(
+      pintor,
+      titulo: 'Entorno del dibujo',
+      detalle: 'Los fijos de las ${entorno.casillas} casillas que rodean al '
+          'dibujo, en las ${entorno.apariciones} apariciones.',
+      conteos: entorno.conteos,
+    );
+    pintor.hueco(10);
+  }
 
   // Cuántas apariciones y sobre qué se buscó.
   final visibles = coincidencias.length > maximo
@@ -428,6 +460,104 @@ void _pie(Canvas canvas, double altoLienzo, ui.Image? logo) {
 }
 
 // --- utilidades de texto ---------------------------------------------------
+
+/// Tarjeta con una lista de conteos: fijo, barra, veces y porcentaje.
+///
+/// Se usa para los objetivos y para el entorno del dibujo, tanto en la pantalla
+/// como en la imagen exportada.
+void _tarjetaConteos(
+  _Pintor pintor, {
+  required String titulo,
+  required String detalle,
+  required List<ConteoPatron> conteos,
+  int maximo = 10,
+}) {
+  final filas = conteos.length > maximo ? conteos.sublist(0, maximo) : conteos;
+  final alto = _padTarjeta * 2 + 16 + 14 + filas.length * 16;
+  pintor.tarjeta(
+    alto: alto,
+    contenido: (canvas, x, y) {
+      _texto(
+        canvas,
+        titulo,
+        Offset(x + _padTarjeta, y + _padTarjeta),
+        tamano: 12,
+        color: _tinta,
+        negrita: true,
+      );
+      _texto(
+        canvas,
+        detalle,
+        Offset(x + _padTarjeta, y + _padTarjeta + 16),
+        tamano: 9.5,
+        color: _gris,
+      );
+
+      var fila = y + _padTarjeta + 32;
+      for (var i = 0; i < filas.length; i++) {
+        final conteo = filas[i];
+        final destacado = i == 0;
+        final color = destacado ? _azul : const Color(0xFF334155);
+
+        final caja = Rect.fromLTWH(x + _padTarjeta, fila, 32, 13);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(caja, const Radius.circular(3)),
+          Paint()
+            ..color = destacado ? _azul : const Color(0xFFF1F5F9),
+        );
+        final etiqueta = _pintor(
+          conteo.etiqueta,
+          tamano: 9.5,
+          color: destacado ? const Color(0xFFFFFFFF) : color,
+          negrita: true,
+        );
+        etiqueta.paint(
+          canvas,
+          Offset(
+            caja.center.dx - etiqueta.width / 2,
+            caja.center.dy - etiqueta.height / 2,
+          ),
+        );
+
+        final base = x + _padTarjeta + 40;
+        final anchoBarra = _ancho - 2 * _margen - _padTarjeta * 2 - 40 - 96;
+        final barra = Rect.fromLTWH(base, fila + 4, anchoBarra, 5);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(barra, const Radius.circular(3)),
+          Paint()..color = const Color(0xFFF1F5F9),
+        );
+        final parte = conteo.parte.clamp(0.0, 1.0);
+        if (parte > 0) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(base, fila + 4, anchoBarra * parte, 5),
+              const Radius.circular(3),
+            ),
+            Paint()..color = destacado ? _azul : const Color(0xFF93C5FD),
+          );
+        }
+
+        _texto(
+          canvas,
+          'x${conteo.veces}',
+          Offset(x + _ancho - _margen * 2 - _padTarjeta - 92, fila),
+          tamano: 9.5,
+          color: color,
+          negrita: true,
+        );
+        _textoDerecha(
+          canvas,
+          conteo.porcentaje,
+          x + _ancho - _margen * 2 - _padTarjeta,
+          fila + 0.5,
+          tamano: 9,
+          color: _gris,
+        );
+        fila += 16;
+      }
+    },
+  );
+}
 
 TextPainter _pintor(
   String texto, {

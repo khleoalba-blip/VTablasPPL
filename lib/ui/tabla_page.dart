@@ -169,6 +169,7 @@ class _TablaPageState extends State<TablaPage> {
           patron: patron,
           indices: _indicesDeDatos(),
           filtros: filtros,
+          vista: state.vista,
         ),
       ),
     );
@@ -187,13 +188,18 @@ class _TablaPageState extends State<TablaPage> {
           builder: (context, refrescar) {
             void alternar(FiltrosPatron nuevo) => refrescar(() => filtros = nuevo);
 
+            // Los botones no se van con el scroll: con nueve filtros la lista
+            // no entra en una pantalla chica y Buscar tiene que verse igual.
+            final alto = MediaQuery.of(context).size.height;
             return SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: alto * 0.85),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
                     const Text(
                       'Buscar el patrón',
                       style: TextStyle(
@@ -211,127 +217,26 @@ class _TablaPageState extends State<TablaPage> {
                         color: Colors.grey.shade700,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    _opcion(
-                      titulo: 'Rotativo',
-                      detalle: 'Los mismos fijos en cualquier casilla.',
-                      valor: filtros.rotativo,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: v,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Fijar con decena',
-                      detalle: 'Compara solo la decena.',
-                      valor: filtros.decena,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: v,
-                        terminal: v ? false : filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Fijar con terminal',
-                      detalle: 'Compara solo la terminal.',
-                      valor: filtros.terminal,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: v ? false : filtros.decena,
-                        terminal: v,
-                        parejas: filtros.parejas,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Fijar con parejas',
-                      detalle: 'Cualquier pareja vale por la dibujada.',
-                      valor: filtros.parejas,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: v,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Búsqueda sin turno',
-                      detalle: 'También en los otros turnos.',
-                      valor: filtros.sinTurno || filtros.global,
-                      bloqueado: filtros.global,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: v,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Búsqueda global',
-                      detalle: 'Las tres loterías, todos los turnos.',
-                      valor: filtros.global,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: v ? true : filtros.sinTurno,
-                        global: v,
-                        semana: filtros.semana,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Respetar semana',
-                      detalle: 'Mismo día de la semana que el original.',
-                      valor: filtros.semana,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: v,
-                        diaMes: filtros.diaMes,
-                      )),
-                    ),
-                    _opcion(
-                      titulo: 'Respetar día del mes',
-                      detalle: 'Mismo día del mes que el original.',
-                      valor: filtros.diaMes,
-                      onChanged: (v) => alternar(FiltrosPatron(
-                        rotativo: filtros.rotativo,
-                        decena: filtros.decena,
-                        terminal: filtros.terminal,
-                        parejas: filtros.parejas,
-                        sinTurno: filtros.sinTurno,
-                        global: filtros.global,
-                        semana: filtros.semana,
-                        diaMes: v,
-                      )),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            for (final opcion in _opcionesPatron)
+                              _opcion(
+                                titulo: opcion.titulo,
+                                detalle: opcion.detalle,
+                                valor: opcion.leer(filtros),
+                                bloqueado:
+                                    opcion.bloqueado?.call(filtros) ?? false,
+                                onChanged: (v) =>
+                                    alternar(opcion.aplicar(filtros, v)),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -369,7 +274,8 @@ class _TablaPageState extends State<TablaPage> {
                         ),
                       ],
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -399,6 +305,69 @@ class _TablaPageState extends State<TablaPage> {
       subtitle: Text(detalle, style: const TextStyle(fontSize: 10.5)),
     );
   }
+
+  /// Las opciones de la hoja de filtros, en orden.
+  ///
+  /// Cada una sabe leer su valor y cómo se combina con las demás: decena y
+  /// terminal se pisan, global arrastra sin turno, y mantener aspecto apaga el
+  /// rotativo (si las casillas cambian de lugar ya no hay aspecto que mirar).
+  static final List<_OpcionPatron> _opcionesPatron = <_OpcionPatron>[
+    _OpcionPatron(
+      'Mantener aspecto',
+      'Conserva las repeticiones internas del dibujo.',
+      (f) => f.mantenerAspecto,
+      (f, v) => f.copyWith(mantenerAspecto: v, rotativo: v ? false : null),
+    ),
+    _OpcionPatron(
+      'Rotativo',
+      'Los mismos fijos en cualquier casilla.',
+      (f) => f.rotativo,
+      (f, v) => f.copyWith(rotativo: v, mantenerAspecto: v ? false : null),
+    ),
+    _OpcionPatron(
+      'Fijar con decena',
+      'Compara solo la decena.',
+      (f) => f.decena,
+      (f, v) => f.copyWith(decena: v, terminal: v ? false : null),
+    ),
+    _OpcionPatron(
+      'Fijar con terminal',
+      'Compara solo la terminal.',
+      (f) => f.terminal,
+      (f, v) => f.copyWith(terminal: v, decena: v ? false : null),
+    ),
+    _OpcionPatron(
+      'Fijar con parejas',
+      'Cualquier pareja vale por la dibujada.',
+      (f) => f.parejas,
+      (f, v) => f.copyWith(parejas: v),
+    ),
+    _OpcionPatron(
+      'Búsqueda sin turno',
+      'También en los otros turnos.',
+      (f) => f.sinTurno || f.global,
+      (f, v) => f.copyWith(sinTurno: v),
+      bloqueado: (f) => f.global,
+    ),
+    _OpcionPatron(
+      'Búsqueda global',
+      'Las tres loterías, todos los turnos.',
+      (f) => f.global,
+      (f, v) => f.copyWith(global: v, sinTurno: v ? true : null),
+    ),
+    _OpcionPatron(
+      'Respetar semana',
+      'Mismo día de la semana que el original.',
+      (f) => f.semana,
+      (f, v) => f.copyWith(semana: v),
+    ),
+    _OpcionPatron(
+      'Respetar día del mes',
+      'Mismo día del mes que el original.',
+      (f) => f.diaMes,
+      (f, v) => f.copyWith(diaMes: v),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -852,4 +821,23 @@ class _TablaPageState extends State<TablaPage> {
       );
     }
   }
+}
+
+/// Una opción de la hoja de filtros del patrón: cómo se lee y cómo se aplica.
+class _OpcionPatron {
+  const _OpcionPatron(
+    this.titulo,
+    this.detalle,
+    this.leer,
+    this.aplicar, {
+    this.bloqueado,
+  });
+
+  final String titulo;
+  final String detalle;
+  final bool Function(FiltrosPatron) leer;
+  final FiltrosPatron Function(FiltrosPatron, bool) aplicar;
+
+  /// Cuándo la opción queda fija y no se puede tocar.
+  final bool Function(FiltrosPatron)? bloqueado;
 }

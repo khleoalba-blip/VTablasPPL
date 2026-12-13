@@ -7,7 +7,7 @@ library;
 const String kBaseUrl = 'https://www.lotterycorner.com';
 
 /// Versión visible en la app (debe coincidir con pubspec.yaml).
-const String kVersionApp = '1.16.0';
+const String kVersionApp = '1.17.0';
 
 const String kDesarrollador = 'Ing.YaeCk';
 

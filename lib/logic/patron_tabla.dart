@@ -55,6 +55,7 @@ class FiltrosPatron {
     this.global = false,
     this.semana = false,
     this.diaMes = false,
+    this.mantenerAspecto = false,
   });
 
   /// Los mismos fijos, sin importar en qué casilla del dibujo caen.
@@ -81,11 +82,40 @@ class FiltrosPatron {
   /// Exige el mismo día del mes que el dibujo original.
   final bool diaMes;
 
+  /// Exige que el dibujo encontrado conserve el aspecto del original: las
+  /// mismas repeticiones internas (fijos iguales, misma decena, misma
+  /// terminal, inversos y parejas) en las mismas casillas.
+  final bool mantenerAspecto;
+
   static const FiltrosPatron nada = FiltrosPatron();
+
+  /// Copia con los campos que se cambian. `null` deja el valor como estaba.
+  FiltrosPatron copyWith({
+    bool? rotativo,
+    bool? decena,
+    bool? terminal,
+    bool? parejas,
+    bool? sinTurno,
+    bool? global,
+    bool? semana,
+    bool? diaMes,
+    bool? mantenerAspecto,
+  }) =>
+      FiltrosPatron(
+        rotativo: rotativo ?? this.rotativo,
+        decena: decena ?? this.decena,
+        terminal: terminal ?? this.terminal,
+        parejas: parejas ?? this.parejas,
+        sinTurno: sinTurno ?? this.sinTurno,
+        global: global ?? this.global,
+        semana: semana ?? this.semana,
+        diaMes: diaMes ?? this.diaMes,
+        mantenerAspecto: mantenerAspecto ?? this.mantenerAspecto,
+      );
 
   bool get activo =>
       rotativo || decena || terminal || parejas || sinTurno || global ||
-      semana || diaMes;
+      semana || diaMes || mantenerAspecto;
 
   int get cantidad => <bool>[
         rotativo,
@@ -95,6 +125,7 @@ class FiltrosPatron {
         sinTurno || global,
         semana,
         diaMes,
+        mantenerAspecto,
       ].where((v) => v).length;
 
   List<String> get etiquetas => <String>[
@@ -106,6 +137,7 @@ class FiltrosPatron {
         if (global) 'Global',
         if (semana) 'Misma semana',
         if (diaMes) 'Mismo día del mes',
+        if (mantenerAspecto) 'Mantener aspecto',
       ];
 
   /// Cómo compara un fijo con la referencia del dibujo, en una línea.
@@ -123,6 +155,9 @@ class FiltrosPatron {
     if (rotativo) partes.add('los fijos pueden caer en otra casilla');
     if (semana) partes.add('el ancla cae el mismo día de la semana');
     if (diaMes) partes.add('el ancla cae el mismo día del mes');
+    if (mantenerAspecto) {
+      partes.add('el dibujo conserva sus repeticiones internas');
+    }
     final texto = partes.join('; ');
     return '${texto[0].toUpperCase()}${texto.substring(1)}.';
   }
@@ -365,6 +400,32 @@ String _referencia(String fijo, FiltrosPatron filtros) {
   return fijo;
 }
 
+/// Firma del aspecto de un dibujo: qué relación tiene cada par de casillas.
+///
+/// Dos fijos pueden parecerse de varias maneras y eso es lo que se ve al mirar
+/// el dibujo: los que se repiten, los que comparten decena, los que comparten
+/// terminal, los que son el inverso del otro y los que son pareja. La firma
+/// guarda esa estructura, no los números.
+String firmaDeAspecto(List<String> fijos) {
+  final partes = <String>[];
+  for (var i = 0; i < fijos.length; i++) {
+    final a = fijos[i];
+    partes.add('p${_esPareja(a) ? 1 : 0}');
+    for (var j = i + 1; j < fijos.length; j++) {
+      final b = fijos[j];
+      final igual = a == b ? 1 : 0;
+      final decena = a.length == 2 && b.length == 2 && a[0] == b[0] ? 1 : 0;
+      final terminal = a.length == 2 && b.length == 2 && a[1] == b[1] ? 1 : 0;
+      final inverso =
+          a.length == 2 && b.length == 2 && a[0] == b[1] && a[1] == b[0]
+              ? 1
+              : 0;
+      partes.add('$i-$j|$igual$decena$terminal$inverso');
+    }
+  }
+  return partes.join(',');
+}
+
 /// Compara los valores encontrados con lo dibujado.
 ///
 /// Con `rotativo` los fijos pueden caer en otra casilla: se comparan las dos
@@ -426,15 +487,20 @@ List<CoincidenciaPatron> buscarPatron({
   FiltrosPatron filtros = FiltrosPatron.nada,
   int limite = 500,
 }) {
+  // Mantener el aspecto es mantener la posición de cada repetición: con
+  // rotativo las casillas cambian de lugar y el aspecto ya no significa nada.
+  final efectivos =
+      filtros.mantenerAspecto ? filtros.copyWith(rotativo: false) : filtros;
+
   final salida = <CoincidenciaPatron>[];
-  for (final serie in _seriesDe(patron, filtros)) {
+  for (final serie in _seriesDe(patron, efectivos)) {
     final indice = indices[serie.estado];
     if (indice == null || indice.isEmpty) continue;
     salida.addAll(
       _buscarEnSerie(
         indice: indice,
         patron: patron,
-        filtros: filtros,
+        filtros: efectivos,
         serie: serie,
         limite: limite - salida.length,
       ),
@@ -485,14 +551,21 @@ List<CoincidenciaPatron> _buscarEnSerie({
       if (indice[orden]!.containsKey(turnoAncla)) orden,
   ]..sort((a, b) => b.compareTo(a));
 
-  final turnos = <String>[
+  // Los turnos que hay que dibujar: los del dibujo (todos apuntando al de la
+  // serie cuando la búsqueda es sin turno) más el del objetivo. Se guardan en
+  // un conjunto: con «sin turno» o «global» todos caen en el mismo, y antes se
+  // agregaba dos veces y la rejilla salía duplicada.
+  final turnos = <String>{
     for (final turno in patron.turnos) serie.turno ?? turno,
-    if (objetivoTurno != null &&
-        !patron.turnos.contains(objetivoTurno) &&
-        !(serie.turno != null && patron.turnos.contains(serie.turno)))
-      objetivoTurno,
-  ]..sort((a, b) => ordenDeTurno(serie.estado, a)
-      .compareTo(ordenDeTurno(serie.estado, b)));
+    if (objetivoTurno != null) objetivoTurno,
+  }.toList()
+    ..sort((a, b) => ordenDeTurno(serie.estado, a)
+        .compareTo(ordenDeTurno(serie.estado, b)));
+
+  // La firma del dibujo no cambia entre candidatos: se calcula una vez.
+  final firmaPatron = filtros.mantenerAspecto
+      ? firmaDeAspecto(<String>[for (final celda in patron.celdas) celda.fijo])
+      : null;
 
   final salida = <CoincidenciaPatron>[];
   for (final orden in candidatos) {
@@ -512,6 +585,9 @@ List<CoincidenciaPatron> _buscarEnSerie({
       valores.add(valor);
     }
     if (faltante) continue;
+    if (firmaPatron != null && firmaDeAspecto(valores) != firmaPatron) {
+      continue;
+    }
     if (!_cumple(valores, patron.celdas, filtros)) continue;
 
     final claves = <String>{};
@@ -585,4 +661,187 @@ List<CoincidenciaPatron> _buscarEnSerie({
   final fin = sumarDias(ultimo, 7);
   final semanas = (diasEntre(inicio, fin) ~/ 7) + 1;
   return (inicio, semanas);
+}
+
+/// Un fijo con las veces que se repitió entre las apariciones.
+class ConteoPatron {
+  const ConteoPatron({
+    required this.fijo,
+    required this.veces,
+    required this.total,
+  });
+
+  /// El fijo repetido. Vacío cuando la casilla no tenía sorteo.
+  final String fijo;
+
+  /// Apariciones en las que apareció (una vez por aparición, no por casilla).
+  final int veces;
+
+  /// Apariciones leídas: el denominador de la parte.
+  final int total;
+
+  bool get vacio => fijo.isEmpty;
+
+  String get etiqueta => vacio ? '—' : fijo;
+
+  /// Del 0 al 1.
+  double get parte => total == 0 ? 0 : veces / total;
+
+  String get porcentaje => '${(parte * 100).toStringAsFixed(1)} %';
+}
+
+/// Lo que salió en la casilla objetivo, agrupado por repeticiones.
+///
+/// El objetivo es uno por aparición, así que `veces` cuenta apariciones y el
+/// porcentaje se lee directo: «salió en 7 de las 23 apariciones».
+List<ConteoPatron> objetivosDe(List<CoincidenciaPatron> coincidencias) {
+  final conteo = <String, int>{};
+  var total = 0;
+  for (final coincidencia in coincidencias) {
+    if (coincidencia.objetivoTurno == null) continue;
+    total++;
+    final fijo = (coincidencia.objetivoFijo ?? '').trim();
+    conteo[fijo] = (conteo[fijo] ?? 0) + 1;
+  }
+  if (total == 0) return const <ConteoPatron>[];
+  return <ConteoPatron>[
+    for (final entrada in conteo.entries)
+      ConteoPatron(fijo: entrada.key, veces: entrada.value, total: total),
+  ]..sort((a, b) {
+      // Las casillas que quedaron vacías no son un fijo: van al final.
+      if (a.vacio != b.vacio) return a.vacio ? 1 : -1;
+      final porVeces = b.veces.compareTo(a.veces);
+      return porVeces != 0 ? porVeces : a.fijo.compareTo(b.fijo);
+    });
+}
+
+/// El anillo de una casilla alrededor del dibujo, en el espacio (día, turno)
+/// de la vista por turnos.
+///
+/// El patrón se encierra en su rectángulo y se toma el borde de ese rectángulo
+/// crecido en una casilla: lo que está pegado al dibujo por arriba, abajo y a
+/// los costados. Solo se incluyen casillas que existen (turnos de la lotería) y
+/// que no son del propio dibujo.
+List<(int, String)> anilloDePatron(PatronTabla patron) {
+  if (patron.celdas.isEmpty) return const <(int, String)>[];
+  final turnos = kTurnosPorState[patron.estado] ?? const <String>['M'];
+  // Solo las casillas cuyo turno existe en la lotería: una celda dibujada en
+  // un turno que la serie no tiene no puede ubicarse en la rejilla.
+  final columnas = <int>[
+    for (final celda in patron.celdas)
+      if (turnos.contains(celda.turno)) turnos.indexOf(celda.turno),
+  ];
+  if (columnas.isEmpty) return const <(int, String)>[];
+  var minDia = patron.celdas.first.dias;
+  var maxDia = patron.celdas.first.dias;
+  var minCol = columnas.first;
+  var maxCol = columnas.first;
+  for (final celda in patron.celdas) {
+    if (celda.dias < minDia) minDia = celda.dias;
+    if (celda.dias > maxDia) maxDia = celda.dias;
+  }
+  for (final columna in columnas) {
+    if (columna < minCol) minCol = columna;
+    if (columna > maxCol) maxCol = columna;
+  }
+
+  final ocupadas = <String>{
+    for (final celda in patron.celdas) '${celda.dias}|${celda.turno}',
+  };
+  final salida = <(int, String)>[];
+  final desdeCol = minCol - 1 < 0 ? 0 : minCol - 1;
+  final hastaCol = maxCol + 1 > turnos.length - 1 ? turnos.length - 1 : maxCol + 1;
+  for (var dia = minDia - 1; dia <= maxDia + 1; dia++) {
+    for (var col = desdeCol; col <= hastaCol; col++) {
+      final enBorde = dia == minDia - 1 ||
+          dia == maxDia + 1 ||
+          col == minCol - 1 ||
+          col == maxCol + 1;
+      if (!enBorde) continue;
+      final turno = turnos[col];
+      if (ocupadas.contains('$dia|$turno')) continue;
+      salida.add((dia, turno));
+    }
+  }
+  return salida;
+}
+
+/// El entorno de un dibujo: los fijos del anillo, agrupados por repeticiones.
+class EntornoPatron {
+  const EntornoPatron({
+    required this.conteos,
+    required this.apariciones,
+    required this.casillas,
+  });
+
+  /// Los más repetidos, de mayor a menor.
+  final List<ConteoPatron> conteos;
+
+  /// Apariciones en las que el anillo tenía al menos un fijo.
+  final int apariciones;
+
+  /// Casillas que forman el anillo.
+  final int casillas;
+
+  bool get vacio => conteos.isEmpty;
+
+  static const EntornoPatron nada =
+      EntornoPatron(conteos: <ConteoPatron>[], apariciones: 0, casillas: 0);
+}
+
+/// Junta los fijos del anillo de todas las apariciones y los ordena por
+/// repeticiones. Un fijo cuenta una vez por aparición aunque toque varias
+/// casillas del anillo.
+EntornoPatron entornoDe({
+  required PatronTabla patron,
+  required List<CoincidenciaPatron> coincidencias,
+  required Map<String, Map<int, Map<String, String>>> indices,
+  int top = 10,
+}) {
+  final anillo = anilloDePatron(patron);
+  if (anillo.isEmpty) return EntornoPatron.nada;
+
+  final conteo = <String, int>{};
+  var apariciones = 0;
+  for (final coincidencia in coincidencias) {
+    final indice = indices[coincidencia.estado];
+    if (indice == null) continue;
+    final base = fechaDeOrden(coincidencia.ordenAncla);
+    final vistos = <String>{};
+    for (final (dias, turno) in anillo) {
+      final fijo = indice[ordenDeFecha(sumarDias(base, dias))]?[turno];
+      if (fijo == null || fijo.isEmpty) continue;
+      vistos.add(fijo);
+    }
+    if (vistos.isEmpty) continue;
+    apariciones++;
+    for (final fijo in vistos) {
+      conteo[fijo] = (conteo[fijo] ?? 0) + 1;
+    }
+  }
+  if (apariciones == 0) {
+    return EntornoPatron(
+      conteos: const <ConteoPatron>[],
+      apariciones: 0,
+      casillas: anillo.length,
+    );
+  }
+
+  final lista = <ConteoPatron>[
+    for (final entrada in conteo.entries)
+      ConteoPatron(
+        fijo: entrada.key,
+        veces: entrada.value,
+        total: apariciones,
+      ),
+  ]..sort((a, b) {
+      final porVeces = b.veces.compareTo(a.veces);
+      return porVeces != 0 ? porVeces : a.fijo.compareTo(b.fijo);
+    });
+
+  return EntornoPatron(
+    conteos: lista.length > top ? lista.sublist(0, top) : lista,
+    apariciones: apariciones,
+    casillas: anillo.length,
+  );
 }

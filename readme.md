@@ -654,21 +654,45 @@ contradigan (decena y terminal son excluyentes; global ya incluye sin turno).
 | **Búsqueda global** | En las tres loterías y en todos los turnos. |
 | **Respetar semana** | El dibujo tiene que caer el mismo día de la semana que el original. |
 | **Respetar día del mes** | El dibujo tiene que caer el mismo día del mes que el original. |
+| **Mantener aspecto** | El dibujo encontrado conserva las repeticiones internas del original: los que se repiten se repiten, los que comparten decena la comparten, igual con la terminal, los inversos y las parejas. |
 
 Sin turno y global comparan **el dibujo entero** contra cada turno o cada
 lotería, no casilla por casilla: un patrón tomado en FL M se busca en FL M y en
 FL E. Semana y día del mes se aplican al ancla (la primera casilla), que es lo
 coherente cuando lo que se mide son días de distancia.
 
+**Mantener aspecto** es el filtro que mira la figura, no los números. Un dibujo
+se ve de una manera porque sus casillas se repiten o se parecen: dos fijos
+iguales, dos que comparten decena, dos que comparten terminal, un inverso
+(34 y 43), una pareja (44). Con decena o terminal la búsqueda deja entrar
+números distintos y la figura puede cambiar de forma; con este filtro se exige
+que la estructura sea la misma en las mismas casillas. Se lleva mal con
+rotativo —si las casillas cambian de lugar ya no hay figura que conservar—, así
+que activar uno apaga el otro.
+
 ### La ventana de resultados
 
 - Arriba, el dibujo tal como lo hiciste, con sus colores, y el resumen: cuántas
   casillas, qué filtros, cuántas apariciones y sobre cuántos sorteos se buscó.
   La barra es blanca con letras oscuras, así que la flecha de volver se ve.
-- Debajo, una tarjeta por aparición, de la más reciente a la más antigua. Cada
-  una reproduce la figura en su marco: **una semana completa por encima y otra
-  por debajo**, una fila por semana y siete columnas por turno, con el mes a la
-  izquierda.
+- **La rejilla es la de la tabla donde dibujaste.** Si dibujaste en Cubabingo,
+  el dibujo y cada aparición se ven en la rejilla de Cubabingo: los días del mes
+  en las filas, y cada mes con sus turnos en las columnas, con el mes arriba, el
+  turno debajo y el número del día a la izquierda. Si dibujaste en la vista por
+  turnos, se ven como siempre: una semana completa por encima y otra por debajo,
+  una fila por semana y siete columnas por turno. Cuando la figura no entra, la
+  rejilla se queda con un alto fijo y se mueve en los dos ejes, con la primera
+  vista puesta en la casilla objetivo.
+- **Objetivos**: los fijos que salieron en la casilla objetivo en todas las
+  apariciones, agrupados por repeticiones y ordenados de mayor a menor, con su
+  barra y su porcentaje. Las que quedaron vacías van al final.
+- **Entorno del dibujo** (solo en la vista por turnos): el dibujo se encierra en
+  su rectángulo y se toma el anillo de una casilla que lo rodea —arriba, abajo y
+  a los costados, donde exista—. Los fijos de ese anillo en todas las
+  apariciones se agrupan por repeticiones y se muestran los diez primeros. Un
+  fijo cuenta una vez por aparición, aunque toque varias casillas del anillo.
+- Debajo, una tarjeta por aparición, de la más reciente a la más antigua, con la
+  figura en su marco y la casilla objetivo marcada en ámbar.
 - **Todas las casillas muestran su fijo**, no solo las del patrón: así se ve qué
   había alrededor. Solo las del patrón llevan color; el objetivo va en ámbar y el
   resto en blanco con un borde tenue.
@@ -676,14 +700,18 @@ coherente cuando lo que se mide son días de distancia.
   (`Objetivo: 23 · E 12/01/26`, o `Objetivo: vacío` si esa casilla no tenía
   sorteo). Es un dato histórico: no cambia la probabilidad del próximo sorteo.
 - El botón de compartir de la barra **exporta la misma ventana como PNG**
-  (`patron_GA_3.png`): el dibujo arriba y una tarjeta por aparición con su
-  rejilla, todos los fijos y el objetivo. La imagen mide 720 puntos de ancho y
+  (`patron_GA_3.png`): el dibujo arriba, las tarjetas de objetivos y entorno, y
+  una tarjeta por aparición con su rejilla semanal, todos los fijos y el
+  objetivo. La imagen usa siempre la rejilla por turnos, que es la que entra en
+  720 puntos de ancho con veinte apariciones. La imagen mide 720 puntos de ancho y
   crece a lo alto; nada se sale del lienzo, porque cada rejilla se achica para
   entrar y los textos largos se parten en líneas. Se incluyen las 20
   apariciones más recientes de las encontradas, y si hay más se avisa al pie.
 
-El motor está en `lib/logic/patron_tabla.dart`, la ventana en
-`lib/ui/patron_resultados_page.dart` y la imagen en `lib/export/patron_png.dart`.
+El motor está en `lib/logic/patron_tabla.dart` (búsqueda, aspecto, objetivos y
+anillo), la ventana en `lib/ui/patron_resultados_page.dart` (con las dos
+rejillas, `RejillaPatron` y `RejillaCubabingo`) y la imagen en
+`lib/export/patron_imagen.dart`.
 Las series de las tres loterías se indexan una vez y se reusan (`indicesDe`), y
 la rejilla memoriza sus casillas para que marcar una no reconstruya las otras
 mil.

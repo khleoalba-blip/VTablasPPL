@@ -27,6 +27,7 @@ class PatronResultadosPage extends StatefulWidget {
     required this.patron,
     required this.indices,
     this.filtros = FiltrosPatron.nada,
+    this.vista = 1,
   });
 
   final AppState state;
@@ -34,12 +35,21 @@ class PatronResultadosPage extends StatefulWidget {
   final Map<String, Map<int, Map<String, String>>> indices;
   final FiltrosPatron filtros;
 
+  /// Vista de la tabla donde se dibujó: 0 Cubabingo, 1 por turnos.
+  ///
+  /// Las apariciones se muestran en la misma rejilla en la que se dibujó: el
+  /// dibujo se hizo mirando una tabla, y cambiarla de forma hace perder la
+  /// referencia de filas, meses y turnos.
+  final int vista;
+
   @override
   State<PatronResultadosPage> createState() => _PatronResultadosPageState();
 }
 
 class _PatronResultadosPageState extends State<PatronResultadosPage> {
   List<CoincidenciaPatron> _coincidencias = const <CoincidenciaPatron>[];
+  List<ConteoPatron> _objetivos = const <ConteoPatron>[];
+  EntornoPatron _entorno = EntornoPatron.nada;
   int _sorteos = 0;
 
   @override
@@ -56,6 +66,16 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
       patron: widget.patron,
       filtros: widget.filtros,
     );
+    _objetivos = objetivosDe(_coincidencias);
+    // El entorno es el anillo de la vista por turnos: en Cubabingo las casillas
+    // vecinas son otras y la tarjeta no se muestra.
+    _entorno = widget.vista == 1
+        ? entornoDe(
+            patron: widget.patron,
+            coincidencias: _coincidencias,
+            indices: widget.indices,
+          )
+        : EntornoPatron.nada;
   }
 
   @override
@@ -81,6 +101,14 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: <Widget>[
           _cabecera(patron),
+          if (_coincidencias.isNotEmpty && _objetivos.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            _tarjetaObjetivos(),
+          ],
+          if (_coincidencias.isNotEmpty && !_entorno.vacio) ...<Widget>[
+            const SizedBox(height: 10),
+            _tarjetaEntorno(),
+          ],
           const SizedBox(height: 12),
           if (_coincidencias.isEmpty)
             _sinResultados()
@@ -139,6 +167,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
         filtros: widget.filtros,
         colorDe: widget.state.colorDe,
         sorteosBuscados: _sorteos,
+        vista: widget.vista,
       );
       final nombre = 'patron_${widget.patron.estado}_'
           '${widget.patron.cantidad}.png';
@@ -192,10 +221,11 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             ],
           ),
           const SizedBox(height: 10),
-          RejillaPatron(
+          _rejilla(
             indice: indice,
-            domingo: ventana.$1,
+            inicio: ventana.$1,
             semanas: ventana.$2,
+            estado: patron.estado,
             turnos: patron.turnos,
             claves: <String>{
               for (final celda in patron.origen)
@@ -204,7 +234,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             objetivo: patron.objetivo == null
                 ? null
                 : '${patron.objetivo!.orden}|${patron.objetivo!.turno}',
-            colorDe: widget.state.colorDe,
+            altoMaximo: 300,
           ),
           const SizedBox(height: 10),
           Text(
@@ -315,6 +345,201 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     );
   }
 
+  /// La rejilla que corresponde a la vista donde se dibujó.
+  Widget _rejilla({
+    required Map<int, Map<String, String>> indice,
+    required DateTime inicio,
+    required int semanas,
+    required String estado,
+    required List<String> turnos,
+    required Set<String> claves,
+    required String? objetivo,
+    required double altoMaximo,
+  }) {
+    if (widget.vista != 0) {
+      return RejillaPatron(
+        indice: indice,
+        domingo: inicio,
+        semanas: semanas,
+        turnos: turnos,
+        claves: claves,
+        objetivo: objetivo,
+        colorDe: widget.state.colorDe,
+      );
+    }
+    return RejillaCubabingo(
+      indice: indice,
+      inicio: inicio,
+      dias: semanas * 7,
+      estado: estado,
+      claves: claves,
+      objetivo: objetivo,
+      colorDe: widget.state.colorDe,
+      altoMaximo: altoMaximo,
+    );
+  }
+
+  /// Lo que salió en la casilla objetivo, agrupado por repeticiones.
+  Widget _tarjetaObjetivos() {
+    final total = _objetivos.isEmpty ? 0 : _objetivos.first.total;
+    final vacios = _objetivos
+        .where((c) => c.vacio)
+        .fold<int>(0, (suma, c) => suma + c.veces);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.my_location, size: 14, color: _ambar),
+              const SizedBox(width: 5),
+              const Expanded(
+                child: Text(
+                  'Objetivos',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: _tinta,
+                  ),
+                ),
+              ),
+              _pastilla('$total apariciones'),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Lo que salió en la casilla objetivo, de más a menos repetido.'
+            '${vacios > 0 ? ' $vacios quedaron vacías.' : ''}',
+            style: const TextStyle(fontSize: 10, height: 1.35, color: _gris),
+          ),
+          const SizedBox(height: 7),
+          for (var i = 0; i < _objetivos.length && i < 10; i++)
+            _filaConteo(_objetivos[i], destacado: i == 0),
+        ],
+      ),
+    );
+  }
+
+  /// El anillo de una casilla alrededor del dibujo, por repeticiones.
+  Widget _tarjetaEntorno() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.select_all, size: 14, color: _acento),
+              const SizedBox(width: 5),
+              const Expanded(
+                child: Text(
+                  'Entorno del dibujo',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: _tinta,
+                  ),
+                ),
+              ),
+              _pastilla('top 10'),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Los fijos de las ${_entorno.casillas} casillas que rodean al '
+            'dibujo (arriba, abajo y a los costados), en las '
+            '${_entorno.apariciones} apariciones. Un fijo cuenta una vez por '
+            'aparición.',
+            style: const TextStyle(fontSize: 10, height: 1.35, color: _gris),
+          ),
+          const SizedBox(height: 7),
+          for (var i = 0; i < _entorno.conteos.length; i++)
+            _filaConteo(_entorno.conteos[i], destacado: i == 0),
+        ],
+      ),
+    );
+  }
+
+  /// Una fila de conteo: el fijo, la barra y el porcentaje.
+  Widget _filaConteo(ConteoPatron conteo, {required bool destacado}) {
+    final color = conteo.vacio
+        ? _gris
+        : (destacado ? _acento : const Color(0xFF334155));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 34,
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: destacado ? _acento : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: destacado ? _acento : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Text(
+              conteo.etiqueta,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: destacado ? Colors.white : color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: conteo.parte.clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: const Color(0xFFF1F5F9),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  destacado ? _acento : const Color(0xFF93C5FD),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 26,
+            child: Text(
+              '×${conteo.veces}',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 46,
+            child: Text(
+              conteo.porcentaje,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 9.5, color: _gris),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _pastilla(String texto) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
@@ -405,14 +630,15 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             ],
           ),
           const SizedBox(height: 6),
-          RejillaPatron(
+          _rejilla(
             indice: indice,
-            domingo: ventana.$1,
+            inicio: ventana.$1,
             semanas: ventana.$2,
+            estado: coincidencia.estado,
             turnos: coincidencia.turnos,
             claves: coincidencia.claves,
             objetivo: objetivo,
-            colorDe: widget.state.colorDe,
+            altoMaximo: 240,
           ),
           if (coincidencia.objetivoTurno != null) ...<Widget>[
             const SizedBox(height: 6),
@@ -624,4 +850,337 @@ class RejillaPatron extends StatelessWidget {
         'El dibujo abarca demasiadas semanas para mostrarlo como rejilla.',
         style: TextStyle(fontSize: 10.5, color: _gris),
       );
+}
+
+/// La ventana del patrón en la rejilla de Cubabingo: los días del mes en las
+/// filas y cada mes con sus turnos en las columnas, igual que la tabla.
+///
+/// La ventana puede cruzar dos meses, así que las columnas son los meses que
+/// toca y cada fila es un número de día: la columna de un mes solo pinta el día
+/// cuando esa fecha cae dentro de la ventana. Con muchas filas la rejilla se
+/// queda con un alto fijo y se mueve en los dos ejes, con la primera vista
+/// puesta en la casilla objetivo.
+class RejillaCubabingo extends StatefulWidget {
+  const RejillaCubabingo({
+    super.key,
+    required this.indice,
+    required this.inicio,
+    required this.dias,
+    required this.estado,
+    required this.claves,
+    required this.colorDe,
+    this.objetivo,
+    this.altoMaximo = 260,
+  });
+
+  final Map<int, Map<String, String>> indice;
+
+  /// Primer día de la ventana (domingo de la semana anterior al dibujo).
+  final DateTime inicio;
+
+  /// Días que abarca la ventana.
+  final int dias;
+
+  final String estado;
+  final Set<String> claves;
+  final Color? Function(String) colorDe;
+  final String? objetivo;
+  final double altoMaximo;
+
+  @override
+  State<RejillaCubabingo> createState() => _RejillaCubabingoState();
+}
+
+class _RejillaCubabingoState extends State<RejillaCubabingo> {
+  static const double _anchoMes = 26;
+  static const double _anchoDia = 26;
+  static const double _alto = 23;
+  static const double _altoTitulo = 17;
+  static const double _altoTurno = 15;
+
+  late final ScrollController _horizontal;
+  late final ScrollController _vertical;
+
+  /// Ancho de casilla: se estira para llenar la tarjeta y solo se queda en el
+  /// mínimo cuando hay tantas columnas que no entran.
+  double _ancho = 42;
+
+  late final List<String> _turnos;
+  late final List<(int, int)> _meses;
+  late final List<int> _filas;
+  late final Set<String> _enVentana;
+
+  @override
+  void initState() {
+    super.initState();
+    _horizontal = ScrollController();
+    _vertical = ScrollController();
+    _turnos = kTurnosPorState[widget.estado] ?? const <String>['M'];
+
+    _meses = <(int, int)>[];
+    _filas = <int>[];
+    _enVentana = <String>{};
+    for (var i = 0; i < widget.dias; i++) {
+      final fecha = sumarDias(widget.inicio, i);
+      final mes = (fecha.year, fecha.month);
+      if (!_meses.contains(mes)) _meses.add(mes);
+      if (!_filas.contains(fecha.day)) _filas.add(fecha.day);
+      _enVentana.add(ordenDeFecha(fecha).toString());
+    }
+    _filas.sort();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _enfocar());
+  }
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    _vertical.dispose();
+    super.dispose();
+  }
+
+  /// Deja la primera vista sobre la casilla objetivo (o la primera del dibujo).
+  void _enfocar() {
+    if (!mounted) return;
+    final clave = widget.objetivo ??
+        (widget.claves.isEmpty ? null : widget.claves.first);
+    if (clave == null) return;
+    final partes = clave.split('|');
+    final orden = int.tryParse(partes.first);
+    final turno = partes.length > 1 ? partes[1] : _turnos.first;
+    if (orden == null) return;
+
+    final fecha = fechaDeOrden(orden);
+    final fila = _filas.indexOf(fecha.day);
+    final mes = _meses.indexOf((fecha.year, fecha.month));
+    final columna = _turnos.indexOf(turno);
+    if (fila < 0 || mes < 0 || columna < 0) return;
+
+    final x = _anchoMes + _anchoDia +
+        (mes * _turnos.length + columna) * _ancho -
+        2 * _ancho;
+    final y = fila * _alto - 2 * _alto;
+    if (_horizontal.hasClients) {
+      _horizontal.jumpTo(x.clamp(0.0, _horizontal.position.maxScrollExtent));
+    }
+    if (_vertical.hasClients) {
+      _vertical.jumpTo(y.clamp(0.0, _vertical.position.maxScrollExtent));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final columnas = _meses.length * _turnos.length;
+    final altoTotal = _altoTitulo + _altoTurno + _filas.length * _alto;
+    final altoCaja =
+        altoTotal < widget.altoMaximo ? altoTotal : widget.altoMaximo;
+
+    return LayoutBuilder(
+      builder: (context, limites) {
+        final disponible =
+            limites.maxWidth.isFinite ? limites.maxWidth : 330.0;
+        _ancho = columnas == 0
+            ? 42
+            : ((disponible - _anchoMes - _anchoDia) / columnas)
+                .clamp(34.0, 72.0);
+        final anchoTotal = _anchoMes + _anchoDia + columnas * _ancho;
+
+        return SizedBox(
+          height: altoCaja,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            controller: _horizontal,
+            child: SizedBox(
+              width: anchoTotal,
+              child: SingleChildScrollView(
+                controller: _vertical,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _cabeceraMeses(),
+                    _cabeceraTurnos(),
+                    for (var i = 0; i < _filas.length; i++) _fila(i),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _cabeceraMeses() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const SizedBox(width: _anchoMes + _anchoDia, height: _altoTitulo),
+        for (final mes in _meses)
+          SizedBox(
+            width: _turnos.length * _ancho,
+            height: _altoTitulo,
+            child: Container(
+              alignment: Alignment.center,
+              color: const Color(0xFF4472C4),
+              child: Text(
+                nombreMes(mes.$2).substring(0, 3).toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _cabeceraTurnos() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: _anchoDia,
+          height: _altoTurno,
+          alignment: Alignment.center,
+          color: const Color(0xFF4472C4),
+          child: const Text(
+            'Día',
+            style: TextStyle(
+              fontSize: 7.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        for (final _ in _meses)
+          for (final turno in _turnos)
+            Container(
+              width: _ancho,
+              height: _altoTurno,
+              alignment: Alignment.center,
+              color: const Color(0xFF6085BF),
+              child: Text(
+                nombreTurno(turno),
+                style: const TextStyle(
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _fila(int indice) {
+    final dia = _filas[indice];
+    final antes = indice == 0 ? null : _filas[indice - 1];
+    final mesDeLaFila = _mesDeLaFila(dia);
+    final cambiaMes = antes == null ||
+        _mesDeLaFila(antes) != mesDeLaFila;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          width: _anchoMes,
+          height: _alto,
+          child: cambiaMes
+              ? Text(
+                  nombreMes(mesDeLaFila).substring(0, 3).toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 7,
+                    fontWeight: FontWeight.w700,
+                    color: _gris,
+                  ),
+                )
+              : null,
+        ),
+        Container(
+          width: _anchoDia,
+          height: _alto,
+          alignment: Alignment.center,
+          color: const Color(0xFFEEEEEE),
+          child: Text(
+            dia.toString().padLeft(2, '0'),
+            style: const TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+              color: _tinta,
+            ),
+          ),
+        ),
+        for (final mes in _meses)
+          for (final turno in _turnos) _casilla(mes, dia, turno),
+      ],
+    );
+  }
+
+  /// El mes que se anota a la izquierda de una fila: el del primer día que la
+  /// ventana tiene en esa fila.
+  int _mesDeLaFila(int dia) {
+    for (final mes in _meses) {
+      final orden = ordenDeFecha(DateTime(mes.$1, mes.$2, dia));
+      if (_enVentana.contains(orden.toString())) return mes.$2;
+    }
+    return _meses.isEmpty ? 1 : _meses.first.$2;
+  }
+
+  Widget _casilla((int, int) mes, int dia, String turno) {
+    final fecha = DateTime(mes.$1, mes.$2, dia);
+    final orden = ordenDeFecha(fecha);
+    final enVentana = _enVentana.contains(orden.toString());
+    final clave = '$orden|$turno';
+    final fijo = enVentana ? (widget.indice[orden]?[turno]) : null;
+    final esPatron = enVentana && widget.claves.contains(clave);
+    final esObjetivo = enVentana && clave == widget.objetivo;
+    final colorRegla = fijo == null ? null : widget.colorDe(fijo);
+
+    final fondo = esPatron
+        ? (colorRegla ?? const Color(0xFFEFF6FF))
+        : (esObjetivo
+            ? _ambarClaro
+            : (fijo == null ? Colors.white : const Color(0xFFF8FAFC)));
+    final borde = esObjetivo
+        ? const Border.fromBorderSide(
+            BorderSide(color: Color(0xFFF59E0B), width: 1.6),
+          )
+        : (esPatron
+            ? const Border.fromBorderSide(
+                BorderSide(color: _acento, width: 1.3),
+              )
+            : const Border.fromBorderSide(
+                BorderSide(color: Color(0xFFEDF2F7), width: 0.6),
+              ));
+
+    Color texto;
+    if (esPatron) {
+      texto =
+          ColorEngine.esClaro(fondo) ? const Color(0xFF111111) : Colors.white;
+    } else if (esObjetivo) {
+      texto = _ambar;
+    } else {
+      texto = _tinta;
+    }
+
+    return Container(
+      width: _ancho,
+      height: _alto,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fondo, border: borde),
+      child: fijo == null || fijo.isEmpty
+          ? null
+          : Text(
+              fijo,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight:
+                    esPatron || esObjetivo ? FontWeight.w700 : FontWeight.w500,
+                color: esPatron || esObjetivo ? texto : _gris,
+              ),
+            ),
+    );
+  }
 }
