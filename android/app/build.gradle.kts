@@ -34,7 +34,7 @@ android {
         create("release") {
             keyAlias = signingProperties["keyAlias"] as String?
             keyPassword = signingProperties["keyPassword"] as String?
-            storeFile = signingProperties["storeFile"]?.let { file(it as String) }
+            storeFile = signingProperties["storeFile"]?.let { rootProject.file(it as String) }
             storePassword = signingProperties["storePassword"] as String?
         }
     }
