@@ -36,7 +36,7 @@ REGLAS OBLIGATORIAS:
     required String estado,
     required String turno,
     ResultadoAsesorWalkForward? backtest,
-  }) {
+  }) async {
     if (asesor.vacio) {
       throw const NvidiaApiException(
         'El asesor no tiene datos suficientes para explicar.',
@@ -48,8 +48,9 @@ REGLAS OBLIGATORIAS:
       turno: turno,
       backtest: backtest,
     );
+    final model = await _client.config.leerModelo();
     return _client.completar(
-      model: NvidiaConfigModel.seleccionado,
+      model: model,
       system: _system,
       user: 'Explica este resultado sin alterar sus datos:\n'
           '${jsonEncode(contexto)}',
@@ -113,9 +114,4 @@ REGLAS OBLIGATORIAS:
     }
     return datos;
   }
-}
-
-/// El modelo se resuelve en el punto de llamada desde la configuración segura.
-class NvidiaConfigModel {
-  static String seleccionado = 'nvidia/nemotron-3.5-bolt-e4b';
 }
