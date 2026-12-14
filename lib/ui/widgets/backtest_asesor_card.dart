@@ -1,5 +1,5 @@
+import 'dart:convert';
 import 'dart:isolate';
-import 'dart:ui' show Color;
 
 import 'package:flutter/material.dart';
 
@@ -8,7 +8,6 @@ import '../../ai/nvidia_client.dart';
 import '../../ai/nvidia_config.dart';
 import '../../data/charadas.dart';
 import '../../logic/backtest_asesor.dart';
-import '../../models/sorteo.dart';
 import '../../state/app_state.dart';
 
 /// Backtest walk-forward del asesor completo. Se ejecuta fuera del hilo visual.
@@ -91,7 +90,11 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
     });
 
     try {
-      final datos = List<Sorteo>.of(widget.state.datos);
+      // Crear una instantánea serializable antes de entrar al isolate.
+      // No capturar AppState, State, BuildContext ni callbacks de Flutter.
+      final datosJson = jsonEncode(
+        widget.state.datos.map((sorteo) => sorteo.toJson()).toList(),
+      );
       final secuencia1 = widget.state.secuencia1;
       final colores = <String, int>{};
       for (var fijo = 0; fijo < 100; fijo++) {
@@ -101,25 +104,25 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
       }
 
       await Charadas.cargar();
-      final charada = Charadas.porNumero;
+      final charadaJson = jsonEncode(Charadas.porNumero);
+      final seriesJson = jsonEncode(
+        _seriesActivas
+            .map((serie) => <String, Object>{
+                  'estado': serie.estado,
+                  'turno': serie.turno,
+                  'cortes': _cantidadCortes,
+                })
+            .toList(growable: false),
+      );
+      final coloresJson = jsonEncode(colores);
 
-      final series = _seriesActivas
-          .map((serie) => SerieAsesorBacktest(
-                estado: serie.estado,
-                turno: serie.turno,
-                cortes: _cantidadCortes,
-              ))
-          .toList(growable: false);
       final resultado = await Isolate.run<ResultadoAsesorWalkForward>(
-        () => medirAsesorWalkForward(
-          datos: datos,
-          series: series,
+        () => medirAsesorWalkForwardDesdeJson(
+          datosJson: datosJson,
+          seriesJson: seriesJson,
+          coloresJson: coloresJson,
+          charadaJson: charadaJson,
           secuencia1: secuencia1,
-          colorDe: (fijo) {
-            final valor = colores[fijo];
-            return valor == null ? null : Color(valor);
-          },
-          charada: charada,
         ),
       );
 
