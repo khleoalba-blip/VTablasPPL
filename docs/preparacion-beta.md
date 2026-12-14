@@ -58,3 +58,9 @@ El workflow verifica compilación sin firma; eso no genera una IPA instalable. P
 - El backtest excluye el día objetivo y usa solo el histórico disponible antes de ese día. Sus intervalos y z son descriptivos, no una prueba de ventaja predictiva.
 - La integración NVIDIA BYOK está documentada, pero todavía no está implementada en la interfaz de la aplicación. No anunciar el asistente IA como función disponible hasta terminar su implementación y pruebas.
 - No se debe ajustar el asesor ni prometer resultados basándose en una muestra pequeña.
+
+## Publicación de una versión estable
+
+El workflow de Release ya no se ejecuta por cada push a `master`: solo responde a un tag `v*` o a una ejecución manual desde `master`. Antes de crear el tag, la versión del tag debe coincidir con la versión declarada en `pubspec.yaml`.
+
+Aunque el APK se firme con el keystore estable, la Release creada dentro de este repositorio privado seguirá siendo privada. Para que testers externos descarguen el APK se necesita el canal público separado descrito arriba.
