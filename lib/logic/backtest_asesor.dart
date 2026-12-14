@@ -128,7 +128,7 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
 
     // El objetivo debe tener al menos 300 resultados previos de su propia serie.
     if (registros.length <= 300) {
-      omitidosTotales += math.min(muestra.cortes, registros.length);
+      omitidosTotales += muestra.cortes;
       continue;
     }
     final inicio = math.max(300, registros.length - muestra.cortes).toInt();
