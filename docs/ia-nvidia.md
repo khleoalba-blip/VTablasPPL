@@ -96,6 +96,23 @@ El BYOK directo desde Flutter es la primera versión más sencilla y no requiere
 **Estado:** integración de NVIDIA, asesor explicativo y evaluación conjunta implementada en la rama beta. La comprobación de credenciales es local al dispositivo del usuario.
 
 
+## Contrato de salida y familias estructuradas
+
+Cada aporte que el motor atribuye a un fijo se transmite con familia, descripción,
+peso, puntuación y posición. La etiqueta visible de una familia no se utiliza
+como sustituto de su evidencia: los aportes se agrupan por su identificador y
+las razones textuales se conservan solo para lectura.
+
+La explicación textual no puede crear métricas. El validador comprueba cada cifra
+contra los valores recibidos y excluye únicamente las etiquetas fijas de
+presentación (Top 1/3/5/10 e IC95); una cifra como "95%" sigue siendo rechazada
+si no existe en el contexto. Las métricas y sus valores visibles proceden siempre
+del motor Dart, no del texto generado.
+
+El backtest conjunto admite una o varias series FL/GA/NY y sus turnos disponibles.
+El agregado suma cortes y aciertos de las series evaluadas; el desglose conserva
+los resultados individuales. Una misma serie duplicada no se pondera dos veces.
+
 ## Interpretación del backtest
 
 NVIDIA puede interpretar las métricas históricas del backtest walk-forward. Recibe aciertos, cortes, referencia de azar e intervalos descriptivos; no calcula métricas nuevas ni modifica el resultado.
