@@ -1,8 +1,8 @@
 /// Backtest temporal del asesor completo.
 ///
-/// Cada predicción se calcula con el historial disponible hasta el sorteo
-/// anterior. El resultado evaluado nunca forma parte de los datos entregados
-/// a [asesorar].
+/// Cada predicción recibe la base global disponible antes de la fecha del
+/// sorteo evaluado. Así el motor conserva el contexto de otras loterías, pero
+/// ningún sorteo del mismo día ni posterior puede filtrarse al cálculo.
 library;
 
 import 'dart:math' as math;
@@ -11,7 +11,6 @@ import 'dart:ui' show Color;
 import '../models/sorteo.dart';
 import 'asesor.dart';
 
-/// Una serie y la cantidad de resultados recientes que se quieren evaluar.
 class SerieAsesorBacktest {
   const SerieAsesorBacktest({
     required this.estado,
@@ -24,7 +23,6 @@ class SerieAsesorBacktest {
   final int cortes;
 }
 
-/// Medición de una lista Top-K frente al baseline uniforme de 00–99.
 class MedidaTopAsesor {
   const MedidaTopAsesor({
     required this.k,
@@ -37,20 +35,16 @@ class MedidaTopAsesor {
   final int cortes;
 
   double get tasa => cortes == 0 ? 0 : aciertos / cortes * 100;
-
-  /// En una urna uniforme, elegir K fijos de 100 acierta K %.
   double get azar => k.toDouble();
-
   double get excesoSobreAzar => tasa - azar;
 
-  /// Desviación descriptiva frente al baseline binomial uniforme.
-  /// No sustituye una validación con corrección por pruebas múltiples.
+  /// Estadístico descriptivo; los cortes temporales no son necesariamente
+  /// independientes y no debe interpretarse como prueba confirmatoria.
   double get zVsAzar {
     if (cortes == 0) return 0;
     final p = k / 100;
     final error = math.sqrt(p * (1 - p) / cortes);
-    if (error == 0) return 0;
-    return (aciertos / cortes - p) / error;
+    return error == 0 ? 0 : (aciertos / cortes - p) / error;
   }
 
   double get limiteInferior95 => _wilson(false);
@@ -64,20 +58,20 @@ class MedidaTopAsesor {
     final z2 = z * z;
     final divisor = 1 + z2 / n;
     final centro = (p + z2 / (2 * n)) / divisor;
-    final margen = z *
-        math.sqrt((p * (1 - p) / n) + (z2 / (4 * n * n))) /
-        divisor;
+    final margen =
+        z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / divisor;
     return (superior ? centro + margen : centro - margen) * 100;
   }
 }
 
-/// Resultado de una serie individual.
 class ResultadoSerieAsesor {
   const ResultadoSerieAsesor({
     required this.estado,
     required this.turno,
     required this.desde,
     required this.hasta,
+    required this.solicitados,
+    required this.omitidos,
     required this.metricas,
   });
 
@@ -85,30 +79,32 @@ class ResultadoSerieAsesor {
   final String turno;
   final String desde;
   final String hasta;
+  final int solicitados;
+  final int omitidos;
   final List<MedidaTopAsesor> metricas;
 
   int get cortes => metricas.isEmpty ? 0 : metricas.first.cortes;
 }
 
-/// Resultado agregado de todas las series evaluadas.
 class ResultadoAsesorWalkForward {
   const ResultadoAsesorWalkForward({
     required this.series,
     required this.metricas,
+    required this.omitidos,
   });
 
   final List<ResultadoSerieAsesor> series;
   final List<MedidaTopAsesor> metricas;
+  final int omitidos;
 
   int get cortes => metricas.isEmpty ? 0 : metricas.first.cortes;
 }
 
-/// Ejecuta un backtest walk-forward del ranking completo de [asesorar].
+/// Evalúa el ranking de [asesorar] con cortes estrictamente cronológicos.
 ///
-/// [charada] y [colorDe] permiten reproducir esas fuentes cuando estén
-/// disponibles. Si no se pasan, el estudio se ejecuta sin esas fuentes
-/// opcionales. El historial entregado al asesor termina siempre antes del
-/// resultado que se está evaluando.
+/// Para cada objetivo se entrega a [asesorar] toda la base con fecha anterior
+/// al objetivo. Se excluye el día completo para evitar que otros sorteos de esa
+/// misma fecha filtren información que no estaría disponible al predecir.
 ResultadoAsesorWalkForward medirAsesorWalkForward({
   required List<Sorteo> datos,
   required List<SerieAsesorBacktest> series,
@@ -117,26 +113,34 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
   Map<String, List<({int fijo, String palabra})>>? charada,
 }) {
   const ks = <int>[1, 3, 5, 10];
+  final base = datos.toList()..sort((a, b) => a.orden.compareTo(b.orden));
   final resultados = <ResultadoSerieAsesor>[];
   final aciertosTotales = <int, int>{for (final k in ks) k: 0};
   var cortesTotales = 0;
+  var omitidosTotales = 0;
 
   for (final muestra in series) {
     if (muestra.cortes <= 0) continue;
-    final registros = datos
+    final registros = base
         .where((s) => s.state == muestra.estado && s.draw == muestra.turno)
         .toList()
       ..sort((a, b) => a.orden.compareTo(b.orden));
 
-    // El asesor exige 300 resultados previos y se necesita uno posterior.
-    if (registros.length < 301) continue;
-    final inicio = math.max(299, registros.length - muestra.cortes - 1).toInt();
+    // El objetivo debe tener al menos 300 resultados previos de su propia serie.
+    if (registros.length <= 300) {
+      omitidosTotales += math.min(muestra.cortes, registros.length);
+      continue;
+    }
+    final inicio = math.max(300, registros.length - muestra.cortes).toInt();
     final aciertos = <int, int>{for (final k in ks) k: 0};
     var evaluados = 0;
+    var omitidos = 0;
     String? fechaDesde;
+    String? fechaHasta;
 
-    for (var i = inicio; i < registros.length - 1; i++) {
-      final historial = registros.sublist(0, i + 1);
+    for (var i = inicio; i < registros.length; i++) {
+      final objetivo = registros[i];
+      final historial = base.where((s) => s.orden < objetivo.orden).toList();
       final asesor = asesorar(
         datos: historial,
         estado: muestra.estado,
@@ -145,20 +149,31 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
         colorDe: colorDe,
         charada: charada,
       );
-      if (asesor.vacio || asesor.ranking.length < 10) continue;
 
-      final real = int.tryParse(registros[i + 1].fijos.first);
-      if (real == null || real < 0 || real > 99) continue;
+      final real = objetivo.fijos.isEmpty
+          ? null
+          : int.tryParse(objetivo.fijos.first);
+      if (asesor.vacio || asesor.ranking.length < 10 ||
+          real == null || real < 0 || real > 99) {
+        omitidos++;
+        continue;
+      }
+
       final posicion = asesor.ranking.indexWhere((f) => f.fijo == real);
-      if (posicion < 0) continue;
+      if (posicion < 0) {
+        omitidos++;
+        continue;
+      }
 
-      fechaDesde ??= registros[i + 1].date;
+      fechaDesde ??= objetivo.date;
+      fechaHasta = objetivo.date;
       evaluados++;
       for (final k in ks) {
         if (posicion < k) aciertos[k] = aciertos[k]! + 1;
       }
     }
 
+    omitidosTotales += omitidos;
     if (evaluados == 0) continue;
     cortesTotales += evaluados;
     for (final k in ks) {
@@ -169,7 +184,9 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
         estado: muestra.estado,
         turno: muestra.turno,
         desde: fechaDesde ?? '—',
-        hasta: registros.last.date,
+        hasta: fechaHasta ?? '—',
+        solicitados: registros.length - inicio,
+        omitidos: omitidos,
         metricas: <MedidaTopAsesor>[
           for (final k in ks)
             MedidaTopAsesor(k: k, aciertos: aciertos[k]!, cortes: evaluados),
@@ -180,6 +197,7 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
 
   return ResultadoAsesorWalkForward(
     series: resultados,
+    omitidos: omitidosTotales,
     metricas: <MedidaTopAsesor>[
       for (final k in ks)
         MedidaTopAsesor(
