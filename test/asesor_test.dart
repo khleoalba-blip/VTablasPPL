@@ -124,6 +124,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Jugada del asesor'), findsOneWidget);
-    expect(find.textContaining('fijos con tres fuentes'), findsOneWidget);
+    expect(find.textContaining('fijos con tres familias'), findsOneWidget);
   });
 }
