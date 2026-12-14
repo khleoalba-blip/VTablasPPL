@@ -51,6 +51,48 @@ void main() {
       expect(contexto['advertencia'], contains('no son probabilidades'));
     });
 
+    test('serializa backtest independiente para interpretación NVIDIA', () {
+      const backtest = ResultadoAsesorWalkForward(
+        series: <ResultadoSerieAsesor>[
+          ResultadoSerieAsesor(
+            estado: 'FL',
+            turno: 'M',
+            desde: '01/01/26',
+            hasta: '20/01/26',
+            solicitados: 20,
+            omitidos: 2,
+            metricas: <MedidaTopAsesor>[
+              MedidaTopAsesor(k: 1, aciertos: 1, cortes: 18),
+            ],
+          ),
+        ],
+        metricas: <MedidaTopAsesor>[
+          MedidaTopAsesor(k: 1, aciertos: 1, cortes: 18),
+        ],
+        omitidos: 2,
+      );
+
+      final contexto = AsesorIaService.construirContextoBacktest(
+        backtest: backtest,
+        estado: 'FL',
+        turno: 'M',
+      );
+      final global = (contexto['metricas_globales'] as List<dynamic>).single
+          as Map<String, dynamic>;
+      final serie = (contexto['series'] as List<dynamic>).single
+          as Map<String, dynamic>;
+
+      expect(contexto['tipo'], 'backtest_walk_forward_historico');
+      expect(contexto['cortes_evaluados'], 18);
+      expect(contexto['cortes_omitidos'], 2);
+      expect(global['aciertos'], 1);
+      expect(global['azar_porcentaje'], 1);
+      expect(serie['desde'], '01/01/26');
+      expect(serie['hasta'], '20/01/26');
+      expect(serie['cortes_solicitados'], 20);
+      expect(global.containsKey('probabilidad'), isFalse);
+    });
+
     test('incluye backtest como medición descriptiva sin inventar valores', () {
       const asesor = JugadaAsesorada(
         ranking: <FijoAsesorado>[
