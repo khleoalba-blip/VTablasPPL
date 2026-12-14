@@ -78,9 +78,13 @@ class _AsesorIaCardState extends State<AsesorIaCard> {
               children: <Widget>[
                 Icon(Icons.auto_awesome, color: Color(0xFF76B900), size: 19),
                 SizedBox(width: 8),
-                Text(
-                  'Explicación con IA · NVIDIA',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    'Explicación con IA · NVIDIA',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
