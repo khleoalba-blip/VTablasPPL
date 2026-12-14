@@ -944,7 +944,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
               children: <Widget>[
                 _sello('${asesor.fuentes} fuentes'),
                 _sello('consenso ${asesor.consenso}/${asesor.fuentes}'),
-                _sello('confianza ${asesor.fuerza}'),
+                _sello('consenso ${asesor.fuerza}'),
                 _sello('corte ${asesor.corte} fijos'),
               ],
             ),
