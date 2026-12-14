@@ -19,8 +19,8 @@ Map<String, List<({int fijo, String palabra})>> _cargarCharada() {
     salida[clave] = <({int fijo, String palabra})>[
       for (final item in valor)
         if (item is Map)
-          if (int.tryParse('\${item['number'] ?? ''}') case final fijo?)
-            (fijo: fijo, palabra: '\${item['word'] ?? ''}'),
+          if (int.tryParse("${item['number'] ?? ''}") case final fijo?)
+            (fijo: fijo, palabra: "${item['word'] ?? ''}"),
     ];
   });
   return salida;
@@ -50,16 +50,16 @@ void main() {
     expect(resultado.metricas.map((m) => m.k), <int>[1, 3, 5, 10]);
 
     // ignore: avoid_print
-    print('\n===== ASESOR WALK-FORWARD (\${resultado.cortes} cortes) =====');
+    print('\n===== ASESOR WALK-FORWARD (${resultado.cortes} cortes) =====');
     for (final serie in resultado.series) {
       // ignore: avoid_print
-      print('\n\${serie.estado} \${serie.turno}: \${serie.desde} a \${serie.hasta}'
-          ' (\${serie.cortes} cortes)');
+      print('\n${serie.estado} ${serie.turno}: ${serie.desde} a ${serie.hasta}'
+          ' (${serie.cortes} cortes)');
       for (final m in serie.metricas) {
         // ignore: avoid_print
-        print('Top \${m.k}: \${m.tasa.toStringAsFixed(2)} %'
-            ' | azar \${m.azar.toStringAsFixed(2)} %'
-            ' | z \${m.zVsAzar.toStringAsFixed(2)}');
+        print('Top ${m.k}: ${m.tasa.toStringAsFixed(2)} %'
+            ' | azar ${m.azar.toStringAsFixed(2)} %'
+            ' | z ${m.zVsAzar.toStringAsFixed(2)}');
       }
     }
 
@@ -67,13 +67,13 @@ void main() {
     print('\n-- Agregado --');
     for (final m in resultado.metricas) {
       // ignore: avoid_print
-      print('Top \${m.k}: \${m.aciertos}/\${m.cortes}'
-          ' = \${m.tasa.toStringAsFixed(2)} %'
-          ' | azar \${m.azar.toStringAsFixed(2)} %'
-          ' | exceso \${m.excesoSobreAzar.toStringAsFixed(2)} pp'
-          ' | IC95 % \${m.limiteInferior95.toStringAsFixed(2)}–'
-          '\${m.limiteSuperior95.toStringAsFixed(2)}'
-          ' | z \${m.zVsAzar.toStringAsFixed(2)}');
+      print('Top ${m.k}: ${m.aciertos}/${m.cortes}'
+          ' = ${m.tasa.toStringAsFixed(2)} %'
+          ' | azar ${m.azar.toStringAsFixed(2)} %'
+          ' | exceso ${m.excesoSobreAzar.toStringAsFixed(2)} pp'
+          ' | IC95 % ${m.limiteInferior95.toStringAsFixed(2)}–'
+          '${m.limiteSuperior95.toStringAsFixed(2)}'
+          ' | z ${m.zVsAzar.toStringAsFixed(2)}');
     }
 
     // Esta prueba mide y reporta; no exige superar el azar.
