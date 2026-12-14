@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   validar:
@@ -81,8 +82,8 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=app/upload-keystore.jks\n' \
-            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" \
+          printf 'storePassword=%s\\nkeyPassword=%s\\nkeyAlias=%s\\nstoreFile=app/upload-keystore.jks\\n' \\
+            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" \\
             > android/key.properties
 
       - name: Construir APK universal de prueba
@@ -99,3 +100,37 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 2
+
+  limpiar-artefactos:
+    name: Limpiar todos los artefactos de GitHub Actions del repositorio
+    needs: [validar, android]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eliminar todos los artefactos del repositorio
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100
+              }
+            );
+
+            core.info(`Se encontraron ${artifacts.length} artefactos de Actions.`);
+
+            let deleted = 0;
+            for (const artifact of artifacts) {
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: artifact.id
+              });
+              deleted++;
+              core.info(`Eliminado: ${artifact.name} (ID ${artifact.id})`);
+            }
+
+            core.info(`Limpieza terminada. Artefactos eliminados: ${deleted}.`);
