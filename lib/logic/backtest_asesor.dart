@@ -130,7 +130,7 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
 
     // El asesor exige 300 resultados previos y se necesita uno posterior.
     if (registros.length < 301) continue;
-    final inicio = math.max(299, registros.length - muestra.cortes - 1);
+    final inicio = math.max(299, registros.length - muestra.cortes - 1).toInt();
     final aciertos = <int, int>{for (final k in ks) k: 0};
     var evaluados = 0;
     String? fechaDesde;
