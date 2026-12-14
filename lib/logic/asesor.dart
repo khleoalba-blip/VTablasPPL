@@ -274,11 +274,13 @@ JugadaAsesorada asesorar({
   Convergencia? convergencia,
   Color? Function(String fijo)? colorDe,
   Map<String, List<({int fijo, String palabra})>>? charada,
+  List<Sorteo>? registrosSerie,
 }) {
-  final registros = datos
-      .where((s) => s.state == estado && s.draw == turno)
-      .toList()
-    ..sort((a, b) => a.orden.compareTo(b.orden));
+  final registros = registrosSerie ??
+      (datos
+        .where((s) => s.state == estado && s.draw == turno)
+        .toList()
+          ..sort((a, b) => a.orden.compareTo(b.orden)));
   if (registros.length < 300) return JugadaAsesorada.vacia;
 
   final puntos = <int, double>{};
