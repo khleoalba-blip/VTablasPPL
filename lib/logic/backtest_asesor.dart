@@ -5,6 +5,7 @@
 /// ningún sorteo del mismo día ni posterior puede filtrarse al cálculo.
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
@@ -230,4 +231,54 @@ int _limiteAntesDe(List<Sorteo> ordenados, int orden) {
     }
   }
   return bajo;
+}
+
+
+/// Entrada aislada basada exclusivamente en JSON y valores primitivos.
+///
+/// Se usa para cruzar la frontera entre isolates sin transportar objetos de
+/// Flutter, callbacks de widgets, ChangeNotifier ni estado de la interfaz.
+ResultadoAsesorWalkForward medirAsesorWalkForwardDesdeJson({
+  required String datosJson,
+  required String seriesJson,
+  required String coloresJson,
+  required String charadaJson,
+  required bool secuencia1,
+}) {
+  final datosRaw = jsonDecode(datosJson);
+  final seriesRaw = jsonDecode(seriesJson);
+  final coloresRaw = jsonDecode(coloresJson);
+  final charadaRaw = jsonDecode(charadaJson);
+
+  final datos = Sorteo.listaDesdeJson(datosRaw);
+  final series = <SerieAsesorBacktest>[
+    for (final item in (seriesRaw as List))
+      SerieAsesorBacktest(
+        estado: item['estado'] as String,
+        turno: item['turno'] as String,
+        cortes: item['cortes'] as int,
+      ),
+  ];
+  final colores = <String, int>{
+    for (final entry in (coloresRaw as Map).entries)
+      entry.key as String: entry.value as int,
+  };
+  final charada = charadaRaw is Map
+      ? <String, List<String>>{
+          for (final entry in charadaRaw.entries)
+            if (entry.value is List)
+              entry.key as String: (entry.value as List).cast<String>(),
+        }
+      : null;
+
+  return medirAsesorWalkForward(
+    datos: datos,
+    series: series,
+    secuencia1: secuencia1,
+    colorDe: (fijo) {
+      final valor = colores[fijo];
+      return valor == null ? null : Color(valor);
+    },
+    charada: charada,
+  );
 }
