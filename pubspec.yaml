@@ -1,17 +1,15 @@
 ﻿name: vtablasppl
 description: "VTablasPPL - tablas estadísticas de lotería (Pick 3, Cash 3, Numbers)."
 publish_to: 'none'
-version: 1.19.0-beta.1+36
+version: 1.19.0+36
 
 environment:
-  sdk: '>=3.10.0 <4.0.0'
-  flutter: '>=3.38.1'
+  sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  flutter_secure_storage: ^10.3.4
   path_provider: ^2.1.2
   share_plus: ^13.3.1
   excel: ^4.0.2
@@ -24,9 +22,11 @@ dev_dependencies:
 
 # 2.3.x usa JNI y obliga a descargar el NDK en cada compilación (en GitHub
 # Actions esa descarga ya falló por un zip corrupto). La 2.2.23 usa canales de
-# plataforma y compila sin NDK.
+# plataforma y compila sin NDK. En iOS se fija la última versión sin
+# objective_c, que también agrega build hooks nativos.
 dependency_overrides:
   path_provider_android: 2.2.23
+  path_provider_foundation: 2.5.1
 
 flutter:
   uses-material-design: true
@@ -48,5 +48,7 @@ flutter:
 
 flutter_launcher_icons:
   android: true
+  ios: true
   image_path: "assets/icon/icono_app.png"
   min_sdk_android: 21
+  remove_alpha_ios: true
