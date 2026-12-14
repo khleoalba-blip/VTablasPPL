@@ -110,7 +110,7 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
   required List<SerieAsesorBacktest> series,
   bool secuencia1 = false,
   Color? Function(String fijo)? colorDe,
-  Map<String, List<({int fijo, String palabra})>>? charada,
+  Map<String, List<String>>? charada,
 }) {
   const ks = <int>[1, 3, 5, 10];
   final base = datos.toList()..sort((a, b) => a.orden.compareTo(b.orden));
