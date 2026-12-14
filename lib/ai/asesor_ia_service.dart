@@ -98,12 +98,8 @@ REGLAS OBLIGATORIAS:
     String respuesta,
     Map<String, dynamic> contexto,
   ) {
-    final serializado = jsonEncode(contexto);
     final patron = RegExp(r'[0-9]+(?:[.,][0-9]+)?');
-    final permitidos = patron
-        .allMatches(serializado)
-        .map((m) => _normalizarNumero(m.group(0)!))
-        .toSet();
+    final permitidos = _numerosRespaldados(contexto);
     final encontrados = patron
         .allMatches(respuesta)
         .map((m) => m.group(0)!)
@@ -120,6 +116,44 @@ REGLAS OBLIGATORIAS:
       );
     }
     return respuesta.trim();
+  }
+
+  /// Recoge cifras de valores, nunca de nombres de campos JSON.
+  /// Omite textos de advertencia/limitación para que etiquetas como IC95
+  /// no autoricen por accidente una afirmación numérica del modelo.
+  static Set<String> _numerosRespaldados(
+    Object? valor, {
+    String? clave,
+  }) {
+    const clavesNoNumericas = <String>{'tipo', 'advertencia', 'limitacion'};
+    if (clave != null && clavesNoNumericas.contains(clave)) {
+      return <String>{};
+    }
+    final numeros = <String>{};
+    final patron = RegExp(r'[0-9]+(?:[.,][0-9]+)?');
+    if (valor is num) {
+      numeros.add(_normalizarNumero(valor.toString()));
+    } else if (valor is String) {
+      numeros.addAll(
+        patron
+            .allMatches(valor)
+            .map((m) => _normalizarNumero(m.group(0)!)),
+      );
+    } else if (valor is Map) {
+      for (final entrada in valor.entries) {
+        numeros.addAll(
+          _numerosRespaldados(
+            entrada.value,
+            clave: entrada.key.toString(),
+          ),
+        );
+      }
+    } else if (valor is Iterable) {
+      for (final elemento in valor) {
+        numeros.addAll(_numerosRespaldados(elemento));
+      }
+    }
+    return numeros;
   }
 
   static String _normalizarNumero(String valor) {
