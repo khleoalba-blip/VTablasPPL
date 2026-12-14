@@ -50,7 +50,7 @@ La vía recomendada es mantener este repositorio privado y publicar únicamente 
 
 La configuración iOS usa el identificador `com.khleoalba.vtablasppl` y el mínimo iOS 13.0, requerido por la versión actual de `share_plus`.
 
-El workflow verifica compilación sin firma; eso no genera una IPA instalable. Para distribuir a iPhone todavía se necesita resolver firma, perfil de aprovisionamiento y el método de instalación (TestFlight o instalación firmada compatible con SideStore).
+El workflow compila iOS sin firma y empaqueta una IPA para que cada tester la importe en SideStore/AltStore y la firme con su propio Apple ID. La IPA no se instala directamente ni es una distribución TestFlight; cada tester debe completar la firma en su dispositivo. Para TestFlight/App Store se necesitaría el proceso de firma y aprovisionamiento de Apple.
 
 ## Funciones y límites de la beta
 
