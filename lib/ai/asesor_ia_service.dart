@@ -66,7 +66,7 @@ REGLAS OBLIGATORIAS:
     required String turno,
     ResultadoAsesorWalkForward? backtest,
   }) {
-    final top = asesor.ranking.take(10).map((f) {
+    Map<String, dynamic> serializarFijo(FijoAsesorado f) {
       final familias = f.razones
           .map((razon) => razon.split(' #').first)
           .toSet()
@@ -78,7 +78,11 @@ REGLAS OBLIGATORIAS:
         'familias': familias,
         'razones': f.razones,
       };
-    }).toList();
+    }
+
+    final top = asesor.ranking.take(10).map(serializarFijo).toList();
+    final fijosDelCorte =
+        asesor.recomendados.map(serializarFijo).toList();
 
     final datos = <String, dynamic>{
       'estado': estado,
@@ -94,6 +98,7 @@ REGLAS OBLIGATORIAS:
       'ultimo_fijo': asesor.ultimoFijo,
       'ultima_palabra': asesor.ultimoPalabra,
       'ranking_top_10': top,
+      'fijos_del_corte': fijosDelCorte,
       'advertencia': 'Consenso y puntaje no son probabilidades de acierto.',
     };
 
