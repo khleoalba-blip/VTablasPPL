@@ -99,11 +99,12 @@ REGLAS OBLIGATORIAS:
     Map<String, dynamic> contexto,
   ) {
     final serializado = jsonEncode(contexto);
-    final permitidos = RegExp(r'\\d+(?:[.,]\\d+)?')
+    final patron = RegExp(r'[0-9]+(?:[.,][0-9]+)?');
+    final permitidos = patron
         .allMatches(serializado)
         .map((m) => _normalizarNumero(m.group(0)!))
         .toSet();
-    final encontrados = RegExp(r'\\d+(?:[.,]\\d+)?')
+    final encontrados = patron
         .allMatches(respuesta)
         .map((m) => m.group(0)!)
         .toSet();
@@ -121,107 +122,12 @@ REGLAS OBLIGATORIAS:
     return respuesta.trim();
   }
 
-  static String _normalizarNumero(String valor) =>
-      valor.replaceAll(',', '.').replaceFirst(RegExp(r'\\.0+
-  static Map<String, dynamic> construirContextoBacktest({
-    required ResultadoAsesorWalkForward backtest,
-    required String estado,
-    required String turno,
-  }) {
-    Map<String, dynamic> serializarMedida(MedidaTopAsesor medida) =>
-        <String, dynamic>{
-          'top': medida.k,
-          'aciertos': medida.aciertos,
-          'cortes': medida.cortes,
-          'tasa_porcentaje': double.parse(medida.tasa.toStringAsFixed(4)),
-          'azar_porcentaje': medida.azar,
-          'limite_wilson_95_inferior':
-              double.parse(medida.limiteInferior95.toStringAsFixed(4)),
-          'limite_wilson_95_superior':
-              double.parse(medida.limiteSuperior95.toStringAsFixed(4)),
-          'z_descriptivo': double.parse(medida.zVsAzar.toStringAsFixed(4)),
-        };
-
-    return <String, dynamic>{
-      'tipo': 'backtest_walk_forward_historico',
-      'estado': estado,
-      'turno': turno,
-      'cortes_evaluados': backtest.cortes,
-      'cortes_omitidos': backtest.omitidos,
-      'metricas_globales': backtest.metricas.map(serializarMedida).toList(),
-      'series': backtest.series.map((serie) => <String, dynamic>{
-        'estado': serie.estado,
-        'turno': serie.turno,
-        'desde': serie.desde,
-        'hasta': serie.hasta,
-        'cortes_solicitados': serie.solicitados,
-        'cortes_evaluados': serie.cortes,
-        'cortes_omitidos': serie.omitidos,
-        'metricas': serie.metricas.map(serializarMedida).toList(),
-      }).toList(),
-      'limitacion': 'Los cortes temporales pueden estar relacionados; '
-          'el IC95 y z son descriptivos, no pruebas confirmatorias.',
-    };
+  static String _normalizarNumero(String valor) {
+    final partes = valor.replaceAll(',', '.').split('.');
+    if (partes.length == 1) return partes.first;
+    final decimal = partes[1].replaceFirst(RegExp(r'0+$'), '');
+    return decimal.isEmpty ? partes.first : '${partes.first}.$decimal';
   }
-
-  /// Serialización pública y determinista para poder probar el contrato sin red.
-  static Map<String, dynamic> construirContexto({
-    required JugadaAsesorada asesor,
-    required String estado,
-    required String turno,
-    ResultadoAsesorWalkForward? backtest,
-  }) {
-    Map<String, dynamic> serializarFijo(FijoAsesorado f) {
-      final familias = f.familias;
-      return <String, dynamic>{
-        'fijo': f.etiqueta,
-        'puntaje': double.parse(f.puntaje.toStringAsFixed(4)),
-        'familias': familias,
-        'razones': f.razones,
-      };
-    }
-
-    final top = asesor.ranking.take(10).map(serializarFijo).toList();
-    final fijosDelCorte =
-        asesor.recomendados.map(serializarFijo).toList();
-
-    final datos = <String, dynamic>{
-      'estado': estado,
-      'turno': turno,
-      'periodo': asesor.periodo,
-      'sorteos_estudiados': asesor.totalSorteos,
-      'familias_activas': asesor.fuentes,
-      'familias_que_aportaron': asesor.detalleFuentes,
-      'consenso_primer_fijo': asesor.consenso,
-      'corte_fijos': asesor.corte,
-      'cuadrante_ventana': asesor.cuadranteVentana,
-      'cuadrante_z_descriptivo': asesor.cuadranteZ,
-      'ultimo_fijo': asesor.ultimoFijo,
-      'ultima_palabra': asesor.ultimoPalabra,
-      'ranking_top_10': top,
-      'fijos_del_corte': fijosDelCorte,
-      'advertencia': 'Consenso y puntaje no son probabilidades de acierto.',
-    };
-
-    if (backtest != null) {
-      datos['backtest_walk_forward'] = <String, dynamic>{
-        'cortes_evaluados': backtest.cortes,
-        'cortes_omitidos': backtest.omitidos,
-        'metricas': backtest.metricas.map((m) => <String, dynamic>{
-          'top': m.k,
-          'aciertos': m.aciertos,
-          'cortes': m.cortes,
-          'tasa_porcentaje': double.parse(m.tasa.toStringAsFixed(4)),
-          'azar_porcentaje': m.azar,
-          'limite_wilson_95_inferior': double.parse(m.limiteInferior95.toStringAsFixed(4)),
-          'limite_wilson_95_superior': double.parse(m.limiteSuperior95.toStringAsFixed(4)),
-        }).toList(),
-      };
-    }
-    return datos;
-  }
-}
-), '');
 
   /// Contrato serializable y comprobable sin conexión de red.
   static Map<String, dynamic> construirContextoBacktest({
