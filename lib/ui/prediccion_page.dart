@@ -13,6 +13,7 @@ import 'widgets/panel_alertas.dart';
 import '../models/prediccion_guardada.dart';
 import '../state/app_state.dart';
 import 'colores_page.dart';
+import 'widgets/asesor_ia_card.dart';
 
 const Map<int, Color> _colorPorDigito = <int, Color>{
   0: Color(0xFFEAB308),
@@ -176,6 +177,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
           _resumen(resultado),
           const SizedBox(height: 10),
           _jugadaRecomendada(resultado),
+          const SizedBox(height: 10),
+          AsesorIaCard(asesor: _asesor, estado: _estado, turno: _turno),
           if (resultado.alertas.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             _bannerAlertas(resultado),
