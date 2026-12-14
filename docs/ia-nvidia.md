@@ -1,96 +1,82 @@
-# Integración segura de NVIDIA para VTablasPPL
+# Integración NVIDIA BYOK para VTablasPPL
 
-## Objetivo
+## Decisión de arquitectura
 
-NVIDIA será una capa de explicación y conversación. El motor Dart de VTablasPPL seguirá calculando rankings, frecuencias, atrasos, consenso, backtests, probabilidades y economía. El modelo no podrá inventar ni recalcular esos resultados.
+VTablasPPL utilizará inicialmente el modelo **BYOK (Bring Your Own Key)**: cada usuario introduce su propia clave de NVIDIA desde los ajustes de la aplicación y consume la cuota de su propia cuenta. No habrá una clave global compartida por todos los usuarios ni se cargará el consumo de IA a una cuenta central del proyecto.
 
-## Arquitectura prevista
+La clave no debe enviarse al repositorio, a los desarrolladores, a telemetría ni a otros usuarios. La app la utilizará para llamar a la API oficial mediante HTTPS.
 
-```
-Flutter VTablasPPL
-    │ HTTPS: resumen estructurado, sin secretos
-    ▼
-Backend privado / API proxy
-    ├── autenticación y límites por usuario
-    ├── validación del JSON y tamaño de entrada
-    ├── selector de modelo y control de concurrencia
-    ├── cliente NVIDIA NIM
-    └── validación de salida JSON
-             │
-             ▼
-https://integrate.api.nvidia.com/v1
-```
+## Seguridad de la clave en Flutter
 
-No existe actualmente un backend en el repositorio. No se debe llamar a NVIDIA directamente desde Flutter: una clave incluida en el APK puede extraerse. La clave se guardará como secreto del entorno del backend, con el nombre `NVIDIA_API_KEY`, y nunca en Git, assets, preferencias locales ni logs.
+- Solicitar la clave manualmente en Ajustes > Inteligencia artificial > NVIDIA.
+- Ofrecer acciones explícitas: **Probar conexión**, **Guardar clave**, **Eliminar clave**.
+- Guardar la clave mediante almacenamiento seguro del sistema (Android Keystore / iOS Keychain), por ejemplo con un plugin mantenido de secure storage.
+- Nunca guardarla en SharedPreferences, archivos JSON, SQLite sin cifrado, logs, analytics, crash reports, exportaciones, backups de configuración ni repositorio.
+- Mostrarla enmascarada después de guardarla; no volver a mostrar el secreto completo.
+- Permitir eliminarla y borrar el valor almacenado.
+- Enviar la clave solo como credencial HTTPS a la API de NVIDIA; no incluirla en prompts ni mensajes de error.
+- No registrar cabeceras HTTP ni cuerpos que puedan contener secretos.
+- No solicitar ni almacenar la clave de NVIDIA del desarrollador para distribuir la aplicación.
 
-## Funciones permitidas al modelo
+**Advertencia honesta:** el almacenamiento seguro protege el secreto en reposo frente a accesos casuales, pero no hace imposible extraerlo de un dispositivo comprometido, rooteado o durante la ejecución. BYOK evita compartir una clave del proyecto, pero cada usuario debe proteger su propia credencial y puede revocarla desde NVIDIA.
 
-- Explicar por qué un fijo aparece en el ranking usando únicamente las razones recibidas.
+## Endpoint y compatibilidad
+
+Usar el endpoint de inferencia compatible con chat completions de NVIDIA:
+`https://integrate.api.nvidia.com/v1/chat/completions`
+
+El catálogo y los identificadores de modelos se consultarán antes de implementar el selector. No se codificará un nombre de modelo supuesto ni se prometerá acceso a todos los modelos: la disponibilidad depende de la cuenta y del servicio.
+
+## Selección y rotación de modelos
+
+La app tendrá una configuración simple con:
+1. Modelo rápido predeterminado para explicaciones breves.
+2. Modelo alternativo, opcional, para análisis más largos, si la cuenta del usuario tiene acceso.
+
+El usuario podrá elegir automático o manual. El modo automático seleccionará solo modelos configurados y comprobados por ese usuario.
+
+La rotación es para continuidad y selección de tarea, **no para evadir cuotas**:
+- Ante `429`, respetar `Retry-After` si aparece, aplicar espera progresiva con jitter y detener/encolar solicitudes. No saltar a otro modelo para eludir el límite.
+- Ante timeout o error temporal `5xx`, permitir un único fallback a un modelo alternativo habilitado, sin exceder límites.
+- Ante `401/403`, informar que la clave no es válida o no tiene permisos; no reintentar ni cambiar silenciosamente de credencial.
+- Ante `400`, mostrar un error controlado y corregir el formato; no reintentar a ciegas.
+- Aplicar timeout, límite de concurrencia, máximo de reintentos y cache local de explicaciones no sensibles cuando sea apropiado.
+- Nunca asumir que varios modelos implican cuotas independientes.
+
+## Rol de la IA
+
+NVIDIA será una capa de explicación y conversación. El motor Dart de VTablasPPL seguirá calculando rankings, frecuencias, atrasos, consenso y backtests.
+
+La IA puede:
+- Explicar por qué un fijo aparece en el ranking usando únicamente razones recibidas.
 - Resumir acuerdos y contradicciones entre familias de señales.
 - Explicar qué significa el nivel de consenso y qué no significa.
-- Convertir métricas verificadas del backtest en lenguaje claro.
+- Explicar métricas verificadas del backtest con su tamaño de muestra y baseline.
 - Responder preguntas sobre la pantalla y la metodología.
 
-## Límites obligatorios
+La IA no puede:
+- Crear números, rankings, porcentajes, probabilidades ni ROI ausentes de los datos.
+- Modificar pesos ni seleccionar fijos por su cuenta.
+- Presentar consenso como probabilidad real de acierto.
+- Afirmar que un método predice resultados si la validación no lo demuestra.
 
-- No generar números, rankings, porcentajes, probabilidades ni ROI que no estén en el JSON de entrada.
-- No modificar pesos ni seleccionar fijos por cuenta propia.
-- No presentar correlación o consenso como probabilidad de acierto.
-- Si falta un dato, responder que no está disponible.
-- La salida se valida en el backend contra un esquema JSON; si no pasa, se descarta y se muestra una explicación determinista local.
+## Contrato de datos y privacidad
 
-## Selección de modelos
+Enviar el mínimo contexto necesario: versión del esquema, estado/turno, corte temporal, ranking ya calculado, puntajes, familias/razones, métricas verificadas y advertencias. No enviar datos personales ni la clave en el prompt.
 
-No se fijan identificadores de modelos todavía. El catálogo, la disponibilidad y los límites de NVIDIA cambian. Antes de elegir se probarán los modelos realmente habilitados para la cuenta con el mismo conjunto de prompts y se medirán: fidelidad al JSON, alucinaciones, latencia, errores, coste/cuota y calidad en español.
+Validar las respuestas estructuradas antes de mostrarlas. La UI conservará los cálculos originales y distinguirá visualmente las explicaciones generadas por IA. Si la respuesta no cumple el esquema o inventa cifras, descartarla y mostrar el resultado determinista de VTablasPPL.
 
-La selección inicial será pequeña:
-1. Un modelo instruct eficiente para explicaciones breves y preguntas habituales.
-2. Un modelo de mayor capacidad para análisis de contradicciones o explicaciones largas, solo cuando la tarea lo justifique.
+## Backend opcional futuro
 
-No se usarán modelos de visión, audio, embeddings ni generación de imágenes: no aportan valor al alcance actual del asesor.
+El BYOK directo desde Flutter es la primera versión más sencilla y no requiere un backend propio para enviar consultas a NVIDIA. Si en el futuro se necesita un proxy para control central, caché compartida o políticas empresariales, cada usuario tendría que autenticar su cuenta y su clave se manejaría en un servicio seguro; nunca se sustituirá por una clave global incrustada en la app. Ese proxy añade complejidad y debe diseñarse con cifrado en tránsito y en reposo, controles de acceso, retención mínima y eliminación de credenciales.
 
-## Reintentos y disponibilidad
+## Condiciones antes de activar
 
-La rotación será por **enrutamiento de tareas y disponibilidad**, no un mecanismo para saltarse cuotas:
+1. El usuario revoca cualquier clave que haya compartido en conversaciones o repositorios y genera una nueva.
+2. Verificar endpoint, catálogo, modelos habilitados y límites vigentes.
+3. Implementar almacenamiento seguro y controles para no filtrar la clave.
+4. Probar conexión, errores `401/403/429/5xx`, timeouts y revocación.
+5. Probar prompts adversariales para comprobar que el modelo no inventa estadísticas.
+6. Documentar que el consumo y los límites pertenecen a la cuenta NVIDIA de cada usuario.
 
-- `429`: respetar `Retry-After` si existe, aplicar backoff exponencial con jitter, encolar o responder temporalmente que el servicio está limitado. No cambiar de modelo para eludir el límite.
-- `5xx`, timeout o indisponibilidad confirmada: un único intento de fallback a un modelo alternativo probado, sujeto a su propia cuota.
-- `400` o error de validación: no reintentar; corregir la solicitud.
-- Circuit breaker por modelo, concurrencia limitada, timeout, máximo de reintentos y presupuesto diario.
-- Cachear explicaciones repetidas usando una huella del resumen de entrada y la versión del prompt/modelo.
-
-Una sola clave no equivale a varias cuotas independientes. Cambiar de modelo no garantiza más capacidad y puede seguir sujeto a límites de cuenta o servicio.
-
-## Contrato de entrada y salida
-
-La app enviará un resumen mínimo y versionado, por ejemplo:
-
-- `schema_version`
-- estado y turno
-- fecha/corte del análisis
-- ranking y puntajes ya calculados
-- familias y razones asociadas a cada fijo
-- métricas del backtest con tamaño de muestra y baseline
-- advertencias de evidencia insuficiente
-
-El backend exigirá una respuesta estructurada con:
-- `resumen`
-- `explicaciones`
-- `acuerdos`
-- `contradicciones`
-- `limitaciones`
-- `datos_faltantes`
-
-El cliente mostrará siempre los cálculos originales de VTablasPPL junto a la explicación; la respuesta de IA nunca reemplazará esos datos.
-
-## Condición para activar
-
-La integración no se activará hasta:
-1. Revocar la clave expuesta y crear una nueva.
-2. Elegir dónde se ejecutará el backend (VPS o servicio serverless).
-3. Guardar la clave como secreto del entorno, fuera del repositorio.
-4. Probar modelos disponibles y registrar el modelo exacto elegido.
-5. Validar respuestas adversariales y comprobar que no inventa cifras.
-6. Confirmar límites, concurrencia y presupuesto de la cuenta.
-
-**Estado:** diseño documentado; no hay clave guardada, llamadas a NVIDIA ni despliegue.
+**Estado:** decisión BYOK documentada; todavía no se ha implementado el formulario ni se han realizado llamadas a NVIDIA.
