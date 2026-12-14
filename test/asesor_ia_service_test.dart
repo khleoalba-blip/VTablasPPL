@@ -81,6 +81,19 @@ void main() {
       );
     });
 
+    test('no permite que IC95 en metadatos autorice una cifra', () {
+      expect(
+        () => AsesorIaService.validarRespuestaNumerica(
+          'El resultado tiene un 95% de confianza.',
+          <String, dynamic>{
+            'limite_wilson_95_inferior': 0.12,
+            'limitacion': 'El IC95 es descriptivo, no confirmatorio.',
+          },
+        ),
+        throwsA(isA<NvidiaApiException>()),
+      );
+    });
+
     test('serializa backtest independiente para interpretación NVIDIA', () {
       const backtest = ResultadoAsesorWalkForward(
         series: <ResultadoSerieAsesor>[
