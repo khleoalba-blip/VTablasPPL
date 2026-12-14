@@ -47,6 +47,8 @@ void main() {
 
     expect(resultado.series, isNotEmpty);
     expect(resultado.cortes, greaterThan(0));
+    expect(resultado.omitidos, greaterThanOrEqualTo(0));
+    expect(resultado.series.every((s) => s.cortes + s.omitidos == s.solicitados), isTrue);
     expect(resultado.metricas.map((m) => m.k), <int>[1, 3, 5, 10]);
 
     // ignore: avoid_print
@@ -54,7 +56,7 @@ void main() {
     for (final serie in resultado.series) {
       // ignore: avoid_print
       print('\n${serie.estado} ${serie.turno}: ${serie.desde} a ${serie.hasta}'
-          ' (${serie.cortes} cortes)');
+          ' (${serie.cortes} cortes, ${serie.omitidos} omitidos)');
       for (final m in serie.metricas) {
         // ignore: avoid_print
         print('Top ${m.k}: ${m.tasa.toStringAsFixed(2)} %'
