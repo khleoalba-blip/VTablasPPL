@@ -62,7 +62,6 @@ class FuenteAsesor {
     FuenteAsesor('Dígitos del historial', 0.8, 'las posiciones de toda la serie'),
     FuenteAsesor('Mes de años anteriores', 1.1, 'este mes en los años que ya se jugaron'),
     FuenteAsesor('Semana del año', 1, 'esta semana en los años anteriores'),
-    FuenteAsesor('Charada del último fijo', 1.2, 'la cadena de palabras del último fijo'),
     FuenteAsesor('Sucesores medidos', 1.4, 'los fijos que salieron después del último'),
   ];
 }
@@ -282,7 +281,7 @@ JugadaAsesorada asesorar({
   bool secuencia1 = false,
   Convergencia? convergencia,
   Color? Function(String fijo)? colorDe,
-  Map<String, List<({int fijo, String palabra})>>? charada,
+  Map<String, List<String>>? charada,
   List<Sorteo>? registrosSerie,
 }) {
   final registros = registrosSerie ??
@@ -590,8 +589,8 @@ JugadaAsesorada asesorar({
     }
   }
 
-  // 20-21. La charada del último fijo: la cadena de palabras que el bolitero
-  // tiene en la cabeza y los sucesores que de verdad salieron después.
+  // 20. La charada aporta la palabra del número; los sucesores se miden
+  // exclusivamente sobre la serie histórica real.
   String? ultimoEtiqueta;
   String? ultimaPalabra;
   TransicionFijo? transicionDelUltimo;
@@ -599,16 +598,9 @@ JugadaAsesorada asesorar({
     final ultimo = int.tryParse(registros.last.fijos.first);
     if (ultimo != null && ultimo >= 0 && ultimo <= 99) {
       ultimoEtiqueta = ultimo.toString().padLeft(2, '0');
-      final eslabones = charada?[ultimoEtiqueta];
-      if (eslabones != null && eslabones.isNotEmpty) {
-        for (final eslabon in eslabones) {
-          if (eslabon.fijo == ultimo) ultimaPalabra = eslabon.palabra;
-        }
-        aportar(
-          <int>[for (final eslabon in eslabones) eslabon.fijo],
-          FuenteAsesor.todas[19],
-          nota: 'cadena del ${ultimo.toString().padLeft(2, '0')}',
-        );
+      final palabras = charada?[ultimoEtiqueta];
+      if (palabras != null && palabras.isNotEmpty) {
+        ultimaPalabra = palabras.first;
       }
 
       final transicion = transicionDe(registros, ultimo);
@@ -616,7 +608,7 @@ JugadaAsesorada asesorar({
       if (!transicion.vacia) {
         aportar(
           <int>[for (final sucesor in transicion.sucesores) sucesor.fijo],
-          FuenteAsesor.todas[20],
+          FuenteAsesor.todas[19],
           nota: 'después del ${ultimo.toString().padLeft(2, '0')} '
               '(${transicion.total} veces)',
         );
