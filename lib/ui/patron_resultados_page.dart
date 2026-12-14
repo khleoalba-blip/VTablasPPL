@@ -50,6 +50,12 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
   List<CoincidenciaPatron> _coincidencias = const <CoincidenciaPatron>[];
   List<ConteoPatron> _objetivos = const <ConteoPatron>[];
   EntornoPatron _entorno = EntornoPatron.nada;
+
+  /// Casillas del entorno respecto del ancla (días, turno).
+  List<(int, String)> _anillo = const <(int, String)>[];
+
+  /// Esas mismas casillas como claves de la rejilla del dibujo original.
+  Set<String> _entornoClaves = const <String>{};
   int _sorteos = 0;
 
   @override
@@ -68,8 +74,16 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
       cubabingo: widget.vista == 0,
     );
     _objetivos = objetivosDe(_coincidencias);
-    // El entorno es el anillo de la vista por turnos: en Cubabingo las casillas
+    // El entorno es el de la vista por turnos: en Cubabingo las casillas
     // vecinas son otras y la tarjeta no se muestra.
+    _anillo = widget.vista == 1
+        ? anilloDePatron(widget.patron)
+        : const <(int, String)>[];
+    final ancla = fechaDeOrden(widget.patron.origen.first.orden);
+    _entornoClaves = <String>{
+      for (final (dias, turno) in _anillo)
+        '${ordenDeFecha(sumarDias(ancla, dias))}|$turno',
+    };
     _entorno = widget.vista == 1
         ? entornoDe(
             patron: widget.patron,
@@ -94,7 +108,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
           IconButton(
             onPressed: _exportar,
             icon: const Icon(Icons.ios_share, size: 20),
-            tooltip: 'Exportar PNG',
+            tooltip: 'Exportar (PNG o PDF)',
           ),
         ],
       ),
@@ -158,10 +172,12 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
 
     mensajero.showSnackBar(const SnackBar(
       duration: Duration(seconds: 3),
-      content: Text('Generando imagen…'),
+      content: Text('Generando la exportación…'),
     ));
     try {
-      final bytes = await renderizarPatronPng(
+      // La imagen usa la rejilla de meses con turnos; si el resultado es
+      // demasiado alto, sale un PDF de varias páginas sin cortar tarjetas.
+      final exportado = await exportarPatron(
         patron: widget.patron,
         coincidencias: _coincidencias,
         indices: widget.indices,
@@ -171,12 +187,13 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
         vista: widget.vista,
       );
       final nombre = 'patron_${widget.patron.estado}_'
-          '${widget.patron.cantidad}.png';
-      final archivo = await archivoTemporal(nombre, bytes);
+          '${widget.patron.cantidad}.${exportado.extension}';
+      final archivo = await archivoTemporal(nombre, exportado.bytes);
       await compartirArchivo(
         archivo,
         texto: 'Patrón ${nombreEstado(widget.patron.estado)} · '
-            '${_coincidencias.length} apariciones',
+            '${_coincidencias.length} apariciones'
+            '${exportado.pdf ? ' · PDF de ${exportado.paginas} páginas' : ''}',
       );
     } catch (error) {
       mensajero.showSnackBar(SnackBar(
@@ -235,6 +252,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             objetivo: patron.objetivo == null
                 ? null
                 : '${patron.objetivo!.orden}|${patron.objetivo!.turno}',
+            entorno: _entornoClaves,
             altoMaximo: 300,
           ),
           const SizedBox(height: 10),
@@ -350,6 +368,16 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     );
   }
 
+  /// El entorno de una aparición: el mismo anillo, corrido a su ancla.
+  Set<String> _entornoDe(CoincidenciaPatron coincidencia) {
+    if (_anillo.isEmpty) return const <String>{};
+    final base = fechaDeOrden(coincidencia.ordenAncla);
+    return <String>{
+      for (final (dias, turno) in _anillo)
+        '${ordenDeFecha(sumarDias(base, dias))}|$turno',
+    };
+  }
+
   /// La rejilla que corresponde a la vista donde se dibujó.
   Widget _rejilla({
     required Map<int, Map<String, String>> indice,
@@ -360,6 +388,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     required Set<String> claves,
     required String? objetivo,
     required double altoMaximo,
+    Set<String> entorno = const <String>{},
   }) {
     if (widget.vista != 0) {
     return RejillaPatron(
@@ -369,6 +398,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
       turnos: turnos,
       claves: claves,
       objetivo: objetivo,
+      entorno: entorno,
       colorDe: widget.state.colorDe,
     );
   }
@@ -462,10 +492,10 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
           ),
           const SizedBox(height: 3),
           Text(
-            'Los fijos de las ${_entorno.casillas} casillas que rodean al '
-            'dibujo (arriba, abajo y a los costados), en las '
-            '${_entorno.apariciones} apariciones. Un fijo cuenta una vez por '
-            'aparición.',
+            'Los fijos de las ${_entorno.casillas} casillas vecinas del '
+            'dibujo (las de al lado y las de las esquinas, como en el busca '
+            'minas), en las ${_entorno.apariciones} apariciones. Un fijo '
+            'cuenta una vez por aparición; en la rejilla van en azul.',
             style: const TextStyle(fontSize: 10, height: 1.35, color: _gris),
           ),
           const SizedBox(height: 7),
@@ -643,6 +673,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             turnos: coincidencia.turnos,
             claves: coincidencia.claves,
             objetivo: objetivo,
+            entorno: _entornoDe(coincidencia),
             altoMaximo: 240,
           ),
           if (coincidencia.objetivoTurno != null) ...<Widget>[
@@ -694,6 +725,7 @@ class RejillaPatron extends StatelessWidget {
     required this.claves,
     required this.colorDe,
     this.objetivo,
+    this.entorno = const <String>{},
   });
 
   final Map<int, Map<String, String>> indice;
@@ -703,6 +735,9 @@ class RejillaPatron extends StatelessWidget {
   final Set<String> claves;
   final Color? Function(String) colorDe;
   final String? objetivo;
+
+  /// Casillas del entorno del dibujo (`aaaammdd|turno`): se pintan en azul.
+  final Set<String> entorno;
 
   @override
   Widget build(BuildContext context) {
@@ -803,11 +838,14 @@ class RejillaPatron extends StatelessWidget {
     final fijo = indice[orden]?[turno];
     final esPatron = claves.contains(clave);
     final esObjetivo = clave == objetivo;
+    final esEntorno = entorno.contains(clave);
     final colorRegla = fijo == null ? null : colorDe(fijo);
 
     final fondo = esPatron
         ? (colorRegla ?? const Color(0xFFEFF6FF))
-        : (esObjetivo ? _ambarClaro : Colors.white);
+        : (esObjetivo
+            ? _ambarClaro
+            : (esEntorno ? const Color(0xFFDBEAFE) : Colors.white));
     final borde = esObjetivo
         ? const Border.fromBorderSide(
             BorderSide(color: Color(0xFFF59E0B), width: 1.6),
@@ -827,6 +865,9 @@ class RejillaPatron extends StatelessWidget {
           : Colors.white;
     } else if (esObjetivo) {
       texto = _ambar;
+    } else if (esEntorno) {
+      // El entorno va en azul fuerte: es lo que el estudio cuenta como vecino.
+      texto = const Color(0xFF1D4ED8);
     } else {
       texto = _gris;
     }
@@ -842,8 +883,11 @@ class RejillaPatron extends StatelessWidget {
               fijo,
               style: TextStyle(
                 fontSize: fuente,
-                fontWeight:
-                    esPatron || esObjetivo ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: esEntorno
+                    ? FontWeight.w800
+                    : (esPatron || esObjetivo
+                        ? FontWeight.w700
+                        : FontWeight.w500),
                 color: texto,
               ),
             ),

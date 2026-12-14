@@ -198,7 +198,8 @@ void main() {
     }
   });
 
-  test('el anillo rodea el rectángulo del dibujo', () {
+  test('el entorno son las casillas adyacentes, con la semana como límite',
+      () {
     final patron = PatronTabla.construir(
       estado: 'FL',
       elegidas: _celdas(<(String, String, String)>[
@@ -206,16 +207,60 @@ void main() {
         ('07/01/26', 'E', '45'),
       ]),
     )!;
-    final anillo = anilloDePatron(patron);
+    final anillo = anilloDePatron(patron).toSet();
 
-    // El dibujo ocupa los días 0 y 2 en M y E: el anillo son la fila de arriba
-    // y la de abajo, con los dos turnos. A los costados no hay turnos.
-    expect(anillo.toSet(), <(int, String)>{
-      (-1, 'M'),
-      (-1, 'E'),
-      (3, 'M'),
-      (3, 'E'),
+    // El 05/01/26 es lunes: el dibujo cae en las columnas 1 (M) y 3 (E) de la
+    // semana. Cada casilla tiene sus ocho vecinas, las de adentro de la
+    // semana; las que se saldrían por el borde no existen.
+    expect(anillo, <(int, String)>{
+      (-8, 'M'), (-7, 'M'), (-6, 'M'), (-1, 'M'),
+      (1, 'M'), (6, 'M'), (7, 'M'), (8, 'M'),
+      (-6, 'E'), (-5, 'E'), (-4, 'E'), (1, 'E'),
+      (3, 'E'), (8, 'E'), (9, 'E'), (10, 'E'),
     });
+    // Ninguna casilla del dibujo entra en su propio entorno.
+    expect(anillo.contains((0, 'M')), isFalse);
+    expect(anillo.contains((2, 'E')), isFalse);
+  });
+
+  test('mantener aspecto no deja que la figura cruce el borde de la semana',
+      () {
+    // Lunes: 33 el lunes y 45 el miércoles (columnas 1 y 3 de la semana).
+    final datos = _serie(<(String, String, String)>[
+      ('05/01/26', 'M', '33'),
+      ('07/01/26', 'M', '45'),
+      // Martes: el mismo dibujo corrido una columna, entero dentro de la
+      // semana (columnas 2 y 4).
+      ('06/01/26', 'M', '33'),
+      ('08/01/26', 'M', '45'),
+      // Sábado: las mismas distancias en días, pero la casilla del miércoles
+      // se iría al lunes de la otra semana: la figura se deforma.
+      ('10/01/26', 'M', '33'),
+      ('12/01/26', 'M', '45'),
+    ]);
+    final patron = PatronTabla.construir(
+      estado: 'FL',
+      elegidas: _celdas(<(String, String, String)>[
+        ('05/01/26', 'M', '33'),
+        ('07/01/26', 'M', '45'),
+      ]),
+    )!;
+
+    // Sin el filtro entran los dos: las distancias en días son las mismas.
+    final sueltas = buscarPatron(indices: indicesDe(datos), patron: patron);
+    expect(sueltas.map((c) => c.ordenAncla), containsAll(<int>[
+      20260106,
+      20260110,
+    ]));
+
+    // Con el aspecto, el sábado queda afuera: la figura no se ve igual.
+    final enteras = buscarPatron(
+      indices: indicesDe(datos),
+      patron: patron,
+      filtros: const FiltrosPatron(mantenerAspecto: true),
+    );
+    expect(enteras.map((c) => c.ordenAncla), contains(20260106));
+    expect(enteras.map((c) => c.ordenAncla), isNot(contains(20260110)));
   });
 
   test('el entorno agrupa los fijos del anillo por apariciones', () {
@@ -223,12 +268,11 @@ void main() {
       ('05/01/26', 'M', '33'),
       ('07/01/26', 'E', '45'),
       ('04/01/26', 'M', '21'),
-      ('08/01/26', 'M', '55'),
-      ('05/01/26', 'E', '21'),
+      ('06/01/26', 'M', '55'),
       ('05/02/26', 'M', '33'),
       ('07/02/26', 'E', '45'),
       ('04/02/26', 'M', '55'),
-      ('08/02/26', 'M', '55'),
+      ('06/02/26', 'M', '55'),
     ]);
     final patron = PatronTabla.construir(
       estado: 'FL',
@@ -248,7 +292,7 @@ void main() {
       coincidencias: coincidencias,
       indices: indicesDe(datos),
     );
-    expect(entorno.casillas, 4);
+    expect(entorno.casillas, 16);
     expect(entorno.apariciones, 2);
     // El 55 sale en dos apariciones distintas; el 21 en una sola.
     expect(entorno.conteos.first.fijo, '55');

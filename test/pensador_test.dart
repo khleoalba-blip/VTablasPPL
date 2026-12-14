@@ -106,7 +106,7 @@ void main() {
     expect(estudio.fijos.toSet().length, estudio.fijos.length);
   });
 
-  test('la charada del último fijo entra al estudio', () {
+  test('la charada del último fijo usa la charada por número', () {
     final serie = _diaria(
       DateTime(2026, 1, 1),
       DateTime(2026, 12, 9),
@@ -117,27 +117,24 @@ void main() {
       datos: <Sorteo>[...serie, _s(DateTime(2026, 12, 10), '05')],
       estado: 'FL',
       turno: 'M',
-      charada: <String, List<({int fijo, String palabra})>>{
-        '05': <({int fijo, String palabra})>[
-          (fijo: 5, palabra: 'MONJA'),
-          (fijo: 18, palabra: 'IGLESIA'),
-          (fijo: 42, palabra: 'CUCHILLO'),
-        ],
+      charada: <String, List<String>>{
+        '05': <String>['MONJA', 'IGLESIA', 'VELA'],
       },
     );
 
     expect(asesor.vacio, isFalse);
     expect(asesor.ultimoFijo, '05');
+    // La palabra es la primera de la charada por número.
     expect(asesor.ultimoPalabra, 'MONJA');
     expect(asesor.fuentes, greaterThanOrEqualTo(12));
-
-    final dieciocho =
-        asesor.ranking.firstWhere((f) => f.fijo == 18);
+    // Lo que salió detrás se mide sobre la serie, no con la cadena vieja.
+    expect(asesor.transicion?.sucesores, isNotEmpty);
+    expect(asesor.detalleFuentes.join(' '), contains('después del 05'));
+    // La cadena de palabras de los extras ya no es una fuente del estudio.
     expect(
-      dieciocho.razones.any((r) => r.startsWith('Charada del último fijo')),
-      isTrue,
+      FuenteAsesor.todas.any((f) => f.nombre == 'Charada del último fijo'),
+      isFalse,
     );
-    expect(asesor.detalleFuentes.join(' '), contains('cadena del 05'));
   });
 
   test('los dobles cargados empujan a los dobles', () {

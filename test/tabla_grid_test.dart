@@ -93,7 +93,8 @@ void main() {
     expect(tocadas, <String>['20260105|E']);
   });
 
-  testWidgets('sin modo patrón las casillas no se tocan', (tester) async {
+  testWidgets('sin modo patrón tocar no hace nada y la pulsación larga pide '
+      'el color de la casilla', (tester) async {
     final tocadas = <String>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -110,7 +111,15 @@ void main() {
     await tester.tap(find.text('07'));
     await tester.pumpAndSettle();
 
+    // Tocar no elige la casilla: eso es solo del modo patrón.
     expect(tocadas, isEmpty);
     expect(find.byKey(const ValueKey<String>('patron-20260105|M')), findsNothing);
+
+    // Mantener pulsada la casilla avisa para abrir el menú de color.
+    await tester.longPress(
+      find.byKey(const ValueKey<String>('color-20260105|M')),
+    );
+    await tester.pumpAndSettle();
+    expect(tocadas, <String>['20260105|M']);
   });
 }

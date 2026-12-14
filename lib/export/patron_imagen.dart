@@ -7,16 +7,25 @@ import '../core/constants.dart';
 import '../logic/color_engine.dart';
 import '../logic/patron_tabla.dart';
 import 'imagen_tabla.dart' show logoExportacion;
+import 'pdf_imagenes.dart';
 
 /// Medidas de la imagen. Todo se dibuja en píxeles lógicos y el lienzo se
 /// escala al final, así lo que se mide es lo que se pinta.
 const double _ancho = 720;
 const double _margen = 24;
 const double _padTarjeta = 12;
-const double _etiquetaMes = 44;
-const double _huecoTurno = 10;
-const double _altoCabeceraRejilla = 16;
 const double _altoPie = 54;
+
+/// Alto máximo de una sola imagen. Si el contenido no entra, se reparte en
+/// páginas por tarjetas (nunca cortando una) y se entrega un PDF.
+const double _altoMaxPng = 2000;
+const double _altoPagina = 1400;
+
+/// Medidas de la rejilla de meses con turnos (la de Cubabingo).
+const double _anchoDia = 34;
+const double _altoFila = 22;
+const double _altoMes = 16;
+const double _altoTurno = 14;
 
 const Color _tinta = Color(0xFF0F172A);
 const Color _gris = Color(0xFF64748B);
@@ -25,12 +34,332 @@ const Color _borde = Color(0xFFE2E8F0);
 const Color _ambar = Color(0xFFB45309);
 const Color _ambarClaro = Color(0xFFFFF7E6);
 
-/// Dibuja la búsqueda de patrones como se ve en la ventana de resultados: el
-/// dibujo arriba, con una semana por encima y otra por debajo, y una tarjeta
-/// por aparición con todas sus casillas y lo que salió en el objetivo.
+/// Lo que se exportó: los bytes y si son PDF (varias páginas) o una imagen.
+class PatronExportado {
+  const PatronExportado({
+    required this.bytes,
+    required this.pdf,
+    this.paginas = 1,
+  });
+
+  final Uint8List bytes;
+  final bool pdf;
+  final int paginas;
+
+  String get extension => pdf ? 'pdf' : 'png';
+}
+
+/// Dibuja la búsqueda de patrones como se ve en la ventana de resultados,
+/// pero con la rejilla de meses y turnos: el dibujo arriba y una tarjeta por
+/// aparición, con su región de la tabla.
 ///
-/// Nada se sale del lienzo: el ancho es fijo y cada rejilla se achica para
-/// entrar, y los textos largos se parten en varias líneas.
+/// Si el contenido entra en una imagen se devuelve un PNG; si es demasiado
+/// alto, se reparte en páginas por tarjetas (ninguna queda cortada) y se
+/// devuelve un PDF.
+Future<PatronExportado> exportarPatron({
+  required PatronTabla patron,
+  required List<CoincidenciaPatron> coincidencias,
+  required Map<String, Map<int, Map<String, String>>> indices,
+  required FiltrosPatron filtros,
+  required Color? Function(String) colorDe,
+  required int sorteosBuscados,
+  int vista = 1,
+  int maximo = 20,
+  double escala = 2.0,
+}) async {
+  final estado = nombreEstado(patron.estado);
+  final bloques = <_Bloque>[];
+
+  // --- cabecera -------------------------------------------------------------
+  final cab = _Pintor();
+  cab.texto(
+    'Patrón $estado · ${patron.cantidad} casillas',
+    tamano: 20,
+    negrita: true,
+  );
+  cab.hueco(4);
+  final turnosTexto = patron.turnos.map(nombreTurno).join(', ');
+  cab.texto(
+    'Dibujo original: ${formatearOrden(patron.origen.first.orden)} → '
+    '${formatearOrden(patron.origen.last.orden)} · turnos $turnosTexto',
+    tamano: 11,
+    color: _gris,
+  );
+  final objetivo = patron.objetivo;
+  if (objetivo != null) {
+    final fijo = objetivo.fijo.isEmpty ? 'casilla vacía' : objetivo.fijo;
+    cab.texto(
+      'Objetivo: $fijo · ${nombreTurno(objetivo.turno)} '
+      '${formatearOrden(objetivo.orden)}',
+      tamano: 11,
+      color: _ambar,
+      negrita: true,
+    );
+  }
+  if (filtros.activo) {
+    cab.texto(
+      'Filtros: ${filtros.etiquetas.join(' · ')}',
+      tamano: 11,
+      color: _azul,
+      negrita: true,
+    );
+  }
+  bloques.add(_bloqueDe(cab, hueco: 10));
+
+  // --- el dibujo, en su región de la tabla de meses con turnos -------------
+  final clavesDibujo = <String>{
+    for (final celda in patron.origen) '${celda.orden}|${celda.turno}',
+  };
+  final objetivoClave =
+      objetivo == null ? null : '${objetivo.orden}|${objetivo.turno}';
+  final regionDibujo = _regionCubabingo(
+    estado: patron.estado,
+    claves: clavesDibujo,
+    objetivo: objetivoClave,
+  );
+  final altoDibujo = _padTarjeta * 2 + 18 + regionDibujo.alto;
+  bloques.add(
+    _Bloque(
+      altoDibujo + 12,
+      (canvas, y) {
+        canvas.save();
+        canvas.translate(0, y);
+        _tarjetaMarco(canvas, altoDibujo);
+        _texto(
+          canvas,
+          'Patrón dibujado',
+          const Offset(_margen + _padTarjeta, _padTarjeta),
+          tamano: 12,
+          color: _tinta,
+          negrita: true,
+        );
+        _textoDerecha(
+          canvas,
+          '$estado · ${patron.cantidad} casillas',
+          _ancho - _margen - _padTarjeta,
+          _padTarjeta + 1,
+          tamano: 10,
+          color: _azul,
+          negrita: true,
+        );
+        _dibujarRegion(
+          canvas,
+          regionDibujo,
+          indice: indices[patron.estado] ?? const <int, Map<String, String>>{},
+          claves: clavesDibujo,
+          objetivo: objetivoClave,
+          colorDe: colorDe,
+          x: _margen + _padTarjeta,
+          y: _padTarjeta + 18,
+        );
+        canvas.restore();
+      },
+    ),
+  );
+
+  // --- lo que dicen todas las apariciones juntas ---------------------------
+  final objetivos = objetivosDe(coincidencias);
+  if (objetivos.isNotEmpty) {
+    bloques.add(
+      _bloqueConteos(
+        titulo: 'Objetivos',
+        detalle:
+            'Lo que salió en la casilla objetivo, de más a menos repetido.',
+        conteos: objetivos,
+      ),
+    );
+  }
+
+  final entorno = vista == 1
+      ? entornoDe(
+          patron: patron,
+          coincidencias: coincidencias,
+          indices: indices,
+        )
+      : EntornoPatron.nada;
+  if (!entorno.vacio) {
+    bloques.add(
+      _bloqueConteos(
+        titulo: 'Entorno del dibujo',
+        detalle: 'Los fijos de las ${entorno.casillas} casillas vecinas del '
+            'dibujo, en las ${entorno.apariciones} apariciones.',
+        conteos: entorno.conteos,
+      ),
+    );
+  }
+
+  // --- cuántas apariciones y sobre qué se buscó -----------------------------
+  final cuenta = _Pintor();
+  cuenta.texto(
+    '${coincidencias.length} '
+    '${coincidencias.length == 1 ? 'aparición' : 'apariciones'} · '
+    '$sorteosBuscados sorteos de $estado',
+    tamano: 12,
+    negrita: true,
+  );
+  cuenta.hueco(6);
+  cuenta.aviso(
+    'Que el dibujo se repita es un hecho histórico: no cambia la probabilidad '
+    'del próximo sorteo.',
+  );
+  bloques.add(_bloqueDe(cuenta, hueco: 12));
+
+  // --- una tarjeta por aparición --------------------------------------------
+  final visibles = coincidencias.length > maximo
+      ? coincidencias.sublist(0, maximo)
+      : coincidencias;
+  for (final coincidencia in visibles) {
+    final clavesC = coincidencia.claves;
+    final hayObjetivo = coincidencia.objetivoTurno != null &&
+        coincidencia.ordenObjetivo != null;
+    final objetivoC = hayObjetivo
+        ? '${coincidencia.ordenObjetivo}|${coincidencia.objetivoTurno}'
+        : null;
+    final region = _regionCubabingo(
+      estado: coincidencia.estado,
+      claves: clavesC,
+      objetivo: objetivoC,
+    );
+    final altoCaja = region.alto;
+    final altoTarjeta =
+        _padTarjeta * 2 + 18 + altoCaja + (hayObjetivo ? 18 : 0);
+
+    bloques.add(
+      _Bloque(
+        altoTarjeta + 10,
+        (canvas, y) {
+          canvas.save();
+          canvas.translate(0, y);
+          _tarjetaMarco(canvas, altoTarjeta);
+          _texto(
+            canvas,
+            coincidencia.rango,
+            const Offset(_margen + _padTarjeta, _padTarjeta),
+            tamano: 11,
+            color: _tinta,
+            negrita: true,
+          );
+          _textoDerecha(
+            canvas,
+            '${nombreEstado(coincidencia.estado)} · '
+            '${nombreTurno(coincidencia.turno)}',
+            _ancho - _margen - _padTarjeta,
+            _padTarjeta + 1,
+            tamano: 10,
+            color: _azul,
+            negrita: true,
+          );
+          _dibujarRegion(
+            canvas,
+            region,
+            indice: indices[coincidencia.estado] ??
+                const <int, Map<String, String>>{},
+            claves: clavesC,
+            objetivo: objetivoC,
+            colorDe: colorDe,
+            x: _margen + _padTarjeta,
+            y: _padTarjeta + 18,
+          );
+          if (hayObjetivo) {
+            final fijo = coincidencia.objetivoFijo;
+            final que = fijo == null || fijo.isEmpty ? 'vacío' : fijo;
+            _texto(
+              canvas,
+              'Objetivo: $que · ${nombreTurno(coincidencia.objetivoTurno!)} '
+              '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}',
+              Offset(
+                _margen + _padTarjeta,
+                _padTarjeta + 18 + altoCaja + 3,
+              ),
+              tamano: 10,
+              color: _ambar,
+              negrita: true,
+            );
+          }
+          canvas.restore();
+        },
+      ),
+    );
+  }
+
+  if (coincidencias.length > maximo) {
+    final cola = _Pintor();
+    cola.texto(
+      'Se muestran las $maximo apariciones más recientes de '
+      '${coincidencias.length}.',
+      tamano: 10,
+      color: _gris,
+    );
+    bloques.add(_bloqueDe(cola, hueco: 8));
+  }
+
+  // --- reparto: una imagen o varias páginas ---------------------------------
+  var altoTotal = 0.0;
+  for (final bloque in bloques) {
+    altoTotal += bloque.alto;
+  }
+  final altoLienzo = altoTotal + _altoPie + _margen;
+
+  if (altoLienzo <= _altoMaxPng) {
+    final imagen = await _pintarPagina(bloques, altoLienzo, escala);
+    final data = await imagen.toByteData(format: ui.ImageByteFormat.png);
+    imagen.dispose();
+    if (data == null) {
+      throw Exception('No se pudo generar la imagen del patrón.');
+    }
+    return PatronExportado(
+      bytes: data.buffer.asUint8List(),
+      pdf: false,
+    );
+  }
+
+  // Demasiado alto: se reparte en páginas por tarjetas y se arma el PDF.
+  final paginas = <List<_Bloque>>[];
+  var actual = <_Bloque>[];
+  var altoActual = 0.0;
+  for (final bloque in bloques) {
+    if (actual.isNotEmpty && altoActual + bloque.alto > _altoPagina) {
+      paginas.add(actual);
+      actual = <_Bloque>[];
+      altoActual = 0.0;
+    }
+    actual.add(bloque);
+    altoActual += bloque.alto;
+  }
+  if (actual.isNotEmpty) paginas.add(actual);
+
+  final hojas = <HojaRgb>[];
+  for (final pagina in paginas) {
+    var alto = 0.0;
+    for (final bloque in pagina) {
+      alto += bloque.alto;
+    }
+    final altoHoja = alto + _altoPie + _margen;
+    final imagen = await _pintarPagina(pagina, altoHoja, 1.5);
+    final data = await imagen.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final anchoPx = imagen.width;
+    final altoPx = imagen.height;
+    imagen.dispose();
+    if (data == null) {
+      throw Exception('No se pudo generar la página del patrón.');
+    }
+    hojas.add(
+      HojaRgb(
+        ancho: anchoPx,
+        alto: altoPx,
+        rgb: comprimirRgb(data.buffer.asUint8List()),
+      ),
+    );
+  }
+  return PatronExportado(
+    bytes: pdfDeHojas(hojas),
+    pdf: true,
+    paginas: hojas.length,
+  );
+}
+
+/// El PNG de una sola imagen. Si el contenido es muy alto, devuelve el PDF:
+/// usar [exportarPatron] para saber cuál salió.
 Future<Uint8List> renderizarPatronPng({
   required PatronTabla patron,
   required List<CoincidenciaPatron> coincidencias,
@@ -42,354 +371,272 @@ Future<Uint8List> renderizarPatronPng({
   int maximo = 20,
   double escala = 2.0,
 }) async {
-  final pintor = _Pintor();
-  final estado = nombreEstado(patron.estado);
-
-  pintor.texto(
-    'Patrón $estado · ${patron.cantidad} casillas',
-    tamano: 20,
-    negrita: true,
+  final exportado = await exportarPatron(
+    patron: patron,
+    coincidencias: coincidencias,
+    indices: indices,
+    filtros: filtros,
+    colorDe: colorDe,
+    sorteosBuscados: sorteosBuscados,
+    vista: vista,
+    maximo: maximo,
+    escala: escala,
   );
-  pintor.hueco(4);
+  return exportado.bytes;
+}
 
-  final ventana = ventanaDePatron(patron);
-  final turnosTexto = patron.turnos.map(nombreTurno).join(', ');
-  pintor.texto(
-    'Dibujo original: ${formatearOrden(patron.origen.first.orden)} → '
-    '${formatearOrden(patron.origen.last.orden)} · turnos $turnosTexto',
-    tamano: 11,
-    color: _gris,
-  );
-
-  final objetivo = patron.objetivo;
-  if (objetivo != null) {
-    final fijo = objetivo.fijo.isEmpty ? 'casilla vacía' : objetivo.fijo;
-    pintor.texto(
-      'Objetivo: $fijo · ${nombreTurno(objetivo.turno)} '
-      '${formatearOrden(objetivo.orden)}',
-      tamano: 11,
-      color: _ambar,
-      negrita: true,
-    );
-  }
-  if (filtros.activo) {
-    pintor.texto(
-      'Filtros: ${filtros.etiquetas.join(' · ')}',
-      tamano: 11,
-      color: _azul,
-      negrita: true,
-    );
-  }
-
-  pintor.hueco(10);
-
-  // El dibujo, dentro de su marco de semanas.
-  final lado = _ladoPara(patron.turnos.length);
-  final alto = lado * 0.92;
-  final altoRejilla = _altoRejilla(ventana.$2, alto);
-  final lineas = <String>[
-    'Dibujo original: ${formatearOrden(patron.origen.first.orden)} → '
-        '${formatearOrden(patron.origen.last.orden)} · turnos $turnosTexto',
-  ];
-  pintor.tarjeta(
-    alto: _padTarjeta * 2 + 18 + altoRejilla + 6 + 14 * lineas.length,
-    contenido: (canvas, x, y) {
-      _texto(
-        canvas,
-        'Patrón dibujado',
-        Offset(x + _padTarjeta, y + _padTarjeta),
-        tamano: 12,
-        color: _tinta,
-        negrita: true,
-      );
-      _textoDerecha(
-        canvas,
-        '$estado · ${patron.cantidad} casillas',
-        x + _ancho - _margen * 2 - _padTarjeta, // ancho interior menos padding
-        y + _padTarjeta + 1,
-        tamano: 10,
-        color: _azul,
-        negrita: true,
-      );
-      final altura = _rejilla(
-        canvas,
-        indice: indices[patron.estado] ?? const <int, Map<String, String>>{},
-        semanas: ventana.$2,
-        domingo: ventana.$1,
-        turnos: patron.turnos,
-        claves: <String>{
-          for (final celda in patron.origen) '${celda.orden}|${celda.turno}',
-        },
-        objetivo: objetivo == null ? null : '${objetivo.orden}|${objetivo.turno}',
-        colorDe: colorDe,
-        x: x + _padTarjeta,
-        y: y + _padTarjeta + 18,
-      );
-      var pie = y + _padTarjeta + 18 + altura + 6;
-      for (final linea in lineas) {
-        _texto(
-          canvas,
-          linea,
-          Offset(x + _padTarjeta, pie),
-          tamano: 9.5,
-          color: _gris,
-        );
-        pie += 14;
-      }
-    },
-  );
-
-  pintor.hueco(14);
-
-  // Arriba, lo que dicen todas las apariciones juntas: qué salió en la casilla
-  // objetivo y qué fijos rodean al dibujo.
-  final objetivos = objetivosDe(coincidencias);
-  if (objetivos.isNotEmpty) {
-    _tarjetaConteos(
-      pintor,
-      titulo: 'Objetivos',
-      detalle: 'Lo que salió en la casilla objetivo, de más a menos repetido.',
-      conteos: objetivos,
-    );
-    pintor.hueco(10);
-  }
-
-  final entorno = vista == 1
-      ? entornoDe(
-          patron: patron,
-          coincidencias: coincidencias,
-          indices: indices,
-        )
-      : EntornoPatron.nada;
-  if (!entorno.vacio) {
-    _tarjetaConteos(
-      pintor,
-      titulo: 'Entorno del dibujo',
-      detalle: 'Los fijos de las ${entorno.casillas} casillas que rodean al '
-          'dibujo, en las ${entorno.apariciones} apariciones.',
-      conteos: entorno.conteos,
-    );
-    pintor.hueco(10);
-  }
-
-  // Cuántas apariciones y sobre qué se buscó.
-  final visibles = coincidencias.length > maximo
-      ? coincidencias.sublist(0, maximo)
-      : coincidencias;
-  pintor.texto(
-    '${coincidencias.length} '
-    '${coincidencias.length == 1 ? 'aparición' : 'apariciones'} · '
-    '$sorteosBuscados sorteos de $estado',
-    tamano: 12,
-    negrita: true,
-  );
-  pintor.hueco(6);
-  pintor.aviso(
-    'Que el dibujo se repita es un hecho histórico: no cambia la probabilidad '
-    'del próximo sorteo.',
-  );
-  pintor.hueco(12);
-
-  for (final coincidencia in visibles) {
-    final turnos = coincidencia.turnos;
-    final ladoC = _ladoPara(turnos.length);
-    final altoC = ladoC * 0.92;
-    final ventanaC = ventanaDeCoincidencia(patron, coincidencia);
-    final altoCaja = _altoRejilla(ventanaC.$2, altoC);
-    final hayObjetivo = coincidencia.objetivoTurno != null;
-
-    pintor.tarjeta(
-      alto: _padTarjeta * 2 + 18 + altoCaja + (hayObjetivo ? 18 : 0),
-      contenido: (canvas, x, y) {
-        _texto(
-          canvas,
-          coincidencia.rango,
-          Offset(x + _padTarjeta, y + _padTarjeta),
-          tamano: 11,
-          color: _tinta,
-          negrita: true,
-        );
-        _textoDerecha(
-          canvas,
-          '${nombreEstado(coincidencia.estado)} · '
-          '${nombreTurno(coincidencia.turno)}',
-          x + _ancho - _margen * 2 - _padTarjeta,
-          y + _padTarjeta + 1,
-          tamano: 10,
-          color: _azul,
-          negrita: true,
-        );
-        _rejilla(
-          canvas,
-          indice: indices[coincidencia.estado] ??
-              const <int, Map<String, String>>{},
-          semanas: ventanaC.$2,
-          domingo: ventanaC.$1,
-          turnos: turnos,
-          claves: coincidencia.claves,
-          objetivo: hayObjetivo
-              ? '${coincidencia.ordenObjetivo}|${coincidencia.objetivoTurno}'
-              : null,
-          colorDe: colorDe,
-          x: x + _padTarjeta,
-          y: y + _padTarjeta + 18,
-        );
-        if (hayObjetivo) {
-          final fijo = coincidencia.objetivoFijo;
-          final que = fijo == null || fijo.isEmpty ? 'vacío' : fijo;
-          _texto(
-            canvas,
-            'Objetivo: $que · ${nombreTurno(coincidencia.objetivoTurno!)} '
-            '${formatearOrden(coincidencia.ordenObjetivo ?? 0)}',
-            Offset(
-              x + _padTarjeta,
-              y + _padTarjeta + 18 + altoCaja + 3,
-            ),
-            tamano: 10,
-            color: _ambar,
-            negrita: true,
-          );
-        }
-      },
-    );
-    pintor.hueco(10);
-  }
-
-  if (coincidencias.length > maximo) {
-    pintor.texto(
-      'Se muestran las $maximo apariciones más recientes de '
-      '${coincidencias.length}.',
-      tamano: 10,
-      color: _gris,
-    );
-    pintor.hueco(8);
-  }
-
-  final altoLienzo = pintor.alto + _altoPie + _margen;
+/// Pinta una página (o la imagen entera) con su pie.
+Future<ui.Image> _pintarPagina(
+  List<_Bloque> bloques,
+  double alto,
+  double escala,
+) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.scale(escala);
-
   canvas.drawRect(
-    Rect.fromLTWH(0, 0, _ancho, altoLienzo),
+    Rect.fromLTWH(0, 0, _ancho, alto),
     Paint()..color = const Color(0xFFFFFFFF),
   );
-  for (final paso in pintor.pasos) {
-    paso(canvas);
+  var y = 0.0;
+  for (final bloque in bloques) {
+    bloque.pintar(canvas, y);
+    y += bloque.alto;
   }
-
-  _pie(canvas, altoLienzo, await logoExportacion());
-
+  _pie(canvas, alto, await logoExportacion());
   final picture = recorder.endRecording();
   final imagen = await picture.toImage(
     (_ancho * escala).round(),
-    (altoLienzo * escala).round(),
+    (alto * escala).round(),
   );
-  final data = await imagen.toByteData(format: ui.ImageByteFormat.png);
   picture.dispose();
-  imagen.dispose();
-  if (data == null) {
-    throw Exception('No se pudo generar la imagen del patrón.');
+  return imagen;
+}
+
+// --- la rejilla de meses con turnos (Cubabingo) -----------------------------
+
+/// Una columna de la región: un mes de un año con un turno.
+typedef _Columna = (int, int, String);
+
+/// La parte de la tabla de meses con turnos que hay que dibujar: los días del
+/// mes en las filas y cada mes con sus turnos en las columnas, alrededor de la
+/// figura con un margen.
+class _Region {
+  _Region(this.filas, this.columnas);
+
+  final List<int> filas;
+  final List<_Columna> columnas;
+
+  double get ancho => _anchoDia + columnas.length * _anchoColumna;
+  double get alto => _altoMes + _altoTurno + filas.length * _altoFila;
+}
+
+double get _anchoColumna =>
+    ((_ancho - 2 * _margen - 2 * _padTarjeta - _anchoDia) / 10)
+        .clamp(34.0, 54.0);
+
+_Region _regionCubabingo({
+  required String estado,
+  required Set<String> claves,
+  required String? objetivo,
+  int margen = 2,
+}) {
+  final turnos = kTurnosPorState[estado] ?? const <String>['M'];
+  int absoluta(int orden, String turno) {
+    final anio = orden ~/ 10000;
+    final mes = (orden ~/ 100) % 100;
+    final indice = turnos.indexOf(turno);
+    return (anio * 12 + mes - 1) * turnos.length + (indice < 0 ? 0 : indice);
   }
-  return data.buffer.asUint8List();
+
+  final puntos = <(int, int)>[];
+  for (final clave in <String>[...claves, if (objetivo != null) objetivo]) {
+    final partes = clave.split('|');
+    final orden = int.tryParse(partes.first);
+    if (orden == null) continue;
+    final turno = partes.length > 1 ? partes[1] : turnos.first;
+    puntos.add((absoluta(orden, turno), orden % 100));
+  }
+
+  final filas = <int>[];
+  final columnas = <_Columna>[];
+  if (puntos.isEmpty) return _Region(filas, columnas);
+
+  var colMin = puntos.first.$1;
+  var colMax = colMin;
+  var diaMin = puntos.first.$2;
+  var diaMax = diaMin;
+  for (final (columna, dia) in puntos) {
+    if (columna < colMin) colMin = columna;
+    if (columna > colMax) colMax = columna;
+    if (dia < diaMin) diaMin = dia;
+    if (dia > diaMax) diaMax = dia;
+  }
+
+  final desdeDia = (diaMin - margen).clamp(1, 31);
+  final hastaDia = (diaMax + margen).clamp(1, 31);
+  for (var dia = desdeDia; dia <= hastaDia; dia++) {
+    filas.add(dia);
+  }
+
+  final ancho = turnos.length;
+  for (var col = colMin - margen; col <= colMax + margen; col++) {
+    final mesAbsoluto = (col - col % ancho) ~/ ancho;
+    final anio = (mesAbsoluto - mesAbsoluto % 12) ~/ 12;
+    columnas.add((anio, mesAbsoluto % 12 + 1, turnos[col % ancho]));
+  }
+  return _Region(filas, columnas);
 }
 
-double _ladoPara(int turnos) {
-  final disponible = _ancho - 2 * _margen - 2 * _padTarjeta;
-  final huecos = _huecoTurno * (turnos - 1);
-  return ((disponible - _etiquetaMes - huecos) / (7 * turnos)).clamp(16.0, 34.0);
-}
-
-double _altoRejilla(int semanas, double alto) =>
-    _altoCabeceraRejilla + semanas * (alto + 2);
-
-/// Dibuja la rejilla de semanas y devuelve lo que ocupa de alto.
-double _rejilla(
-  Canvas canvas, {
+/// Dibuja la región de la tabla y no devuelve nada: el alto ya se sabe.
+void _dibujarRegion(
+  Canvas canvas,
+  _Region region, {
   required Map<int, Map<String, String>> indice,
-  required DateTime domingo,
-  required int semanas,
-  required List<String> turnos,
   required Set<String> claves,
   required String? objetivo,
   required Color? Function(String) colorDe,
   required double x,
   required double y,
 }) {
-  final lado = _ladoPara(turnos.length);
-  final alto = lado * 0.92;
-  final fuente = lado >= 26 ? 10.0 : (lado >= 22 ? 9.0 : 8.0);
-  final factor = 7 * lado;
+  final anchoCol = _anchoColumna;
 
-  for (var t = 0; t < turnos.length; t++) {
-    final centro = x +
-        _etiquetaMes +
-        t * (factor + _huecoTurno) +
-        factor / 2;
-    final pintor = _pintor(
-      nombreTurno(turnos[t]),
-      tamano: 9,
-      color: _azul,
-      negrita: true,
-    );
-    pintor.paint(
-      canvas,
-      Offset(centro - pintor.width / 2, y + 2),
-    );
-  }
-
-  for (var semana = 0; semana < semanas; semana++) {
-    final domingoFila = sumarDias(domingo, semana * 7);
-    final filaY = y + _altoCabeceraRejilla + semana * (alto + 2);
-
-    _texto(
-      canvas,
-      nombreMes(domingoFila.month).substring(0, 3).toUpperCase(),
-      Offset(x, filaY + alto / 2 - 5),
-      tamano: 7.5,
-      color: _gris,
-      negrita: true,
-    );
-
-    for (var t = 0; t < turnos.length; t++) {
-      for (var d = 0; d < 7; d++) {
-        final orden = ordenDeFecha(sumarDias(domingoFila, d));
-        final clave = '$orden|${turnos[t]}';
-        final fijo = indice[orden]?[turnos[t]];
-        final rect = Rect.fromLTWH(
-          x + _etiquetaMes + t * (factor + _huecoTurno) + d * lado,
-          filaY,
-          lado,
-          alto,
-        );
-        _casilla(
-          canvas,
-          rect,
-          fijo,
-          esPatron: claves.contains(clave),
-          esObjetivo: clave == objetivo,
-          colorRegla: fijo == null ? null : colorDe(fijo),
-          fuente: fuente,
-        );
-      }
+  // Cabecera de meses: se agrupan de corrido, como en la pantalla.
+  final grupos = <(int, int, int)>[];
+  for (final (anio, mes, _) in region.columnas) {
+    if (grupos.isNotEmpty &&
+        grupos.last.$1 == anio &&
+        grupos.last.$2 == mes) {
+      grupos[grupos.length - 1] = (anio, mes, grupos.last.$3 + 1);
+    } else {
+      grupos.add((anio, mes, 1));
     }
   }
+  var cursor = x + _anchoDia;
+  for (final (_, mes, cuantas) in grupos) {
+    final rect = Rect.fromLTWH(cursor, y, cuantas * anchoCol, _altoMes);
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF4472C4));
+    final texto = _pintor(
+      nombreMes(mes).substring(0, 3).toUpperCase(),
+      tamano: 8,
+      color: const Color(0xFFFFFFFF),
+      negrita: true,
+    );
+    texto.paint(
+      canvas,
+      Offset(
+        rect.center.dx - texto.width / 2,
+        rect.center.dy - texto.height / 2,
+      ),
+    );
+    cursor += cuantas * anchoCol;
+  }
 
-  return _altoRejilla(semanas, alto);
+  // Cabecera de turnos.
+  final yTurno = y + _altoMes;
+  canvas.drawRect(
+    Rect.fromLTWH(x, yTurno, _anchoDia, _altoTurno),
+    Paint()..color = const Color(0xFF4472C4),
+  );
+  final diaTexto = _pintor(
+    'Día',
+    tamano: 7.5,
+    color: const Color(0xFFFFFFFF),
+    negrita: true,
+  );
+  diaTexto.paint(
+    canvas,
+    Offset(
+      x + (_anchoDia - diaTexto.width) / 2,
+      yTurno + (_altoTurno - diaTexto.height) / 2,
+    ),
+  );
+  for (var i = 0; i < region.columnas.length; i++) {
+    final rect = Rect.fromLTWH(
+      x + _anchoDia + i * anchoCol,
+      yTurno,
+      anchoCol,
+      _altoTurno,
+    );
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF6085BF));
+    final texto = _pintor(
+      nombreTurno(region.columnas[i].$3),
+      tamano: 7.5,
+      color: const Color(0xFFFFFFFF),
+      negrita: true,
+    );
+    texto.paint(
+      canvas,
+      Offset(
+        rect.center.dx - texto.width / 2,
+        rect.center.dy - texto.height / 2,
+      ),
+    );
+  }
+
+  // Filas de días.
+  for (var f = 0; f < region.filas.length; f++) {
+    final dia = region.filas[f];
+    final filaY = y + _altoMes + _altoTurno + f * _altoFila;
+    canvas.drawRect(
+      Rect.fromLTWH(x, filaY, _anchoDia, _altoFila),
+      Paint()..color = const Color(0xFFEEEEEE),
+    );
+    final etiqueta = _pintor(
+      dia.toString().padLeft(2, '0'),
+      tamano: 8.5,
+      color: _tinta,
+      negrita: true,
+    );
+    etiqueta.paint(
+      canvas,
+      Offset(
+        x + (_anchoDia - etiqueta.width) / 2,
+        filaY + (_altoFila - etiqueta.height) / 2,
+      ),
+    );
+
+    for (var c = 0; c < region.columnas.length; c++) {
+      final (anio, mes, turno) = region.columnas[c];
+      final fecha = DateTime(anio, mes, dia);
+      final existe = fecha.month == mes && fecha.day == dia;
+      final orden = ordenDeFecha(fecha);
+      final clave = '$orden|$turno';
+      final fijo = existe ? (indice[orden]?[turno]) : null;
+      final esPatron = existe && claves.contains(clave);
+      final esObjetivo = existe && clave == objetivo;
+      final colorRegla = fijo == null ? null : colorDe(fijo);
+      final rect = Rect.fromLTWH(
+        x + _anchoDia + c * anchoCol,
+        filaY,
+        anchoCol,
+        _altoFila,
+      );
+      _casillaCubabingo(
+        canvas,
+        rect,
+        fijo,
+        esPatron: esPatron,
+        esObjetivo: esObjetivo,
+        colorRegla: colorRegla,
+      );
+    }
+  }
 }
 
-void _casilla(
+void _casillaCubabingo(
   Canvas canvas,
   Rect rect,
   String? fijo, {
   required bool esPatron,
   required bool esObjetivo,
   required Color? colorRegla,
-  required double fuente,
 }) {
   final fondo = esPatron
       ? (colorRegla ?? const Color(0xFFEFF6FF))
-      : (esObjetivo ? _ambarClaro : const Color(0xFFFFFFFF));
+      : (esObjetivo
+          ? _ambarClaro
+          : (fijo == null ? const Color(0xFFFFFFFF) : const Color(0xFFF8FAFC)));
   canvas.drawRect(rect, Paint()..color = fondo);
 
   final trazo = Paint()
@@ -398,16 +645,15 @@ void _casilla(
     ..color = esObjetivo
         ? const Color(0xFFF59E0B)
         : (esPatron ? _azul : const Color(0xFFEDF2F7));
-  canvas.drawRect(rect.deflate(0.5), trazo);
+  canvas.drawRect(rect.deflate(0.35), trazo);
 
   if (fijo == null || fijo.isEmpty) return;
-
   final color = esPatron
       ? (ColorEngine.esClaro(fondo) ? const Color(0xFF111111) : Colors.white)
       : (esObjetivo ? _ambar : _gris);
   final pintor = _pintor(
     fijo,
-    tamano: fuente,
+    tamano: 9.5,
     color: color,
     negrita: esPatron || esObjetivo,
   );
@@ -419,6 +665,64 @@ void _casilla(
     ),
   );
 }
+
+/// Marco blanco con borde de la tarjeta, en coordenadas del bloque (y = 0).
+void _tarjetaMarco(Canvas canvas, double alto) {
+  final rect = Rect.fromLTWH(_margen, 0, _ancho - 2 * _margen, alto);
+  final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(12));
+  canvas.drawRRect(rrect, Paint()..color = const Color(0xFFFFFFFF));
+  canvas.drawRRect(
+    rrect,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = _borde,
+  );
+}
+
+/// Bloque de contenido con sus conteos (objetivos y entorno).
+_Bloque _bloqueConteos({
+  required String titulo,
+  required String detalle,
+  required List<ConteoPatron> conteos,
+  int maximo = 10,
+}) {
+  final pintor = _Pintor();
+  pintor.tarjetaConteos(
+    titulo: titulo,
+    detalle: detalle,
+    conteos: conteos,
+    maximo: maximo,
+  );
+  return _bloqueDe(pintor, hueco: 10);
+}
+
+// --- el PDF -----------------------------------------------------------------
+
+// --- bloques ---------------------------------------------------------------
+
+/// Un trozo de contenido que se puede dibujar en cualquier página: sabe lo
+/// que ocupa y se pinta desde su borde de arriba. Una tarjeta nunca se parte.
+class _Bloque {
+  const _Bloque(this.alto, this.pintar);
+
+  final double alto;
+  final void Function(Canvas canvas, double y) pintar;
+}
+
+_Bloque _bloqueDe(_Pintor pintor, {double hueco = 0}) {
+  final pasos = List<void Function(Canvas)>.of(pintor.pasos);
+  return _Bloque(pintor.alto + hueco, (canvas, y) {
+    canvas.save();
+    canvas.translate(0, y);
+    for (final paso in pasos) {
+      paso(canvas);
+    }
+    canvas.restore();
+  });
+}
+
+// --- dibujo de la tarjeta de conteos (pantalla/bloques) ---------------------
 
 void _pie(Canvas canvas, double altoLienzo, ui.Image? logo) {
   final y = altoLienzo - _altoPie;
@@ -460,104 +764,6 @@ void _pie(Canvas canvas, double altoLienzo, ui.Image? logo) {
 }
 
 // --- utilidades de texto ---------------------------------------------------
-
-/// Tarjeta con una lista de conteos: fijo, barra, veces y porcentaje.
-///
-/// Se usa para los objetivos y para el entorno del dibujo, tanto en la pantalla
-/// como en la imagen exportada.
-void _tarjetaConteos(
-  _Pintor pintor, {
-  required String titulo,
-  required String detalle,
-  required List<ConteoPatron> conteos,
-  int maximo = 10,
-}) {
-  final filas = conteos.length > maximo ? conteos.sublist(0, maximo) : conteos;
-  final alto = _padTarjeta * 2 + 16 + 14 + filas.length * 16;
-  pintor.tarjeta(
-    alto: alto,
-    contenido: (canvas, x, y) {
-      _texto(
-        canvas,
-        titulo,
-        Offset(x + _padTarjeta, y + _padTarjeta),
-        tamano: 12,
-        color: _tinta,
-        negrita: true,
-      );
-      _texto(
-        canvas,
-        detalle,
-        Offset(x + _padTarjeta, y + _padTarjeta + 16),
-        tamano: 9.5,
-        color: _gris,
-      );
-
-      var fila = y + _padTarjeta + 32;
-      for (var i = 0; i < filas.length; i++) {
-        final conteo = filas[i];
-        final destacado = i == 0;
-        final color = destacado ? _azul : const Color(0xFF334155);
-
-        final caja = Rect.fromLTWH(x + _padTarjeta, fila, 32, 13);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(caja, const Radius.circular(3)),
-          Paint()
-            ..color = destacado ? _azul : const Color(0xFFF1F5F9),
-        );
-        final etiqueta = _pintor(
-          conteo.etiqueta,
-          tamano: 9.5,
-          color: destacado ? const Color(0xFFFFFFFF) : color,
-          negrita: true,
-        );
-        etiqueta.paint(
-          canvas,
-          Offset(
-            caja.center.dx - etiqueta.width / 2,
-            caja.center.dy - etiqueta.height / 2,
-          ),
-        );
-
-        final base = x + _padTarjeta + 40;
-        final anchoBarra = _ancho - 2 * _margen - _padTarjeta * 2 - 40 - 96;
-        final barra = Rect.fromLTWH(base, fila + 4, anchoBarra, 5);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(barra, const Radius.circular(3)),
-          Paint()..color = const Color(0xFFF1F5F9),
-        );
-        final parte = conteo.parte.clamp(0.0, 1.0);
-        if (parte > 0) {
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(base, fila + 4, anchoBarra * parte, 5),
-              const Radius.circular(3),
-            ),
-            Paint()..color = destacado ? _azul : const Color(0xFF93C5FD),
-          );
-        }
-
-        _texto(
-          canvas,
-          'x${conteo.veces}',
-          Offset(x + _ancho - _margen * 2 - _padTarjeta - 92, fila),
-          tamano: 9.5,
-          color: color,
-          negrita: true,
-        );
-        _textoDerecha(
-          canvas,
-          conteo.porcentaje,
-          x + _ancho - _margen * 2 - _padTarjeta,
-          fila + 0.5,
-          tamano: 9,
-          color: _gris,
-        );
-        fila += 16;
-      }
-    },
-  );
-}
 
 TextPainter _pintor(
   String texto, {
@@ -622,8 +828,10 @@ void _textoDerecha(
 
 /// Va juntando los pasos de dibujo y lleva la cuenta del alto ocupado.
 class _Pintor {
+  _Pintor({double inicio = 0}) : y = inicio;
+
   final List<void Function(Canvas)> pasos = <void Function(Canvas)>[];
-  double y = _margen;
+  double y;
 
   double get alto => y;
 
@@ -678,22 +886,98 @@ class _Pintor {
     y = rect.bottom + 2;
   }
 
-  /// Tarjeta blanca con borde; el contenido se dibuja en coordenadas
-  /// absolutas del lienzo.
-  void tarjeta({
-    required double alto,
-    required void Function(Canvas canvas, double x, double y) contenido,
+  /// Tarjeta con una lista de conteos: fijo, barra, veces y porcentaje.
+  void tarjetaConteos({
+    required String titulo,
+    required String detalle,
+    required List<ConteoPatron> conteos,
+    int maximo = 10,
   }) {
-    final rect = Rect.fromLTWH(
-      _margen,
-      y,
-      _ancho - 2 * _margen,
-      alto,
-    );
+    final filas =
+        conteos.length > maximo ? conteos.sublist(0, maximo) : conteos;
+    final alto = _padTarjeta * 2 + 16 + 14 + filas.length * 16;
+    final rect = Rect.fromLTWH(_margen, y, _ancho - 2 * _margen, alto);
     pasos.add((canvas) {
       final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(12));
       canvas.drawRRect(rrect, Paint()..color = const Color(0xFFFFFFFF));
-      contenido(canvas, rect.left, rect.top);
+      _texto(
+        canvas,
+        titulo,
+        Offset(rect.left + _padTarjeta, rect.top + _padTarjeta),
+        tamano: 12,
+        color: _tinta,
+        negrita: true,
+      );
+      _texto(
+        canvas,
+        detalle,
+        Offset(rect.left + _padTarjeta, rect.top + _padTarjeta + 16),
+        tamano: 9.5,
+        color: _gris,
+      );
+
+      var fila = rect.top + _padTarjeta + 32;
+      for (var i = 0; i < filas.length; i++) {
+        final conteo = filas[i];
+        final destacado = i == 0;
+        final color = destacado ? _azul : const Color(0xFF334155);
+
+        final caja = Rect.fromLTWH(rect.left + _padTarjeta, fila, 32, 13);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(caja, const Radius.circular(3)),
+          Paint()..color = destacado ? _azul : const Color(0xFFF1F5F9),
+        );
+        final etiqueta = _pintor(
+          conteo.etiqueta,
+          tamano: 9.5,
+          color: destacado ? const Color(0xFFFFFFFF) : color,
+          negrita: true,
+        );
+        etiqueta.paint(
+          canvas,
+          Offset(
+            caja.center.dx - etiqueta.width / 2,
+            caja.center.dy - etiqueta.height / 2,
+          ),
+        );
+
+        final base = rect.left + _padTarjeta + 40;
+        final anchoBarra =
+            _ancho - 2 * _margen - _padTarjeta * 2 - 40 - 96;
+        final barra = Rect.fromLTWH(base, fila + 4, anchoBarra, 5);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(barra, const Radius.circular(3)),
+          Paint()..color = const Color(0xFFF1F5F9),
+        );
+        final parte = conteo.parte.clamp(0.0, 1.0);
+        if (parte > 0) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(base, fila + 4, anchoBarra * parte, 5),
+              const Radius.circular(3),
+            ),
+            Paint()..color = destacado ? _azul : const Color(0xFF93C5FD),
+          );
+        }
+
+        _texto(
+          canvas,
+          'x${conteo.veces}',
+          Offset(rect.right - _padTarjeta - 92, fila),
+          tamano: 9.5,
+          color: color,
+          negrita: true,
+        );
+        _textoDerecha(
+          canvas,
+          conteo.porcentaje,
+          rect.right - _padTarjeta,
+          fila + 0.5,
+          tamano: 9,
+          color: _gris,
+        );
+        fila += 16;
+      }
       canvas.drawRRect(
         rrect,
         Paint()

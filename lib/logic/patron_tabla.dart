@@ -92,9 +92,13 @@ class FiltrosPatron {
   /// Exige el mismo día del mes que el dibujo original.
   final bool diaMes;
 
-  /// Exige que el dibujo encontrado conserve su forma en la rejilla: cada
-  /// casilla cae a la misma distancia en días y en la misma columna de turno
-  /// que en el original, contando también la casilla objetivo.
+  /// Exige que el dibujo encontrado conserve su forma visual en la rejilla.
+  ///
+  /// La rejilla es la ventana: cada fila es una semana de siete días y las
+  /// casillas no se salen de ahí. Una figura dibujada con el ancla en lunes
+  /// solo se ve igual cuando el ancla cae en un día que deja la figura entera
+  /// dentro de las siete columnas; si una casilla cruza el borde de la semana
+  /// salta de fila y la figura se deforma. Esas apariciones no cuentan.
   ///
   /// Con «sin turno» y «global» la figura entera se corre de columna, nunca se
   /// aplasta en una sola: una L dibujada en M y E sigue siendo una L.
@@ -169,7 +173,8 @@ class FiltrosPatron {
     if (semana) partes.add('el ancla cae el mismo día de la semana');
     if (diaMes) partes.add('el ancla cae el mismo día del mes');
     if (mantenerAspecto) {
-      partes.add('la figura conserva su forma y se corre entera de turno');
+      partes.add('la figura se mantiene entera dentro de la rejilla, sin cruzar '
+          'el borde de la semana');
     }
     final texto = partes.join('; ');
     return '${texto[0].toUpperCase()}${texto.substring(1)}.';
@@ -664,6 +669,27 @@ List<CoincidenciaPatron> _buscarEnSerie({
   final diaSemana = original.weekday;
   final diaMes = original.day;
 
+  // «Mantener aspecto»: la rejilla es la ventana y la figura no puede cruzar
+  // su borde. Cada fila es una semana de siete días; una casilla que en el
+  // dibujo queda a un lado del ancla y en la aparición cae al otro lado del
+  // borde salta de fila y la figura se deforma. Por eso solo valen las
+  // apariciones cuyo día de la semana deja el dibujo entero dentro de las
+  // siete columnas, con la misma forma que se dibujó.
+  final columnaAncla = diaSemana % 7;
+  var columnaMin = columnaAncla;
+  var columnaMax = columnaAncla;
+  if (filtros.mantenerAspecto) {
+    columnaMin = 7;
+    columnaMax = -1;
+    for (final (dias, _, _) in celdas) {
+      final indice = columnaAncla + dias;
+      // Piso de la división: la semana anterior a la del ancla es la -1.
+      final columna = indice - ((indice - indice % 7) ~/ 7) * 7;
+      if (columna < columnaMin) columnaMin = columna;
+      if (columna > columnaMax) columnaMax = columna;
+    }
+  }
+
   // De mayor a menor: el recorrido ya sale de lo más nuevo a lo más viejo.
   final candidatos = <int>[
     for (final orden in indice.keys)
@@ -687,6 +713,13 @@ List<CoincidenciaPatron> _buscarEnSerie({
     final base = fechaDeOrden(orden);
     if (filtros.semana && base.weekday != diaSemana) continue;
     if (filtros.diaMes && base.day != diaMes) continue;
+    if (filtros.mantenerAspecto) {
+      // Cuánto se corre el ancla de columna respecto del dibujo original: la
+      // figura se traslada entera y tiene que seguir dentro de la semana.
+      final corrimiento = base.weekday % 7 - columnaAncla;
+      if (columnaMin + corrimiento < 0) continue;
+      if (columnaMax + corrimiento > 6) continue;
+    }
 
     final valores = <String>[];
     var faltante = false;
@@ -962,52 +995,44 @@ List<ConteoPatron> objetivosDe(List<CoincidenciaPatron> coincidencias) {
     });
 }
 
-/// El anillo de una casilla alrededor del dibujo, en el espacio (día, turno)
-/// de la vista por turnos.
+/// El entorno de un dibujo: las casillas adyacentes a cada casilla suya.
 ///
-/// El patrón se encierra en su rectángulo y se toma el borde de ese rectángulo
-/// crecido en una casilla: lo que está pegado al dibujo por arriba, abajo y a
-/// los costados. Solo se incluyen casillas que existen (turnos de la lotería) y
-/// que no son del propio dibujo.
+/// La rejilla es la ventana, como en el busca minas: cada casilla tiene hasta
+/// ocho vecinas (las de al lado y las de las esquinas) y las que caen fuera de
+/// las siete columnas de la semana no existen. Si una casilla es vecina de dos
+/// casillas del dibujo se toma una sola vez.
+///
+/// Se devuelve en días respecto del ancla y turno, igual que `celdas`, porque
+/// es lo que se lee en cada aparición para contar el entorno.
 List<(int, String)> anilloDePatron(PatronTabla patron) {
   if (patron.celdas.isEmpty) return const <(int, String)>[];
   final turnos = kTurnosPorState[patron.estado] ?? const <String>['M'];
-  // Solo las casillas cuyo turno existe en la lotería: una celda dibujada en
-  // un turno que la serie no tiene no puede ubicarse en la rejilla.
-  final columnas = <int>[
-    for (final celda in patron.celdas)
-      if (turnos.contains(celda.turno)) turnos.indexOf(celda.turno),
-  ];
-  if (columnas.isEmpty) return const <(int, String)>[];
-  var minDia = patron.celdas.first.dias;
-  var maxDia = patron.celdas.first.dias;
-  var minCol = columnas.first;
-  var maxCol = columnas.first;
-  for (final celda in patron.celdas) {
-    if (celda.dias < minDia) minDia = celda.dias;
-    if (celda.dias > maxDia) maxDia = celda.dias;
-  }
-  for (final columna in columnas) {
-    if (columna < minCol) minCol = columna;
-    if (columna > maxCol) maxCol = columna;
-  }
+  final ancla = fechaDeOrden(patron.origen.first.orden);
+  final columnaAncla = ancla.weekday % 7; // domingo = 0
 
   final ocupadas = <String>{
-    for (final celda in patron.celdas) '${celda.dias}|${celda.turno}',
+    for (final celda in patron.celdas)
+      if (turnos.contains(celda.turno)) '${celda.dias}|${celda.turno}',
   };
+  final vistas = <String>{};
   final salida = <(int, String)>[];
-  final desdeCol = minCol - 1 < 0 ? 0 : minCol - 1;
-  final hastaCol = maxCol + 1 > turnos.length - 1 ? turnos.length - 1 : maxCol + 1;
-  for (var dia = minDia - 1; dia <= maxDia + 1; dia++) {
-    for (var col = desdeCol; col <= hastaCol; col++) {
-      final enBorde = dia == minDia - 1 ||
-          dia == maxDia + 1 ||
-          col == minCol - 1 ||
-          col == maxCol + 1;
-      if (!enBorde) continue;
-      final turno = turnos[col];
-      if (ocupadas.contains('$dia|$turno')) continue;
-      salida.add((dia, turno));
+  for (final celda in patron.celdas) {
+    if (!turnos.contains(celda.turno)) continue;
+    final indice = columnaAncla + celda.dias;
+    final fila = (indice - indice % 7) ~/ 7;
+    final columna = indice - fila * 7;
+    for (var df = -1; df <= 1; df++) {
+      for (var dc = -1; dc <= 1; dc++) {
+        if (df == 0 && dc == 0) continue;
+        final vecina = columna + dc;
+        // El borde de la rejilla: la semana tiene siete columnas y nada más.
+        if (vecina < 0 || vecina > 6) continue;
+        final dias = (fila + df) * 7 + (vecina - columnaAncla);
+        final clave = '$dias|${celda.turno}';
+        if (ocupadas.contains(clave)) continue;
+        if (!vistas.add(clave)) continue;
+        salida.add((dias, celda.turno));
+      }
     }
   }
   return salida;

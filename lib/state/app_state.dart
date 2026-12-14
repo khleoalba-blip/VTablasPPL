@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
   Map<int, int> _conteoPorAnio = <int, int>{};
   Map<String, int> _conteoPorEstado = <String, int>{};
   List<ReglaColor> _reglas = <ReglaColor>[];
+  Map<String, String> _coloresManuales = <String, String>{};
   List<PrediccionGuardada> _historial = <PrediccionGuardada>[];
   DateTime? _ultimaLecturaAlertas;
   DateTime? _panelLimpiado;
@@ -55,12 +56,17 @@ class AppState extends ChangeNotifier {
   String _firmaTabla = '';
   String? _ultimaFecha;
   int _reglasVersion = 0;
+  int _coloresVersion = 0;
   Timer? _guardadoFiltros;
 
   // --- getters -------------------------------------------------------------
 
   List<Sorteo> get datos => _datos;
   List<ReglaColor> get reglas => _reglas;
+
+  /// Color puesto a mano en cada casilla (`aaaammdd|turno` → hex). Manda por
+  /// encima de cualquier regla.
+  Map<String, String> get coloresManuales => _coloresManuales;
   List<PrediccionGuardada> get historial => _historial;
   bool get cargando => _cargando;
   String? get error => _error;
@@ -133,6 +139,9 @@ class AppState extends ChangeNotifier {
       _reglas = await _repo.cargarReglas();
       _motor = ColorEngine(_reglas);
       _reglasVersion++;
+      // Los colores manuales se cargan aparte: si el almacenamiento no
+      // contesta, la app arranca igual y la tabla se ve como siempre.
+      _cargarColoresManuales();
 
       _historial = await _repo.cargarHistorial();
       // La fusión con la copia externa también va aparte: si el teléfono no
@@ -284,7 +293,8 @@ class AppState extends ChangeNotifier {
     final anioNum = int.tryParse(_anio ?? '');
     if (anioNum == null) return null;
 
-    final firma = '$anioNum|$_mes|$_estado|$_vista|$_reglasVersion';
+    final firma =
+        '$anioNum|$_mes|$_estado|$_vista|$_reglasVersion|$_coloresVersion';
     final cache = _tablaCache;
     if (cache != null && _firmaTabla == firma) return cache;
 
@@ -295,6 +305,7 @@ class AppState extends ChangeNotifier {
             meses: mesesVisibles,
             sorteos: filtrados,
             colorDe: colorDe,
+            colorManual: colorManualDe,
           )
         : construirSensei(
             estado: _estado,
@@ -302,6 +313,7 @@ class AppState extends ChangeNotifier {
             meses: mesesVisibles,
             sorteos: filtrados,
             colorDe: colorDe,
+            colorManual: colorManualDe,
           );
 
     _tablaCache = tabla;
@@ -310,6 +322,35 @@ class AppState extends ChangeNotifier {
   }
 
   Color? colorDe(String fijo) => _motor.colorFijo(fijo);
+
+  /// Color manual de una casilla, si se le puso uno.
+  Color? colorManualDe(String clave) {
+    final hex = _coloresManuales[clave];
+    if (hex == null) return null;
+    try {
+      return ReglaColor.colorDe(hex);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pinta (o despinta, con `hex` nulo) una casilla a mano. El color queda por
+  /// encima de cualquier regla y se guarda para la próxima vez.
+  Future<void> setColorManual(String clave, String? hex) async {
+    if (hex == null) {
+      _coloresManuales.remove(clave);
+    } else {
+      _coloresManuales[clave] = hex;
+    }
+    _coloresVersion++;
+    _invalidar();
+    notifyListeners();
+    try {
+      await _repo.guardarColoresManuales(_coloresManuales);
+    } catch (_) {
+      // Si no se puede guardar, el color queda puesto hasta cerrar la app.
+    }
+  }
 
   // --- pago de la banca ----------------------------------------------------
 
@@ -378,6 +419,19 @@ class AppState extends ChangeNotifier {
     ];
     await _guardarHistorial();
     notifyListeners();
+  }
+
+  Future<void> _cargarColoresManuales() async {
+    try {
+      final colores = await _repo.cargarColoresManuales();
+      if (colores.isEmpty) return;
+      _coloresManuales = colores;
+      _coloresVersion++;
+      _invalidar();
+      notifyListeners();
+    } catch (_) {
+      // Sin colores guardados la tabla se ve igual.
+    }
   }
 
   DateTime? get ultimaLecturaAlertas => _ultimaLecturaAlertas;

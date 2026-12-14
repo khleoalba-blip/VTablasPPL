@@ -5,6 +5,7 @@ import '../export/compartir.dart';
 import '../export/excel_tabla.dart';
 import '../export/imagen_tabla.dart';
 import '../logic/patron_tabla.dart';
+import '../models/regla_color.dart';
 import '../state/app_state.dart';
 import 'patron_resultados_page.dart';
 import 'reglas_page.dart';
@@ -54,15 +55,22 @@ class _TablaPageState extends State<TablaPage> {
   }
 
   /// Las reglas de color se editan desde la misma tabla: es donde se ven.
+  ///
+  /// La ventana es la misma hoja que la de notificaciones (se arrastra y
+  /// ocupa parte de la pantalla), con las funciones de siempre y su refresco.
   void _abrirReglas() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Reglas de color')),
-          body: AnimatedBuilder(
-            animation: state,
-            builder: (_, __) => ReglasPage(state: state),
-          ),
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => AnimatedBuilder(
+        animation: state,
+        builder: (context, _) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.92,
+          minChildSize: 0.4,
+          builder: (context, scroll) => ReglasPage(state: state, scroll: scroll),
         ),
       ),
     );
@@ -117,6 +125,128 @@ class _TablaPageState extends State<TablaPage> {
       );
       _seleccion.remove(clave);
     });
+  }
+
+  void _tocarCeldaLarga(String clave) {
+    if (_modoPatron) {
+      _marcarObjetivo(clave);
+      return;
+    }
+    _abrirMenuColor(clave);
+  }
+
+  /// Menú de color de una casilla: al mantenerla pulsada sale la paleta en
+  /// círculos (del tamaño que aguante la pantalla) y el color elegido queda
+  /// por encima de cualquier regla.
+  Future<void> _abrirMenuColor(String clave) async {
+    final partes = clave.split('|');
+    final orden = int.tryParse(partes.first) ?? 0;
+    final turno = partes.length > 1 ? partes[1] : 'M';
+    final fijo = _indiceDeLaSerie(state.estado)[orden]?[turno] ?? '';
+    final esManual = state.coloresManuales.containsKey(clave);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (hoja) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Color de la casilla'
+                  '${fijo.isEmpty ? '' : ' $fijo'} · ${formatearOrden(orden)} '
+                  '${nombreTurno(turno)}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Se pinta por encima de cualquier regla.',
+                  style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, limites) {
+                    // Círculos que se adaptan al ancho: entran seis por fila
+                    // y se achican en pantallas chicas.
+                    const columnas = 6;
+                    const hueco = 8.0;
+                    final ancho = limites.maxWidth.isFinite
+                        ? limites.maxWidth
+                        : 320.0;
+                    final lado = ((ancho - hueco * (columnas - 1)) / columnas)
+                        .clamp(28.0, 52.0);
+                    return Wrap(
+                      spacing: hueco,
+                      runSpacing: hueco,
+                      children: <Widget>[
+                        for (final hex in kPaleta)
+                          _circuloColor(hoja, clave, hex, lado, esManual),
+                      ],
+                    );
+                  },
+                ),
+                if (esManual) ...<Widget>[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(hoja).pop();
+                      state.setColorManual(clave, null);
+                    },
+                    icon: const Icon(Icons.format_color_reset, size: 17),
+                    label: const Text('Quitar el color de esta casilla'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC2626),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _circuloColor(
+    BuildContext hoja,
+    String clave,
+    String hex,
+    double lado,
+    bool esManual,
+  ) {
+    final color = ReglaColor.colorDe(hex);
+    final actual = state.coloresManuales[clave] == hex;
+    return InkWell(
+      key: ValueKey<String>('color-casilla-$hex'),
+      customBorder: const CircleBorder(),
+      onTap: () {
+        Navigator.of(hoja).pop();
+        state.setColorManual(clave, hex);
+      },
+      child: Container(
+        width: lado,
+        height: lado,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: actual ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+            width: actual ? 3 : 1,
+          ),
+        ),
+        child: actual
+            ? const Icon(Icons.check, size: 18, color: Colors.white)
+            : null,
+      ),
+    );
   }
 
   Map<String, Map<int, Map<String, String>>> _indicesDeDatos() {
@@ -409,7 +539,7 @@ class _TablaPageState extends State<TablaPage> {
                           ? null
                           : '${_objetivo!.orden}|${_objetivo!.turno}',
                       onCelda: _tocarCelda,
-                      onCeldaLarga: _marcarObjetivo,
+                      onCeldaLarga: _tocarCeldaLarga,
                     ),
             ),
           ),
@@ -551,10 +681,10 @@ class _TablaPageState extends State<TablaPage> {
                     ' · ${_objetivo!.turno} '
                     '${formatearOrden(_objetivo!.orden)}. Mantené pulsada otra '
                     'casilla para moverlo.',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
             style: TextStyle(
               fontSize: 10.5,
+              height: 1.3,
               fontWeight: _objetivo == null ? FontWeight.w400 : FontWeight.w600,
               color: _objetivo == null
                   ? const Color(0xFF64748B)
@@ -763,8 +893,10 @@ class _TablaPageState extends State<TablaPage> {
             children: <Widget>[
               ListTile(
                 leading: const Icon(Icons.image_outlined),
-                title: const Text('Compartir imagen PNG'),
-                subtitle: const Text('La tabla completa, tal como se ve'),
+                title: const Text('Compartir imagen (PNG o PDF)'),
+                subtitle: const Text(
+                  'La tabla completa, tal como se ve; si es muy alta, en PDF',
+                ),
                 onTap: () {
                   Navigator.of(hoja).pop();
                   _compartirImagen(context);
@@ -791,16 +923,19 @@ class _TablaPageState extends State<TablaPage> {
     if (tabla == null) return;
     final mensajero = ScaffoldMessenger.of(context);
     mensajero.showSnackBar(const SnackBar(
-      duration: const Duration(seconds: 3),content: Text('Generando imagen…')),
-    );
+      duration: const Duration(seconds: 3),content: Text('Generando la imagen…'),
+    ));
     try {
-      final bytes = await renderizarTablaPng(tabla);
+      // Si la tabla es demasiado alta (la vista por turnos lo es), sale un PDF
+      // de varias páginas con la cabecera repetida y ninguna fila cortada.
+      final exportada = await exportarTabla(tabla);
       final nombre = 'tabla_${state.estado}_${state.anio}_'
-          '${state.vista == 0 ? 'cubabingo' : 'turnos'}.png';
-      final archivo = await archivoTemporal(nombre, bytes);
+          '${state.vista == 0 ? 'cubabingo' : 'turnos'}.${exportada.extension}';
+      final archivo = await archivoTemporal(nombre, exportada.bytes);
       await compartirArchivo(
         archivo,
-        texto: 'Tabla ${nombreEstado(state.estado)} ${state.anio}',
+        texto: 'Tabla ${nombreEstado(state.estado)} ${state.anio}'
+            '${exportada.pdf ? ' · PDF de ${exportada.paginas} páginas' : ''}',
       );
     } catch (error) {
       mensajero.showSnackBar(SnackBar(
