@@ -973,7 +973,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Fijos incluidos en el corte (${asesor.recomendados.length})',
               style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
