@@ -63,17 +63,7 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
       }
 
       await Charadas.cargar();
-      final cache = Charadas.cache;
-      final charada = cache == null
-          ? null
-          : <String, List<({int fijo, String palabra})>>{
-              for (final entrada in cache.entries)
-                entrada.key: <({int fijo, String palabra})>[
-                  for (final item in entrada.value)
-                    if (int.tryParse(item.numero) case final fijo?)
-                      (fijo: fijo, palabra: item.palabra),
-                ],
-            };
+      final charada = Charadas.porNumero;
 
       final estado = _estado;
       final turno = _turno;
