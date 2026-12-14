@@ -59,6 +59,76 @@ REGLAS OBLIGATORIAS:
     );
   }
 
+  /// Explica únicamente las métricas ya calculadas del backtest.
+  /// No necesita un ranking actual ni puede modificar el resultado histórico.
+  Future<String> explicarBacktest({
+    required ResultadoAsesorWalkForward backtest,
+    required String estado,
+    required String turno,
+  }) async {
+    if (backtest.cortes == 0) {
+      throw const NvidiaApiException(
+        'No hay cortes válidos suficientes para interpretar esta evaluación.',
+      );
+    }
+    final contexto = construirContextoBacktest(
+      backtest: backtest,
+      estado: estado,
+      turno: turno,
+    );
+    final model = await _client.config.leerModelo();
+    return _client.completar(
+      model: model,
+      system: _system,
+      user: 'Interpreta exclusivamente estas métricas históricas. '
+          'No calcules ni agregues otras cifras:\n${jsonEncode(contexto)}',
+      maxTokens: 700,
+      temperature: 0.1,
+    );
+  }
+
+  /// Contrato serializable y comprobable sin conexión de red.
+  static Map<String, dynamic> construirContextoBacktest({
+    required ResultadoAsesorWalkForward backtest,
+    required String estado,
+    required String turno,
+  }) {
+    Map<String, dynamic> serializarMedida(MedidaTopAsesor medida) =>
+        <String, dynamic>{
+          'top': medida.k,
+          'aciertos': medida.aciertos,
+          'cortes': medida.cortes,
+          'tasa_porcentaje': double.parse(medida.tasa.toStringAsFixed(4)),
+          'azar_porcentaje': medida.azar,
+          'limite_wilson_95_inferior':
+              double.parse(medida.limiteInferior95.toStringAsFixed(4)),
+          'limite_wilson_95_superior':
+              double.parse(medida.limiteSuperior95.toStringAsFixed(4)),
+          'z_descriptivo': double.parse(medida.zVsAzar.toStringAsFixed(4)),
+        };
+
+    return <String, dynamic>{
+      'tipo': 'backtest_walk_forward_historico',
+      'estado': estado,
+      'turno': turno,
+      'cortes_evaluados': backtest.cortes,
+      'cortes_omitidos': backtest.omitidos,
+      'metricas_globales': backtest.metricas.map(serializarMedida).toList(),
+      'series': backtest.series.map((serie) => <String, dynamic>{
+        'estado': serie.estado,
+        'turno': serie.turno,
+        'desde': serie.desde,
+        'hasta': serie.hasta,
+        'cortes_solicitados': serie.solicitados,
+        'cortes_evaluados': serie.cortes,
+        'cortes_omitidos': serie.omitidos,
+        'metricas': serie.metricas.map(serializarMedida).toList(),
+      }).toList(),
+      'limitacion': 'Los cortes temporales pueden estar relacionados; '
+          'el IC95 y z son descriptivos, no pruebas confirmatorias.',
+    };
+  }
+
   /// Serialización pública y determinista para poder probar el contrato sin red.
   static Map<String, dynamic> construirContexto({
     required JugadaAsesorada asesor,
