@@ -228,12 +228,21 @@ class _HomeShellState extends State<HomeShell> {
 PopupMenuItem<String> _opcion(String valor, IconData icono, String texto) {
   return PopupMenuItem<String>(
     value: valor,
-    child: Row(
-      children: <Widget>[
-        Icon(icono, size: 19, color: Colors.black),
-        const SizedBox(width: 12),
-        Text(texto),
-      ],
+    child: SizedBox(
+      width: 220,
+      child: Row(
+        children: <Widget>[
+          Icon(icono, size: 19, color: Colors.black),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
