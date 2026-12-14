@@ -25,6 +25,9 @@ class Repositorio {
   static const String archivoAlertas = 'alertas_leidas.json';
   static const String archivoPago = 'pago_banca.json';
 
+  /// Color puesto a mano en casillas de la tabla: `aaaammdd|turno` → hex.
+  static const String archivoColoresManuales = 'colores_manuales.json';
+
   /// Copia del historial de predicciones a la vista del usuario, en la carpeta
   /// de descargas del teléfono. Es la que sobrevive a una desinstalación.
   static const String carpetaDescargas = 'vtablasppl';
@@ -108,6 +111,28 @@ class Repositorio {
       }
     }
     return salida;
+  }
+
+  /// Colores manuales de casillas. Si el archivo falta o está roto se
+  /// devuelve un mapa vacío: la tabla se ve igual que siempre.
+  Future<Map<String, String>> cargarColoresManuales() async {
+    try {
+      final archivo = await _archivo(archivoColoresManuales);
+      if (!await archivo.exists()) return <String, String>{};
+      final datos = jsonDecode(await archivo.readAsString());
+      if (datos is! Map) return <String, String>{};
+      return <String, String>{
+        for (final entrada in datos.entries)
+          if (entrada.value is String) '${entrada.key}': entrada.value as String,
+      };
+    } catch (_) {
+      return <String, String>{};
+    }
+  }
+
+  Future<void> guardarColoresManuales(Map<String, String> colores) async {
+    final archivo = await _archivo(archivoColoresManuales);
+    await archivo.writeAsString(jsonEncode(colores));
   }
 
   Future<void> guardarReglas(List<ReglaColor> reglas) async {
