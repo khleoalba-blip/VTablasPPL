@@ -42,6 +42,11 @@ void main() {
       expect(primero['puntaje'], 4.25);
       expect(primero['familias'], <String>['Atraso', 'Frecuencia']);
       expect(primero['razones'], hasLength(3));
+      expect(contexto['fijos_del_corte'], hasLength(1));
+      expect(
+        (contexto['fijos_del_corte'] as List<dynamic>).single['fijo'],
+        '07',
+      );
       expect(contexto.containsKey('probabilidad'), isFalse);
       expect(contexto['advertencia'], contains('no son probabilidades'));
     });
