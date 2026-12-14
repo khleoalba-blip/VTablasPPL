@@ -134,7 +134,7 @@ class JugadaAsesorada {
   final int cuadranteVentana;
   final double cuadranteZ;
 
-  /// Cuántos fijos sostienen tres fuentes o más (el corte del estudio).
+  /// Cuántos fijos sostienen tres familias o más (el corte del estudio).
   final int corte;
 
   /// El último fijo de la serie, como se escribe en la charada (`05`).
