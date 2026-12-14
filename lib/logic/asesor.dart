@@ -78,10 +78,17 @@ class FijoAsesorado {
   final int fijo;
   final double puntaje;
 
-  /// Una línea por fuente que lo incluyó, con su posición.
+  /// Una línea por aporte; una misma familia puede aportar más de una vez.
   final List<String> razones;
 
-  int get fuentes => razones.length;
+  /// Familias de fuentes distintas que respaldan el fijo.
+  ///
+  /// No cuenta dos veces una fuente que haya aportado por dos subvariantes
+  /// (por ejemplo, decena atrasada y terminal atrasada).
+  int get fuentes => razones
+      .map((razon) => razon.split(' #').first)
+      .toSet()
+      .length;
 
   String get etiqueta => fijo.toString().padLeft(2, '0');
 }
@@ -109,7 +116,7 @@ class JugadaAsesorada {
   /// final con 0).
   final List<FijoAsesorado> ranking;
 
-  /// Cuántas fuentes se usaron.
+  /// Cantidad de familias de fuentes distintas que aportaron al estudio.
   final int fuentes;
 
   /// Nombres de las fuentes que efectivamente votaron.
@@ -146,10 +153,13 @@ class JugadaAsesorada {
   /// Los que el estudio sostiene: por encima del corte de consenso.
   List<FijoAsesorado> get recomendados => ranking.take(corte).toList();
 
-  /// Cuántas de las fuentes ponen al primer fijo en su lista.
+  /// Cuántas familias de fuentes distintas respaldan al primer fijo.
   int get consenso => ranking.isEmpty ? 0 : ranking.first.fuentes;
 
-  /// Del 0 al 1: qué parte de las fuentes apoya al primer fijo.
+  /// Fracción de familias activas que respaldan al primer fijo.
+  ///
+  /// Es una medida descriptiva de consenso interno, no una probabilidad
+  /// matemática de que el fijo salga ni una confianza calibrada.
   double get confianza => fuentes == 0 ? 0 : consenso / fuentes;
 
   String get fuerza {
@@ -620,7 +630,8 @@ JugadaAsesorada asesorar({
 
   return JugadaAsesorada(
     ranking: ranking,
-    fuentes: usadas.length,
+    // Una familia puede aportar varias sublistas; se cuenta una sola vez.
+    fuentes: usadas.map((detalle) => detalle.split(' · ').first).toSet().length,
     detalleFuentes: usadas,
     periodo: '${registros.first.date} a ${registros.last.date}',
     totalSorteos: registros.length,
