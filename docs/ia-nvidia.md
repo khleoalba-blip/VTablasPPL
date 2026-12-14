@@ -80,3 +80,8 @@ El BYOK directo desde Flutter es la primera versión más sencilla y no requiere
 6. Documentar que el consumo y los límites pertenecen a la cuenta NVIDIA de cada usuario.
 
 ## Estado de implementación (14/12/2026)\n\n- [x] Cliente HTTP para `POST /v1/chat/completions`, respuesta JSON sin streaming y timeout de 45 segundos.\n- [x] Almacenamiento de API Key y modelo con `flutter_secure_storage` (Android cifrado).\n- [x] Pantalla de configuración: guardar, probar conexión, seleccionar modelo y eliminar clave.\n- [x] Acceso desde Herramientas > Inteligencia artificial · NVIDIA.\n- [x] Mensajes diferenciados para 400, 401, 403, 404, 429 y 5xx; sin reintentos automáticos ni rotación para evadir cuotas.\n- [x] Android Auto Backup desactivado para evitar respaldar datos de almacenamiento cifrado.\n- [ ] Integrar la explicación del asesor con contexto estructurado y validación de salida.\n- [ ] Pruebas automatizadas y ejecución completa de CI/build APK.\n- [ ] Validación real con una API Key del usuario desde la pantalla; no se necesita compartirla.\n\n**Estado:** primera capa de conexión y configuración implementada en la rama beta; falta validar compilación/CI y conectar el asesor.
+
+
+## Interpretación del backtest
+
+NVIDIA puede interpretar las métricas históricas del backtest walk-forward. Recibe aciertos, cortes, referencia de azar e intervalos descriptivos; no calcula métricas nuevas ni modifica el resultado.
