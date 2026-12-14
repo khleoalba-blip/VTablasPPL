@@ -91,9 +91,9 @@ El BYOK directo desde Flutter es la primera versión más sencilla y no requiere
 - [x] Interpretación NVIDIA del backtest walk-forward, por serie y en agregado.
 - [x] Análisis estático, pruebas automatizadas y build/publicación beta Android.
 - [ ] Probar conexión real desde el dispositivo con la API Key propia del usuario; la clave no debe compartirse ni subirse al repositorio.
-- [ ] Medir el backtest conjunto con el historial actualizado y conservar el informe descriptivo; no se exige superar el azar.
+- [x] Medir el backtest conjunto automatizado: 160 cortes en FL M, FL E, GA M y NY E; conservar métricas descriptivas sin exigir superar el azar.
 
-**Estado:** integración de NVIDIA, asesor explicativo y evaluación conjunta implementada en la rama beta. La comprobación de credenciales es local al dispositivo del usuario.
+**Estado:** integración de NVIDIA, asesor explicativo y evaluación conjunta implementada en la rama beta. La evaluación conjunta está validada por CI. La comprobación de credenciales es local al dispositivo del usuario.
 
 
 ## Contrato de salida y familias estructuradas
