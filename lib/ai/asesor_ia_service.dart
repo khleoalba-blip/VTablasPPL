@@ -98,10 +98,23 @@ REGLAS OBLIGATORIAS:
     String respuesta,
     Map<String, dynamic> contexto,
   ) {
+    // Se excluyen únicamente etiquetas fijas de presentación, no métricas.
+    // "95%" permanece intacto y se rechaza si no está respaldado.
+    final textoValidable = respuesta
+        .replaceAll('Top 10', 'Top')
+        .replaceAll('Top 1', 'Top')
+        .replaceAll('Top 3', 'Top')
+        .replaceAll('Top 5', 'Top')
+        .replaceAll('top 10', 'top')
+        .replaceAll('top 1', 'top')
+        .replaceAll('top 3', 'top')
+        .replaceAll('top 5', 'top')
+        .replaceAll('IC95', 'intervalo')
+        .replaceAll('ic95', 'intervalo');
     final patron = RegExp(r'[0-9]+(?:[.,][0-9]+)?');
     final permitidos = _numerosRespaldados(contexto);
     final encontrados = patron
-        .allMatches(respuesta)
+        .allMatches(textoValidable)
         .map((m) => m.group(0)!)
         .toSet();
     final noRespaldados = encontrados
