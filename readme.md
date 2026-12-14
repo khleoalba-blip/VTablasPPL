@@ -16,9 +16,9 @@ El APK se compila y publica automáticamente con GitHub Actions en cada push a
 
 | Pestaña | Contenido |
 |---|---|
-| **Tabla** | Barra con el resumen activo, **Reglas de color**, **Buscar patrón**, **Filtros** (hoja inferior: año, mes, lotería, vista y zoom) y **Exportar**. El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) y XLSX. |
+| **Tabla** | Barra con el resumen activo, **Reglas de color** (hoja que se arrastra, como las notificaciones), **Buscar patrón**, **Filtros** (hoja inferior: año, mes, lotería, vista y zoom) y **Exportar**. El último filtro usado se guarda y se restaura al volver a entrar. Tabla coloreada con desplazamiento en los dos ejes y barra vertical visible; exporta a PNG (con marca de agua) o a PDF si es demasiado alta, y a XLSX. Mantener pulsada una casilla abre el menú de color manual: pinta esa casilla por encima de cualquier regla. |
 | **Análisis** | Estadísticas FFG: dobles en conjunto, puntaje de fijos, top de frecuencias, dígitos, centena/decena/terminal y fijos críticos. |
-| **Predicción** | La tarjeta del sorteo (top 10, decena, terminal, cuadrantes) y debajo el **asesor**, que estudia la serie con veintiuna fuentes —las once de siempre más posiciones atrasadas, dobles, los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo el historial), el mismo mes y la misma semana de años anteriores, y la charada del último fijo con sus sucesores medidos—, propone la cobertura que pide la cuenta y la jugada concreta, y muestra la charada del último fijo como se lee en la calle. La predicción se guarda sola en Prdcn, sin botón. |
+| **Predicción** | La tarjeta del sorteo (top 10, decena, terminal, cuadrantes) y debajo el **asesor**, que estudia la serie con veintiuna fuentes —las once de siempre más posiciones atrasadas, dobles, los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo el historial), el mismo mes y la misma semana de años anteriores y los sucesores medidos del último fijo—, propone la cobertura que pide la cuenta y la jugada concreta, y muestra la cadena de la charada con datos reales: cada fijo que salió después del último con su palabra de la charada por número y un botón para ver sus otras palabras. La predicción se guarda sola en Prdcn, sin botón. |
 | **Jugada** (menú) | Economía del juego: pago configurable de la banca, ROI por tipo de jugada (fijo, series, cuadrante, centena), tabla de cobertura según presupuesto, simulador de banca y auditoría estadística del turno (uniformidad, independencia y memoria). |
 | **Historial** | Resultados de hoy, historial por mes, **Prdcn** (cada predicción con su día, su jugada principal y su resultado, copiado además en `Descargas/vtablasppl/Prdcn.json`) y extras (adivinanza, charada numérica y cadena de charada). |
 | **Reglas** | Se abre desde la barra de la tabla: alta y borrado de reglas de color (fijo completo, pareja 00…99, dígito, decena, terminal). |
@@ -589,6 +589,20 @@ estado, sin ventana de tiempo.
 tarjeta con el **resultado de cada modelo** (secuencia usada, observaciones y sus
 mejores fijos), además del detalle por tamaño.
 
+### Colores de la tabla: reglas y color manual
+
+Las **reglas de color** se abren con el botón de la paleta de la barra de la
+tabla. La ventana es una hoja que se arrastra desde abajo, igual que la de
+notificaciones, y mantiene sus funciones y su refresco: al agregar o quitar una
+regla la tabla se repinta sola.
+
+**Color manual por casilla**: fuera del modo patrón, mantener pulsada una
+casilla de la tabla abre un menú pequeño con la paleta en círculos (seis por
+fila, del tamaño que aguante la pantalla). El color que se toca se pinta
+**encima de cualquier regla** en esa casilla, se guarda en
+`colores_manuales.json` y se quita desde el mismo menú. En modo patrón mantener
+pulsada una casilla la marca como objetivo, como siempre.
+
 ### Colores y patrones
 
 Desde Predicción, el botón «Predicción por colores y patrones» abre una pantalla
@@ -654,18 +668,21 @@ contradigan (decena y terminal son excluyentes; global ya incluye sin turno).
 | **Búsqueda global** | En las tres loterías y en todos los turnos. |
 | **Respetar semana** | El dibujo tiene que caer el mismo día de la semana que el original. |
 | **Respetar día del mes** | El dibujo tiene que caer el mismo día del mes que el original. |
-| **Mantener aspecto** | La figura conserva su forma en la rejilla: cada casilla cae a la misma distancia en días y en la misma columna de turno, y la casilla objetivo entra en la figura. Con sin turno o global la figura se corre entera de columna, nunca se aplasta en una sola. |
+| **Mantener aspecto** | La figura conserva su forma **visual** dentro de la rejilla: la rejilla es la ventana y la figura entera tiene que caber en ella como se dibujó. Si el ancla cae en un día que deja una casilla del otro lado del borde de la semana, esa casilla salta de fila y la figura se deforma; esas apariciones no cuentan. Con sin turno o global la figura se corre entera de columna, nunca se aplasta en una sola. |
 
 Sin turno y global comparan **el dibujo entero** contra cada turno o cada
 lotería, no casilla por casilla: un patrón tomado en FL M se busca en FL M y en
 FL E. Semana y día del mes se aplican al ancla (la primera casilla), que es lo
 coherente cuando lo que se mide son días de distancia.
 
-**Mantener aspecto** es el filtro que mira la forma del dibujo en la rejilla.
-Si dibujás una L —una casilla en Mañana, otra dos días después en Tarde y la
-objetivo al lado—, lo que se busca no es solo la distancia entre las casillas:
-la figura tiene que seguir siendo una L, con cada casilla en su columna. La
-casilla objetivo también forma parte de la figura.
+**Mantener aspecto** es el filtro que mira la forma visual del dibujo en la
+rejilla. La rejilla es la ventana: cada fila es una semana de siete días y la
+figura entera tiene que caber en ella igual que se dibujó. Dos figuras con las
+mismas distancias en días pueden verse distintas: si el ancla cae un sábado,
+una casilla que estaba a la derecha salta a la fila siguiente por la izquierda y
+la L se rompe. Esas apariciones no cuentan; solo valen las que dejan la figura
+entera dentro de las siete columnas, con cada casilla en su misma posición
+relativa. La casilla objetivo también forma parte de la figura.
 
 Con **sin turno** o **global** este filtro cambia lo que hace la búsqueda. Sin
 él, las casillas se comparan todas en un mismo turno, y una figura que ocupaba
@@ -694,11 +711,13 @@ conservar—, así que activar uno apaga el otro.
 - **Objetivos**: los fijos que salieron en la casilla objetivo en todas las
   apariciones, agrupados por repeticiones y ordenados de mayor a menor, con su
   barra y su porcentaje. Las que quedaron vacías van al final.
-- **Entorno del dibujo** (solo en la vista por turnos): el dibujo se encierra en
-  su rectángulo y se toma el anillo de una casilla que lo rodea —arriba, abajo y
-  a los costados, donde exista—. Los fijos de ese anillo en todas las
-  apariciones se agrupan por repeticiones y se muestran los diez primeros. Un
-  fijo cuenta una vez por aparición, aunque toque varias casillas del anillo.
+- **Entorno del dibujo** (solo en la vista por turnos): las casillas vecinas
+  del dibujo, como en el busca minas. Cada casilla del dibujo tiene hasta ocho
+  vecinas (las de al lado y las de las esquinas), la semana es el límite —las
+  que se saldrían por el borde no existen— y una casilla que toca a dos casillas
+  del dibujo se toma una sola vez. Esas casillas se pintan en **azul fuerte** en
+  la rejilla (en el dibujo y en cada aparición) y sus fijos se agrupan por
+  repeticiones. Un fijo cuenta una vez por aparición.
 - Debajo, una tarjeta por aparición, de la más reciente a la más antigua, con la
   figura en su marco y la casilla objetivo marcada en ámbar.
 - **Todas las casillas muestran su fijo**, no solo las del patrón: así se ve qué
@@ -707,14 +726,23 @@ conservar—, así que activar uno apaga el otro.
 - Cada tarjeta cierra con **qué salió en el objetivo** en esa aparición
   (`Objetivo: 23 · E 12/01/26`, o `Objetivo: vacío` si esa casilla no tenía
   sorteo). Es un dato histórico: no cambia la probabilidad del próximo sorteo.
-- El botón de compartir de la barra **exporta la misma ventana como PNG**
-  (`patron_GA_3.png`): el dibujo arriba, las tarjetas de objetivos y entorno, y
-  una tarjeta por aparición con su rejilla semanal, todos los fijos y el
-  objetivo. La imagen usa siempre la rejilla por turnos, que es la que entra en
-  720 puntos de ancho con veinte apariciones. La imagen mide 720 puntos de ancho y
-  crece a lo alto; nada se sale del lienzo, porque cada rejilla se achica para
-  entrar y los textos largos se parten en líneas. Se incluyen las 20
-  apariciones más recientes de las encontradas, y si hay más se avisa al pie.
+- El botón de compartir de la barra **exporta la misma ventana**: el dibujo
+  arriba, las tarjetas de objetivos y entorno, y una tarjeta por aparición. La
+  rejilla del PNG es siempre la de **meses con turnos** (la de Cubabingo): los
+  días del mes en las filas y cada mes con sus turnos en las columnas,
+  recortada a la zona de la figura más dos casillas de margen. La imagen mide
+  720 puntos de ancho y crece a lo alto; nada se sale del lienzo, porque cada
+  rejilla se achica para entrar y los textos largos se parten en líneas. Se
+  incluyen las 20 apariciones más recientes de las encontradas, y si hay más se
+  avisa al pie.
+- **Si el resultado es demasiado alto** (más de 2000 puntos), no se corta: se
+  reparte en páginas por tarjetas —ninguna queda partida— y sale un **PDF**
+  (`patron_GA_3.pdf`) con la cabecera y el pie en cada página. Lo mismo vale
+  para la tabla: la vista por turnos de un año entero es demasiado alta para una
+  imagen y se exporta en PDF, con la cabecera repetida arriba y ninguna fila
+  cortada; la de Cubabingo, que entra, sigue saliendo como PNG. El PDF se arma
+  sin dependencias nuevas (`lib/export/pdf_imagenes.dart`): una imagen RGB por
+  página comprimida con zlib.
 
 ### Buscar dentro de Cubabingo
 

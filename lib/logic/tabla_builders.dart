@@ -52,6 +52,7 @@ TablaExportable construirCubabingo({
   required List<int> meses,
   required List<Sorteo> sorteos,
   required Color? Function(String) colorDe,
+  Color? Function(String clave)? colorManual,
 }) {
   final turnos = kTurnosPorState[estado] ?? const <String>['M'];
 
@@ -97,15 +98,18 @@ TablaExportable construirCubabingo({
     for (final mes in meses) {
       for (final turno in turnos) {
         final fijo = celdas['$dia-$mes-$turno'];
-        final color = fijo == null ? null : colorDe(fijo);
         // La clave va aunque no haya sorteo: esa casilla puede ser el
-        // objetivo de una búsqueda de patrones.
+        // objetivo de una búsqueda de patrones o llevar color a mano.
         final existe = DateTime(anio, mes, dia).day == dia;
+        final clave = existe ? '${anio * 10000 + mes * 100 + dia}|$turno' : null;
+        final manual = clave == null ? null : colorManual?.call(clave);
+        // El color manual manda por encima de cualquier regla.
+        final color = manual ?? (fijo == null ? null : colorDe(fijo));
         fila.add(
           CeldaTabla(
             texto: fijo ?? '',
             fondo: color,
-            clave: existe ? '${anio * 10000 + mes * 100 + dia}|$turno' : null,
+            clave: clave,
             colorTexto: color == null
                 ? null
                 : (ColorEngine.esClaro(color)
@@ -135,6 +139,7 @@ TablaExportable construirSensei({
   required List<int> meses,
   required List<Sorteo> sorteos,
   required Color? Function(String) colorDe,
+  Color? Function(String clave)? colorManual,
 }) {
   final turnos = kTurnosPorState[estado] ?? const <String>['M'];
 
@@ -222,14 +227,22 @@ TablaExportable construirSensei({
             enRango && delDia != null ? delDia[turnos[i]] : null;
         final claveDia = '${dia.year * 10000 + dia.month * 100 + dia.day}|'
             '${turnos[i]}';
+        final manual = enRango ? colorManual?.call(claveDia) : null;
         if (fijo == null) {
           fila.add(CeldaTabla(
             texto: primerDia ? '${dia.day}°' : '',
+            fondo: manual,
             clave: enRango ? claveDia : null,
+            colorTexto: manual == null
+                ? null
+                : (ColorEngine.esClaro(manual)
+                    ? const Color(0xFF111111)
+                    : const Color(0xFFFFFFFF)),
           ));
           continue;
         }
-        final color = colorDe(fijo);
+        // El color manual manda por encima de cualquier regla.
+        final color = manual ?? colorDe(fijo);
         fila.add(
           CeldaTabla(
             texto: primerDia ? '$fijo°' : fijo,

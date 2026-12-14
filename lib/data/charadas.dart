@@ -10,17 +10,26 @@ class Charadas {
   static Map<String, List<CadenaCharada>>? _cadena;
 
   /// La cadena de la charada que ya se cargó, si se cargó.
-  ///
-  /// El asesor la lee de acá: la carga se hace una vez al arrancar y no se
-  /// vuelve a tocar. Si todavía no está, el estudio sigue sin las palabras.
   static Map<String, List<CadenaCharada>>? get cache => _cadena;
 
-  /// Carga la cadena sin romper nada si falla. Se llama al arrancar la app.
+  /// La charada por número que ya se cargó: de cada número, sus palabras.
+  ///
+  /// Es la que se usa para leer la jugada: la primera palabra es la del
+  /// número y el resto se muestra aparte. Se carga una vez al arrancar.
+  static Map<String, List<String>>? get porNumero => _porNumero;
+
+  /// Carga la charada por número y la cadena sin romper nada si fallan. Se
+  /// llama al arrancar la app.
   static Future<void> cargar() async {
+    try {
+      await numeros();
+    } catch (_) {
+      // Sin charada el asesor estudia igual, solo que sin las palabras.
+    }
     try {
       await cadena();
     } catch (_) {
-      // Sin charada el asesor estudia igual, solo que sin las palabras.
+      // La cadena vieja puede faltar: el estudio no la usa.
     }
   }
 

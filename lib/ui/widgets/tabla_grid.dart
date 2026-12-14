@@ -230,13 +230,20 @@ class _TablaGridState extends State<TablaGrid> {
             ),
     );
 
-    if (!tocable || clave == null) return caja;
+    if (clave == null) return caja;
+    // En modo patrón se toca para elegir la casilla; fuera de él, mantenerla
+    // pulsada abre el menú de color. Las dos cosas pueden convivir.
+    final conToque = tocable;
+    final conLarga = widget.onCeldaLarga != null;
+    if (!conToque && !conLarga) return caja;
 
     return GestureDetector(
-      key: ValueKey<String>('patron-$clave'),
+      // En modo patrón la casilla se busca por su clave de patrón; fuera de
+      // él solo responde a la pulsación larga (el menú de color).
+      key: ValueKey<String>('${conToque ? 'patron' : 'color'}-$clave'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => widget.onCelda?.call(clave),
-      onLongPress: () => widget.onCeldaLarga?.call(clave),
+      onTap: conToque ? () => widget.onCelda?.call(clave) : null,
+      onLongPress: conLarga ? () => widget.onCeldaLarga?.call(clave) : null,
       child: Stack(
         children: <Widget>[
           caja,

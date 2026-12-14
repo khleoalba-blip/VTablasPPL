@@ -26,6 +26,8 @@ class AyudaPage extends StatelessWidget {
         const SizedBox(height: 10),
         _patrones(),
         const SizedBox(height: 10),
+        _colores(),
+        const SizedBox(height: 10),
         _asesor(),
         const SizedBox(height: 10),
         _alertas(),
@@ -557,11 +559,25 @@ class AyudaPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Mantener aspecto conserva la forma del dibujo en la rejilla: cada '
-            'casilla cae a la misma distancia en días y en la misma columna de '
-            'turno, y la casilla objetivo entra en la figura. Con sin turno o '
-            'global la figura se corre entera de columna, nunca se aplasta en '
-            'una sola: una L dibujada en Mañana y Tarde sigue siendo una L.',
+            'Mantener aspecto conserva la forma visual del dibujo dentro de la '
+            'rejilla. La rejilla es la ventana: cada fila es una semana de '
+            'siete días y la figura entera tiene que caber en ella, igual que '
+            'se dibujó. Si el ancla cae en un día que deja una casilla del otro '
+            'lado del borde, esa casilla salta de fila y la figura se deforma; '
+            'esas apariciones no cuentan. Con sin turno o global la figura se '
+            'corre entera de columna, nunca se aplasta en una sola: una L '
+            'dibujada en Mañana y Tarde sigue siendo una L. La casilla '
+            'objetivo entra en la figura.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'El entorno se toma como en el busca minas: las casillas vecinas '
+            'de cada casilla del dibujo (las de al lado y las de las esquinas), '
+            'con el borde de la semana como límite y sin repetir las que tocan '
+            'a dos casillas. En la rejilla por turnos esos números se pintan '
+            'en azul fuerte y son los que cuenta la tarjeta «Entorno del '
+            'dibujo».',
             style: TextStyle(fontSize: 12, height: 1.45),
           ),
           const SizedBox(height: 8),
@@ -588,6 +604,39 @@ class AyudaPage extends StatelessWidget {
     );
   }
 
+  Widget _colores() {
+    return _tarjeta(
+      titulo: 'Colores de la tabla',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'Las reglas de color pintan los fijos de toda la tabla. Se abren '
+            'con el botón de la paleta, arriba en la tabla; la ventana es una '
+            'hoja que se arrastra, igual que las notificaciones, y se refresca '
+            'sola al agregar o quitar una regla.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Fuera del modo patrón, mantén apretada una casilla de la tabla y '
+            'sale un menú de colores en círculos: el que toques pinta esa '
+            'casilla por encima de cualquier regla. El color manual se guarda '
+            'con la casilla y se quita desde el mismo menú («Quitar el color de '
+            'esta casilla»).',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Con el modo patrón encendido, mantener apretada una casilla la '
+            'marca como objetivo en vez de abrir el menú de color.',
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _asesor() {
     const fuentes = <String>[
       'Convergencia de los cinco métodos',
@@ -603,7 +652,8 @@ class AyudaPage extends StatelessWidget {
           'años y todo el historial',
       'El mismo mes y la misma semana (domingo a domingo) de los años '
           'anteriores',
-      'La charada del último fijo y los fijos que salieron detrás de él',
+      'Los fijos que salieron después del último, con la palabra de la '
+          'charada por número',
     ];
 
     return _tarjeta(
@@ -634,11 +684,12 @@ class AyudaPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'La charada se usa como se usa en la calle: «después del 5 monja '
-            'siempre tiran el 18 iglesia» es una transición contada sobre el '
-            'historial, y en la app aparece con sus veces y su porcentaje. La '
-            'cadena de palabras viene en los datos de la app (Historial → '
-            'Charada, por número y por palabra).',
+            'La charada se usa como se usa en la calle, pero con datos '
+            'reales: «después del 44 CUACARA CON CUACARA salió el 46 HUMO '
+            'BLANCO tres veces» es una transición contada sobre el historial. '
+            'La palabra de cada número sale de la charada por número; al lado '
+            'de cada número hay un botón para ver sus otras palabras. La '
+            'cadena de palabras de los extras no se usa.',
             style: TextStyle(fontSize: 11.5, height: 1.4),
           ),
           const SizedBox(height: 8),

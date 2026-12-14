@@ -5,9 +5,13 @@ import '../models/regla_color.dart';
 import '../state/app_state.dart';
 
 class ReglasPage extends StatefulWidget {
-  const ReglasPage({super.key, required this.state});
+  const ReglasPage({super.key, required this.state, this.scroll});
 
   final AppState state;
+
+  /// Controlador de la hoja que la contiene: se arrastra con la lista, igual
+  /// que el panel de notificaciones.
+  final ScrollController? scroll;
 
   @override
   State<ReglasPage> createState() => _ReglasPageState();
@@ -134,6 +138,7 @@ class _ReglasPageState extends State<ReglasPage> {
                   ),
                 )
               : ListView.separated(
+                  controller: widget.scroll,
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   itemCount: reglas.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
