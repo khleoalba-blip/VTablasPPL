@@ -97,3 +97,17 @@ jobs:
 
       - name: Compilar iOS sin firma
         run: flutter build ios --release --no-codesign
+
+      - name: Empaquetar IPA sin firma para SideStore
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          ditto -c -k --sequesterRsrc --keepParent Payload VTablasPPL-ios-unsigned.ipa
+
+      - name: Publicar artefacto IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: VTablasPPL-iOS-unsigned-${{ github.sha }}
+          path: VTablasPPL-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
