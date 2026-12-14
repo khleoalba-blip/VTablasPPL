@@ -25,7 +25,7 @@ La clave no debe enviarse al repositorio, a los desarrolladores, a telemetría n
 Usar el endpoint de inferencia compatible con chat completions de NVIDIA:
 `https://integrate.api.nvidia.com/v1/chat/completions`
 
-El catálogo y los identificadores de modelos se consultarán antes de implementar el selector. No se codificará un nombre de modelo supuesto ni se prometerá acceso a todos los modelos: la disponibilidad depende de la cuenta y del servicio.
+Catálogo oficial consultado el 14/12/2026. Modelos iniciales configurados: `nvidia/nemotron-3.5-bolt-e4b` (rápido) y `nvidia/nemotron-3.5-lightning-30b-a3b` (avanzado). NVIDIA publica ambos en su catálogo de Chat Completions. La disponibilidad efectiva y el acceso pueden variar por cuenta y endpoint; el selector no garantiza que todos los usuarios tengan acceso.
 
 ## Selección y rotación de modelos
 
@@ -79,4 +79,4 @@ El BYOK directo desde Flutter es la primera versión más sencilla y no requiere
 5. Probar prompts adversariales para comprobar que el modelo no inventa estadísticas.
 6. Documentar que el consumo y los límites pertenecen a la cuenta NVIDIA de cada usuario.
 
-**Estado:** decisión BYOK documentada; todavía no se ha implementado el formulario ni se han realizado llamadas a NVIDIA.
+## Estado de implementación (14/12/2026)\n\n- [x] Cliente HTTP para `POST /v1/chat/completions`, respuesta JSON sin streaming y timeout de 45 segundos.\n- [x] Almacenamiento de API Key y modelo con `flutter_secure_storage` (Android cifrado).\n- [x] Pantalla de configuración: guardar, probar conexión, seleccionar modelo y eliminar clave.\n- [x] Acceso desde Herramientas > Inteligencia artificial · NVIDIA.\n- [x] Mensajes diferenciados para 400, 401, 403, 404, 429 y 5xx; sin reintentos automáticos ni rotación para evadir cuotas.\n- [x] Android Auto Backup desactivado para evitar respaldar datos de almacenamiento cifrado.\n- [ ] Integrar la explicación del asesor con contexto estructurado y validación de salida.\n- [ ] Pruebas automatizadas y ejecución completa de CI/build APK.\n- [ ] Validación real con una API Key del usuario desde la pantalla; no se necesita compartirla.\n\n**Estado:** primera capa de conexión y configuración implementada en la rama beta; falta validar compilación/CI y conectar el asesor.
