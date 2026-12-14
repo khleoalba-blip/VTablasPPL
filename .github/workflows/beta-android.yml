@@ -1,4 +1,4 @@
-name: Beta Android (sin publicar)
+name: Beta multiplataforma (sin publicar)
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,8 +14,31 @@ permissions:
   contents: read
 
 jobs:
-  beta:
-    name: Validar y construir APK de prueba
+  validar:
+    name: Analizar y ejecutar pruebas Flutter
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Flutter estable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Analizar código
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Ejecutar pruebas
+        run: flutter test
+
+  android:
+    name: Construir APK Android
+    needs: validar
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
@@ -39,12 +62,6 @@ jobs:
 
       - name: Instalar dependencias
         run: flutter pub get
-
-      - name: Analizar código
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
-      - name: Ejecutar pruebas
-        run: flutter test
 
       - name: Generar iconos
         run: dart run flutter_launcher_icons
@@ -71,16 +88,17 @@ jobs:
       - name: Construir APK universal de prueba
         run: flutter build apk --release
 
-      - name: Publicar artefacto de prueba
+      - name: Publicar artefacto APK
         uses: actions/upload-artifact@v4
         with:
-          name: VTablasPPL-beta-${{ github.sha }}
+          name: VTablasPPL-Android-${{ github.sha }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
-  ios-compile:
-    name: Verificar compilación iOS sin firma
+  ios:
+    name: Construir IPA sin firma para SideStore
+    needs: validar
     runs-on: macos-latest
     steps:
       - name: Descargar código
@@ -98,7 +116,7 @@ jobs:
       - name: Compilar iOS sin firma
         run: flutter build ios --release --no-codesign
 
-      - name: Empaquetar IPA sin firma para SideStore
+      - name: Empaquetar IPA sin firma
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
@@ -107,7 +125,7 @@ jobs:
       - name: Publicar artefacto IPA
         uses: actions/upload-artifact@v4
         with:
-          name: VTablasPPL-iOS-unsigned-${{ github.sha }}
+          name: VTablasPPL-iOS-${{ github.sha }}
           path: VTablasPPL-ios-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
