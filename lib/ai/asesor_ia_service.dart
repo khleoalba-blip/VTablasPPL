@@ -137,11 +137,7 @@ REGLAS OBLIGATORIAS:
     ResultadoAsesorWalkForward? backtest,
   }) {
     Map<String, dynamic> serializarFijo(FijoAsesorado f) {
-      final familias = f.razones
-          .map((razon) => razon.split(' #').first)
-          .toSet()
-          .toList()
-        ..sort();
+      final familias = f.familias;
       return <String, dynamic>{
         'fijo': f.etiqueta,
         'puntaje': double.parse(f.puntaje.toStringAsFixed(4)),

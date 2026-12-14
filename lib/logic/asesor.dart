@@ -85,10 +85,19 @@ class FijoAsesorado {
   ///
   /// No cuenta dos veces una fuente que haya aportado por dos subvariantes
   /// (por ejemplo, decena atrasada y terminal atrasada).
-  int get fuentes => razones
-      .map((razon) => razon.split(' #').first)
-      .toSet()
-      .length;
+  /// Familias normalizadas: elimina índices de sublistas y notas descriptivas.
+  /// Así, "Dobles en general · atraso 12" y "Dobles en general #2"
+  /// representan una sola familia.
+  List<String> get familias {
+    final unicas = razones.map((razon) {
+      final sinIndice = razon.split(' #').first;
+      return sinIndice.split(' · ').first.trim();
+    }).where((familia) => familia.isNotEmpty).toSet().toList()
+      ..sort();
+    return unicas;
+  }
+
+  int get fuentes => familias.length;
 
   String get etiqueta => fijo.toString().padLeft(2, '0');
 }

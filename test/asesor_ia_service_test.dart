@@ -16,6 +16,8 @@ void main() {
               'Frecuencia #1',
               'Frecuencia #2',
               'Atraso #1',
+              'Dobles en general · atraso 12',
+              'Dobles en general #2',
             ],
           ),
         ],
@@ -40,8 +42,8 @@ void main() {
       expect(contexto['turno'], 'M');
       expect(primero['fijo'], '07');
       expect(primero['puntaje'], 4.25);
-      expect(primero['familias'], <String>['Atraso', 'Frecuencia']);
-      expect(primero['razones'], hasLength(3));
+      expect(primero['familias'], <String>['Atraso', 'Dobles en general', 'Frecuencia']);
+      expect(primero['razones'], hasLength(5));
       expect(contexto['fijos_del_corte'], hasLength(1));
       expect(
         (contexto['fijos_del_corte'] as List<dynamic>).single['fijo'],
