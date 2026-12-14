@@ -142,6 +142,7 @@ class _IaSettingsPageState extends State<IaSettingsPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   value: _modelo,
                   decoration: const InputDecoration(
                     labelText: 'Modelo de IA',
