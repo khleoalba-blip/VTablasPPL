@@ -9,21 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/data/parser_sorteos.dart';
 import 'package:vtablasppl/logic/backtest_asesor.dart';
 
-Map<String, List<({int fijo, String palabra})>> _cargarCharada() {
+Map<String, List<String>> _cargarCharada() {
   final raw = jsonDecode(
-    File('assets/data/cadena_charada.json').readAsStringSync(),
+    File('assets/data/charada.json').readAsStringSync(),
   ) as Map<String, dynamic>;
-  final salida = <String, List<({int fijo, String palabra})>>{};
-  raw.forEach((clave, valor) {
-    if (valor is! List) return;
-    salida[clave] = <({int fijo, String palabra})>[
-      for (final item in valor)
-        if (item is Map)
-          if (int.tryParse("${item['number'] ?? ''}") case final fijo?)
-            (fijo: fijo, palabra: "${item['word'] ?? ''}"),
-    ];
-  });
-  return salida;
+  return <String, List<String>>{
+    for (final entry in raw.entries)
+      if (entry.value is List)
+        entry.key: (entry.value as List).whereType<String>().toList(),
+  };
 }
 
 void main() {
