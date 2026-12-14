@@ -88,11 +88,14 @@ jobs:
       - name: Construir APK universal de prueba
         run: flutter build apk --release
 
-      - name: Publicar artefacto APK
+      - name: Publicar artefacto APK (opcional)
+        # La cuota de Actions es independiente de GitHub Releases.
+        # Si se agota, la compilación sigue siendo válida y el job no falla
+        # solo por no poder guardar este artefacto temporal.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: VTablasPPL-Android-${{ github.sha }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
-
+          retention-days: 2
