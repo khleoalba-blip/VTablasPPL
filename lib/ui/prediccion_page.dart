@@ -974,7 +974,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Fijos con más coincidencias',
+              'Fijos incluidos en el corte (${asesor.recomendados.length})',
               style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 6),
@@ -982,7 +982,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
               spacing: 6,
               runSpacing: 6,
               children: <Widget>[
-                for (final f in asesor.top)
+                for (final f in asesor.recomendados)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
