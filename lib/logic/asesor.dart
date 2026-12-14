@@ -284,6 +284,7 @@ JugadaAsesorada asesorar({
   final puntos = <int, double>{};
   final razones = <int, List<String>>{};
   final usadas = <String>[];
+  final familiasUsadas = <String>{};
 
   void aportar(List<int> lista, FuenteAsesor fuente, {String? nota}) {
     final limpia = <int>[];
@@ -292,6 +293,7 @@ JugadaAsesorada asesorar({
       if (!limpia.contains(fijo)) limpia.add(fijo);
     }
     if (limpia.isEmpty) return;
+    familiasUsadas.add(fuente.nombre);
     usadas.add(nota == null ? fuente.nombre : '${fuente.nombre} · $nota');
     final tope = limpia.length > 10 ? 10 : limpia.length;
     for (var i = 0; i < tope; i++) {
@@ -533,6 +535,7 @@ JugadaAsesorada asesorar({
       0.35,
       'Dobles en general · atraso ${general.atraso}',
     );
+    familiasUsadas.add('Dobles en general');
     usadas.add('Dobles en general · atraso ${general.atraso}');
   }
 
@@ -631,7 +634,7 @@ JugadaAsesorada asesorar({
   return JugadaAsesorada(
     ranking: ranking,
     // Una familia puede aportar varias sublistas; se cuenta una sola vez.
-    fuentes: usadas.map((detalle) => detalle.split(' · ').first).toSet().length,
+    fuentes: familiasUsadas.length,
     detalleFuentes: usadas,
     periodo: '${registros.first.date} a ${registros.last.date}',
     totalSorteos: registros.length,
