@@ -24,7 +24,8 @@ android {
 
     defaultConfig {
         applicationId = "com.khleoalba.vtablasppl"
-        minSdk = flutter.minSdkVersion
+        // flutter_secure_storage 10.x requiere Android API 23 o superior.
+        minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
