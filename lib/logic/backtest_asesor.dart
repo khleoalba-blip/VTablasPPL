@@ -140,7 +140,9 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
 
     for (var i = inicio; i < registros.length; i++) {
       final objetivo = registros[i];
-      final historial = base.where((s) => s.orden < objetivo.orden).toList();
+      final finGlobal = _limiteAntesDe(base, objetivo.orden);
+      final finSerie = _limiteAntesDe(registros, objetivo.orden);
+      final historial = base.take(finGlobal).toList(growable: false);
       final asesor = asesorar(
         datos: historial,
         estado: muestra.estado,
@@ -148,6 +150,7 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
         secuencia1: secuencia1,
         colorDe: colorDe,
         charada: charada,
+        registrosSerie: registros.take(finSerie).toList(growable: false),
       );
 
       final real = objetivo.fijos.isEmpty
@@ -207,4 +210,20 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
         ),
     ],
   );
+}
+
+
+/// Primer índice cuyo sorteo pertenece al día objetivo o a uno posterior.
+int _limiteAntesDe(List<Sorteo> ordenados, int orden) {
+  var bajo = 0;
+  var alto = ordenados.length;
+  while (bajo < alto) {
+    final medio = bajo + ((alto - bajo) >> 1);
+    if (ordenados[medio].orden < orden) {
+      bajo = medio + 1;
+    } else {
+      alto = medio;
+    }
+  }
+  return bajo;
 }
