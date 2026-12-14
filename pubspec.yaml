@@ -23,11 +23,9 @@ dev_dependencies:
 
 # 2.3.x usa JNI y obliga a descargar el NDK en cada compilación (en GitHub
 # Actions esa descarga ya falló por un zip corrupto). La 2.2.23 usa canales de
-# plataforma y compila sin NDK. En iOS se fija la última versión sin
-# objective_c, que también agrega build hooks nativos.
+# plataforma y compila sin NDK.
 dependency_overrides:
   path_provider_android: 2.2.23
-  path_provider_foundation: 2.5.1
 
 flutter:
   uses-material-design: true
@@ -49,7 +47,5 @@ flutter:
 
 flutter_launcher_icons:
   android: true
-  ios: true
   image_path: "assets/icon/icono_app.png"
   min_sdk_android: 21
-  remove_alpha_ios: true
