@@ -1,7 +1,7 @@
 ﻿name: vtablasppl
 description: "VTablasPPL - tablas estadísticas de lotería (Pick 3, Cash 3, Numbers)."
 publish_to: 'none'
-version: 1.18.0+35
+version: 1.19.0-beta.1+36
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
