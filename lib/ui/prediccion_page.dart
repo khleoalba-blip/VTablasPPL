@@ -48,25 +48,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
   JugadaAsesorada _asesor = JugadaAsesorada.vacia;
   String _firmaAsesor = '';
 
-  /// Cadena de la charada por número, armada una vez a partir de la que
-  /// cargó la app: es la que usa el bolitero para leer la jugada en palabras.
-  Map<String, List<({int fijo, String palabra})>>? _charadaCache;
-
-  Map<String, List<({int fijo, String palabra})>>? get _charada {
-    final cadena = Charadas.cache;
-    if (cadena == null) return null;
-    final cache = _charadaCache;
-    if (cache != null) return cache;
-    final mapa = <String, List<({int fijo, String palabra})>>{};
-    cadena.forEach((clave, eslabones) {
-      mapa[clave] = <({int fijo, String palabra})>[
-        for (final eslabon in eslabones)
-          if (int.tryParse(eslabon.numero) case final fijo?)
-            (fijo: fijo, palabra: eslabon.palabra),
-      ];
-    });
-    return _charadaCache = mapa;
-  }
+  /// Charada por número: la primera palabra representa al número.
+  Map<String, List<String>>? get _charada => Charadas.porNumero;
 
   EficienciaViva _viva = EficienciaViva.vacia;
   bool _midiendo = false;
@@ -1067,61 +1050,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
-  /// La charada con la que el bolitero lee la jugada: qué representa el
-  /// último fijo y qué salió después de él, con la palabra de cada número.
-  Widget _charadaDelUltimo(JugadaAsesorada asesor) {
-    final transicion = asesor.transicion;
-    final palabra = asesor.ultimoPalabra;
-    final sucesores = transicion?.sucesores ?? const <Sucesor>[];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Después del ${asesor.ultimoFijo}'
-            '${palabra == null || palabra.isEmpty ? '' : ' $palabra'}',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-            ),
-          ),
-          if (sucesores.isEmpty)
-            const Text(
-              'Todavía no hay repeticiones suficientes de ese fijo para medir '
-              'qué sale detrás.',
-              style: TextStyle(fontSize: 10, height: 1.35, color: Color(0xFF64748B)),
-            )
-          else ...<Widget>[
-            const SizedBox(height: 3),
-            Text(
-              'De ${transicion!.total} veces que salió, lo que más se repitió '
-              'detrás: ${<String>[for (final s in sucesores) '${s.etiqueta} (${s.veces}×)'].join(' · ')}.',
-              style: const TextStyle(
-                fontSize: 10,
-                height: 1.4,
-                color: Color(0xFF334155),
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'Es una transición contada, no una regla: sirve para leer la '
-              'jugada como se lee en la calle, no para creer que se repite.',
-              style: TextStyle(fontSize: 9.5, height: 1.35, color: Color(0xFF94A3B8)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  /// Muestra la charada por número y las transiciones medidas en el historial.
+  Widget _charadaDelUltimo(JugadaAsesorada asesor) =>
+      _TarjetaCharada(asesor: asesor, palabras: Charadas.porNumero);
 
   /// La jugada concreta que deja el asesor: los fijos que entran, cuánto va
   /// en cada uno y cuántos de ellos tienen tres familias o más.
@@ -2061,6 +1992,191 @@ class _PrediccionPageState extends State<PrediccionPage> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFF64748B)),
         ),
+      ),
+    );
+  }
+}
+
+/// La charada del último fijo, con datos reales: cada sucesor con su número,
+/// su palabra de la charada por número y un botón para ver las otras palabras
+/// de ese número. Se usa la charada por número, no la cadena de los extras.
+class _TarjetaCharada extends StatefulWidget {
+  const _TarjetaCharada({required this.asesor, this.palabras});
+
+  final JugadaAsesorada asesor;
+
+  /// Charada por número: de cada número, todas sus palabras.
+  final Map<String, List<String>>? palabras;
+
+  @override
+  State<_TarjetaCharada> createState() => _TarjetaCharadaState();
+}
+
+class _TarjetaCharadaState extends State<_TarjetaCharada> {
+  /// Números con las otras palabras desplegadas.
+  final Set<String> _abiertos = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final asesor = widget.asesor;
+    final transicion = asesor.transicion;
+    final palabra = asesor.ultimoPalabra;
+    final sucesores = transicion?.sucesores ?? const <Sucesor>[];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Después del ${asesor.ultimoFijo}'
+            '${palabra == null || palabra.isEmpty ? '' : ' $palabra'}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          if (sucesores.isEmpty)
+            const Text(
+              'Todavía no hay repeticiones suficientes de ese fijo para medir '
+              'qué sale detrás.',
+              style: TextStyle(fontSize: 10, height: 1.35, color: Color(0xFF64748B)),
+            )
+          else ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              'De ${transicion!.total} veces que salió, lo que se repitió '
+              'detrás:',
+              style: const TextStyle(
+                fontSize: 10,
+                height: 1.4,
+                color: Color(0xFF334155),
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (final sucesor in sucesores) _fila(sucesor),
+            const SizedBox(height: 3),
+            const Text(
+              'Es una transición contada, no una regla: sirve para leer la '
+              'jugada como se lee en la calle, no para creer que se repite.',
+              style: TextStyle(fontSize: 9.5, height: 1.35, color: Color(0xFF94A3B8)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Una fila: el número, su palabra, las veces y el botón de las otras
+  /// palabras.
+  Widget _fila(Sucesor sucesor) {
+    final numero = sucesor.etiqueta;
+    final todas = widget.palabras?[numero] ?? const <String>[];
+    final palabra = todas.isEmpty ? '' : todas.first;
+    final otras = todas.length > 1 ? todas.sublist(1) : const <String>[];
+    final abierto = _abiertos.contains(numero);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 28,
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Text(
+                  numero,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1D4ED8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  palabra.isEmpty ? '—' : palabra,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${sucesor.veces}×',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              if (otras.isNotEmpty)
+                InkWell(
+                  key: ValueKey<String>('otras-palabras-$numero'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(() {
+                    if (!_abiertos.remove(numero)) _abiertos.add(numero);
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      abierto ? Icons.expand_less : Icons.expand_more,
+                      size: 16,
+                      color: const Color(0xFF0E63C4),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (abierto)
+            Padding(
+              padding: const EdgeInsets.only(left: 34, top: 2, bottom: 2),
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: <Widget>[
+                  for (final otra in otras)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Text(
+                        otra,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
