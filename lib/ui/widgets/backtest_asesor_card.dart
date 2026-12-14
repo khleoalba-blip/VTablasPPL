@@ -22,15 +22,17 @@ class BacktestAsesorCard extends StatefulWidget {
 }
 
 class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
-  static const _estados = <String>['FL', 'GA', 'NY'];
-  static const _turnos = <String, List<String>>{
-    'FL': <String>['M', 'E'],
-    'GA': <String>['M', 'E', 'N'],
-    'NY': <String>['M', 'E'],
-  };
+  static const _catalogo = <SerieAsesorBacktest>[
+    SerieAsesorBacktest(estado: 'FL', turno: 'M'),
+    SerieAsesorBacktest(estado: 'FL', turno: 'E'),
+    SerieAsesorBacktest(estado: 'GA', turno: 'M'),
+    SerieAsesorBacktest(estado: 'GA', turno: 'E'),
+    SerieAsesorBacktest(estado: 'GA', turno: 'N'),
+    SerieAsesorBacktest(estado: 'NY', turno: 'M'),
+    SerieAsesorBacktest(estado: 'NY', turno: 'E'),
+  ];
 
-  String _estado = 'FL';
-  String _turno = 'M';
+  final Set<String> _seriesSeleccionadas = <String>{};
   int _cantidadCortes = 20;
   bool _ocupado = false;
   bool _interpretando = false;
@@ -40,12 +42,48 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
   late final NvidiaClient _client = NvidiaClient(config: _config);
   ResultadoAsesorWalkForward? _resultado;
 
-  int get _disponibles => widget.state.datos
-      .where((s) => s.state == _estado && s.draw == _turno)
+  static String _claveSerie(SerieAsesorBacktest serie) =>
+      '${serie.estado}_${serie.turno}';
+
+  int _cantidadDe(SerieAsesorBacktest serie) => widget.state.datos
+      .where((s) => s.state == serie.estado && s.draw == serie.turno)
       .length;
 
+  List<SerieAsesorBacktest> get _seriesElegibles => _catalogo
+      .where((serie) => _cantidadDe(serie) > 300)
+      .toList(growable: false);
+
+  List<SerieAsesorBacktest> get _seriesActivas => _seriesElegibles
+      .where((serie) => _seriesSeleccionadas.contains(_claveSerie(serie)))
+      .toList(growable: false);
+
+  int get _disponibles =>
+      _seriesActivas.fold(0, (total, serie) => total + _cantidadDe(serie));
+
+  @override
+  void initState() {
+    super.initState();
+    _seriesSeleccionadas.addAll(
+      _seriesElegibles.map(_claveSerie),
+    );
+  }
+
+  void _alternarSerie(SerieAsesorBacktest serie, bool seleccionada) {
+    setState(() {
+      final clave = _claveSerie(serie);
+      if (seleccionada) {
+        _seriesSeleccionadas.add(clave);
+      } else {
+        _seriesSeleccionadas.remove(clave);
+      }
+      _resultado = null;
+      _explicacion = null;
+      _error = null;
+    });
+  }
+
   Future<void> _ejecutar() async {
-    if (_ocupado || _disponibles <= 300) return;
+    if (_ocupado || _seriesActivas.isEmpty) return;
     setState(() {
       _ocupado = true;
       _error = null;
@@ -65,19 +103,17 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
       await Charadas.cargar();
       final charada = Charadas.porNumero;
 
-      final estado = _estado;
-      final turno = _turno;
-      final cortes = _cantidadCortes;
+      final series = _seriesActivas
+          .map((serie) => SerieAsesorBacktest(
+                estado: serie.estado,
+                turno: serie.turno,
+                cortes: _cantidadCortes,
+              ))
+          .toList(growable: false);
       final resultado = await Isolate.run<ResultadoAsesorWalkForward>(
         () => medirAsesorWalkForward(
           datos: datos,
-          series: <SerieAsesorBacktest>[
-            SerieAsesorBacktest(
-              estado: estado,
-              turno: turno,
-              cortes: cortes,
-            ),
-          ],
+          series: series,
           secuencia1: secuencia1,
           colorDe: (fijo) {
             final valor = colores[fijo];
@@ -118,8 +154,8 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
       }
       final respuesta = await AsesorIaService(_client).explicarBacktest(
         backtest: resultado,
-        estado: _estado,
-        turno: _turno,
+        estado: _seriesActivas.map((s) => s.estado).toSet().join('/'),
+        turno: _seriesActivas.map((s) => s.turno).toSet().join('/'),
       );
       if (!mounted) return;
       setState(() => _explicacion = respuesta);
@@ -134,9 +170,7 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
   @override
   Widget build(BuildContext context) {
     final cantidad = _disponibles;
-    final serie = _resultado?.series.isNotEmpty == true
-        ? _resultado!.series.first
-        : null;
+    final resultado = _resultado;
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -167,60 +201,26 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
+            const Text(
+              'Series para comparar',
+              style: TextStyle(fontSize: 11, color: Color(0xFF475569)),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: <Widget>[
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _estado,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Lotería',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: <DropdownMenuItem<String>>[
-                      for (final estado in _estados)
-                        DropdownMenuItem(value: estado, child: Text(estado)),
-                    ],
-                    onChanged: _ocupado
+                for (final serie in _catalogo)
+                  FilterChip(
+                    label: Text('${serie.estado} ${serie.turno}'),
+                    selected: _seriesSeleccionadas.contains(_claveSerie(serie)),
+                    onSelected: _ocupado || _interpretando || _cantidadDe(serie) <= 300
                         ? null
-                        : (valor) {
-                            if (valor == null) return;
-                            setState(() {
-                              _estado = valor;
-                              if (!_turnos[valor]!.contains(_turno)) {
-                                _turno = _turnos[valor]!.first;
-                              }
-                              _resultado = null;
-                            });
-                          },
+                        : (valor) => _alternarSerie(serie, valor),
+                    avatar: _cantidadDe(serie) <= 300
+                        ? const Icon(Icons.lock_outline, size: 14)
+                        : null,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _turno,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Turno',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: <DropdownMenuItem<String>>[
-                      for (final turno in _turnos[_estado]!)
-                        DropdownMenuItem(value: turno, child: Text(turno)),
-                    ],
-                    onChanged: _ocupado
-                        ? null
-                        : (valor) {
-                            if (valor == null) return;
-                            setState(() {
-                              _turno = valor;
-                              _resultado = null;
-                            });
-                          },
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -240,7 +240,7 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
                     DropdownMenuItem(value: 40, child: Text('40')),
                     DropdownMenuItem(value: 80, child: Text('80')),
                   ],
-                  onChanged: _ocupado
+                  onChanged: _ocupado || _interpretando
                       ? null
                       : (valor) {
                           if (valor != null) {
@@ -254,15 +254,15 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
               ],
             ),
             Text(
-              '${cantidad} sorteos disponibles · se requieren más de 300 '
-              'para iniciar el entrenamiento.',
+              '${_seriesActivas.length} series seleccionadas · $cantidad sorteos '
+              'disponibles en conjunto (más de 300 por serie).',
               style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
-                onPressed: _ocupado || cantidad <= 300 ? null : _ejecutar,
+                onPressed: _ocupado || _seriesActivas.isEmpty ? null : _ejecutar,
                 icon: _ocupado
                     ? const SizedBox(
                         width: 16,
@@ -282,22 +282,44 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
                 style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C)),
               ),
             ],
-            if (serie != null) ...<Widget>[
+            if (resultado != null && resultado.cortes > 0) ...<Widget>[
               const Divider(height: 20),
               Text(
-                '${serie.estado} ${serie.turno} · ${serie.desde} a ${serie.hasta}',
+                'Resultado conjunto · ${resultado.series.length} series',
                 style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFF0F172A),
                 ),
               ),
               Text(
-                '${serie.cortes} cortes evaluados · ${serie.omitidos} omitidos',
+                '${resultado.cortes} cortes evaluados · ${resultado.omitidos} omitidos',
                 style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 8),
-              for (final medida in serie.metricas) _filaMedida(medida),
+              for (final medida in resultado.metricas) _filaMedida(medida),
+              const SizedBox(height: 12),
+              const Text(
+                'Desglose por lotería y turno',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              for (final serie in resultado.series) ...<Widget>[
+                Text(
+                  '${serie.estado} ${serie.turno} · ${serie.desde} a ${serie.hasta}',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  '${serie.cortes} cortes evaluados · ${serie.omitidos} omitidos',
+                  style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                ),
+                for (final medida in serie.metricas) _filaMedida(medida),
+                const Divider(height: 12),
+              ],
               const SizedBox(height: 8),
               const Text(
                 'IC95 % de Wilson descriptivo. Los cortes temporales pueden '

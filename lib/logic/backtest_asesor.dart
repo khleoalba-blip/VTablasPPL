@@ -118,9 +118,13 @@ ResultadoAsesorWalkForward medirAsesorWalkForward({
   final aciertosTotales = <int, int>{for (final k in ks) k: 0};
   var cortesTotales = 0;
   var omitidosTotales = 0;
+  final seriesProcesadas = <String>{};
 
   for (final muestra in series) {
     if (muestra.cortes <= 0) continue;
+    // Evita ponderar dos veces una misma lotería/turno si la configuración
+    // de la evaluación contiene accidentalmente una serie duplicada.
+    if (!seriesProcesadas.add('${muestra.estado}_${muestra.turno}')) continue;
     final registros = base
         .where((s) => s.state == muestra.estado && s.draw == muestra.turno)
         .toList()

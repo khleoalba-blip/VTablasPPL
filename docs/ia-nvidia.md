@@ -79,7 +79,21 @@ El BYOK directo desde Flutter es la primera versión más sencilla y no requiere
 5. Probar prompts adversariales para comprobar que el modelo no inventa estadísticas.
 6. Documentar que el consumo y los límites pertenecen a la cuenta NVIDIA de cada usuario.
 
-## Estado de implementación (14/12/2026)\n\n- [x] Cliente HTTP para `POST /v1/chat/completions`, respuesta JSON sin streaming y timeout de 45 segundos.\n- [x] Almacenamiento de API Key y modelo con `flutter_secure_storage` (Android cifrado).\n- [x] Pantalla de configuración: guardar, probar conexión, seleccionar modelo y eliminar clave.\n- [x] Acceso desde Herramientas > Inteligencia artificial · NVIDIA.\n- [x] Mensajes diferenciados para 400, 401, 403, 404, 429 y 5xx; sin reintentos automáticos ni rotación para evadir cuotas.\n- [x] Android Auto Backup desactivado para evitar respaldar datos de almacenamiento cifrado.\n- [ ] Integrar la explicación del asesor con contexto estructurado y validación de salida.\n- [ ] Pruebas automatizadas y ejecución completa de CI/build APK.\n- [ ] Validación real con una API Key del usuario desde la pantalla; no se necesita compartirla.\n\n**Estado:** primera capa de conexión y configuración implementada en la rama beta; falta validar compilación/CI y conectar el asesor.
+## Estado de implementación (14/12/2026)
+
+- [x] Cliente HTTP para `POST /v1/chat/completions`, respuesta JSON sin streaming y timeout de 45 segundos.
+- [x] Almacenamiento de API Key y modelo con `flutter_secure_storage` (Android cifrado).
+- [x] Pantalla de configuración: guardar, probar conexión, seleccionar modelo y eliminar clave.
+- [x] Acceso desde Herramientas > Inteligencia artificial · NVIDIA.
+- [x] Mensajes diferenciados para 400, 401, 403, 404, 429 y 5xx; sin reintentos automáticos ni rotación para evadir cuotas.
+- [x] Android Auto Backup desactivado para evitar respaldar datos de almacenamiento cifrado.
+- [x] Explicación del asesor con contexto estructurado y aportes tipados por familia.
+- [x] Interpretación NVIDIA del backtest walk-forward, por serie y en agregado.
+- [x] Análisis estático, pruebas automatizadas y build/publicación beta Android.
+- [ ] Probar conexión real desde el dispositivo con la API Key propia del usuario; la clave no debe compartirse ni subirse al repositorio.
+- [ ] Medir el backtest conjunto con el historial actualizado y conservar el informe descriptivo; no se exige superar el azar.
+
+**Estado:** integración de NVIDIA, asesor explicativo y evaluación conjunta implementada en la rama beta. La comprobación de credenciales es local al dispositivo del usuario.
 
 
 ## Interpretación del backtest

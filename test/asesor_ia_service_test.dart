@@ -54,6 +54,68 @@ void main() {
       expect(contexto['advertencia'], contains('no son probabilidades'));
     });
 
+    test('serializa aportes de familias como datos estructurados', () {
+      const asesor = JugadaAsesorada(
+        ranking: <FijoAsesorado>[
+          FijoAsesorado(
+            fijo: 23,
+            puntaje: 2.5,
+            razones: <String>['Frecuencia #1'],
+            aportes: <AporteAsesorado>[
+              AporteAsesorado(
+                familiaId: 'frecuencia',
+                familia: 'Frecuencia',
+                descripcion: 'Los más salidos del turno',
+                peso: 1.5,
+                puntuacion: 1.5,
+                posicion: 1,
+              ),
+              AporteAsesorado(
+                familiaId: 'atraso',
+                familia: 'Atraso',
+                descripcion: 'Mayor atraso medido',
+                peso: 1,
+                puntuacion: 1,
+                posicion: 2,
+              ),
+            ],
+          ),
+        ],
+        fuentes: 2,
+        periodo: '2024–2026',
+        totalSorteos: 800,
+        decena: 2,
+        terminal: 3,
+        cuadrante: 1,
+      );
+      final contexto = AsesorIaService.construirContexto(
+        asesor: asesor,
+        estado: 'FL',
+        turno: 'M',
+      );
+      final fijo = (contexto['ranking_top_10'] as List).single;
+      expect(fijo['familias'], <String>['atraso', 'frecuencia']);
+      expect(fijo['aportes'], hasLength(2));
+      expect(fijo['aportes'][0]['familia_id'], 'frecuencia');
+      expect(fijo['aportes'][0]['puntuacion'], 1.5);
+      expect(fijo['aportes'][1]['descripcion'], 'Mayor atraso medido');
+    });
+
+    test('acepta etiquetas de estructura sin autorizar métricas nuevas', () {
+      final respuesta = AsesorIaService.validarRespuestaNumerica(
+        'El Top 10 es una lista de candidatos. El IC95 es descriptivo.',
+        <String, dynamic>{'cortes': 40},
+      );
+      expect(respuesta, contains('Top 10'));
+      expect(
+        () => AsesorIaService.validarRespuestaNumerica(
+          'El Top 10 alcanzó 95% de confianza.',
+          <String, dynamic>{'cortes': 40},
+        ),
+        throwsA(isA<NvidiaApiException>()),
+      );
+    });
+
     test('acepta cifras respaldadas por el contexto', () {
       final respuesta = AsesorIaService.validarRespuestaNumerica(
         'El Top 1 obtuvo 4 aciertos en 400 cortes, con una tasa de 1%.',

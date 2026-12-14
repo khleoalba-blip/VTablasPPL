@@ -44,6 +44,18 @@ void main() {
     expect(resultado.omitidos, greaterThanOrEqualTo(0));
     expect(resultado.series.every((s) => s.cortes + s.omitidos == s.solicitados), isTrue);
     expect(resultado.metricas.map((m) => m.k), <int>[1, 3, 5, 10]);
+    expect(
+      resultado.series.map((s) => '${s.estado}_${s.turno}').toSet(),
+      containsAll(<String>['FL_M', 'FL_E', 'GA_M', 'NY_E']),
+    );
+    expect(
+      resultado.cortes,
+      resultado.series.fold<int>(0, (total, serie) => total + serie.cortes),
+    );
+    expect(
+      resultado.metricas.every((m) => m.cortes == resultado.cortes),
+      isTrue,
+    );
 
     // ignore: avoid_print
     print('\n===== ASESOR WALK-FORWARD (${resultado.cortes} cortes) =====');

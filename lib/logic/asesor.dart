@@ -66,12 +66,33 @@ class FuenteAsesor {
   ];
 }
 
+/// Un aporte tipado del motor a un fijo. La familia no se deduce del texto:
+/// se conserva como dato estructurado para UI, backtest e interpretación IA.
+class AporteAsesorado {
+  const AporteAsesorado({
+    required this.familiaId,
+    required this.familia,
+    required this.descripcion,
+    required this.peso,
+    required this.puntuacion,
+    this.posicion,
+  });
+
+  final String familiaId;
+  final String familia;
+  final String descripcion;
+  final double peso;
+  final double puntuacion;
+  final int? posicion;
+}
+
 /// Un fijo con su puntaje y las razones que lo sostienen.
 class FijoAsesorado {
   const FijoAsesorado({
     required this.fijo,
     required this.puntaje,
     required this.razones,
+    this.aportes = const <AporteAsesorado>[],
   });
 
   final int fijo;
@@ -79,6 +100,9 @@ class FijoAsesorado {
 
   /// Una línea por aporte; una misma familia puede aportar más de una vez.
   final List<String> razones;
+
+  /// Evidencia tipada; conserva familia, detalle, posición y contribución.
+  final List<AporteAsesorado> aportes;
 
   /// Familias de fuentes distintas que respaldan el fijo.
   ///
@@ -88,6 +112,10 @@ class FijoAsesorado {
   /// Así, "Dobles en general · atraso 12" y "Dobles en general #2"
   /// representan una sola familia.
   List<String> get familias {
+    if (aportes.isNotEmpty) {
+      return aportes.map((aporte) => aporte.familiaId).toSet().toList()..sort();
+    }
+    // Compatibilidad con resultados construidos por versiones anteriores.
     final unicas = razones.map((razon) {
       final sinIndice = razon.split(' #').first;
       return sinIndice.split(' · ').first.trim();
@@ -293,6 +321,7 @@ JugadaAsesorada asesorar({
 
   final puntos = <int, double>{};
   final razones = <int, List<String>>{};
+  final aportes = <int, List<AporteAsesorado>>{};
   final usadas = <String>[];
   final familiasUsadas = <String>{};
 
@@ -308,8 +337,19 @@ JugadaAsesorada asesorar({
     final tope = limpia.length > 10 ? 10 : limpia.length;
     for (var i = 0; i < tope; i++) {
       final fijo = limpia[i];
-      puntos[fijo] = (puntos[fijo] ?? 0) + fuente.peso * (tope - i) / tope;
+      final contribucion = fuente.peso * (tope - i) / tope;
+      puntos[fijo] = (puntos[fijo] ?? 0) + contribucion;
       (razones[fijo] ??= <String>[]).add('${fuente.nombre} #${i + 1}');
+      (aportes[fijo] ??= <AporteAsesorado>[]).add(
+        AporteAsesorado(
+          familiaId: fuente.nombre,
+          familia: fuente.nombre,
+          descripcion: nota ?? fuente.detalle,
+          peso: fuente.peso,
+          puntuacion: contribucion,
+          posicion: i + 1,
+        ),
+      );
     }
   }
 
@@ -321,6 +361,15 @@ JugadaAsesorada asesorar({
       if (fijo < 0 || fijo > 99) continue;
       puntos[fijo] = (puntos[fijo] ?? 0) + peso;
       (razones[fijo] ??= <String>[]).add(razon);
+      (aportes[fijo] ??= <AporteAsesorado>[]).add(
+        AporteAsesorado(
+          familiaId: 'dobles_general',
+          familia: 'Dobles en general',
+          descripcion: razon,
+          peso: peso,
+          puntuacion: peso,
+        ),
+      );
     }
   }
 
@@ -624,6 +673,7 @@ JugadaAsesorada asesorar({
         fijo: f,
         puntaje: puntos[f] ?? 0,
         razones: razones[f] ?? const <String>[],
+        aportes: aportes[f] ?? const <AporteAsesorado>[],
       ),
   ]..sort((a, b) {
       final porFuentes = b.fuentes.compareTo(a.fuentes);

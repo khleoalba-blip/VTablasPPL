@@ -218,6 +218,14 @@ REGLAS OBLIGATORIAS:
         'fijo': f.etiqueta,
         'puntaje': double.parse(f.puntaje.toStringAsFixed(4)),
         'familias': familias,
+        'aportes': f.aportes.map((aporte) => <String, dynamic>{
+          'familia_id': aporte.familiaId,
+          'familia': aporte.familia,
+          'descripcion': aporte.descripcion,
+          'peso': double.parse(aporte.peso.toStringAsFixed(4)),
+          'puntuacion': double.parse(aporte.puntuacion.toStringAsFixed(4)),
+          if (aporte.posicion != null) 'posicion': aporte.posicion,
+        }).toList(),
         'razones': f.razones,
       };
     }
@@ -233,6 +241,17 @@ REGLAS OBLIGATORIAS:
       'sorteos_estudiados': asesor.totalSorteos,
       'familias_activas': asesor.fuentes,
       'familias_que_aportaron': asesor.detalleFuentes,
+      'catalogo_familias_activas': FuenteAsesor.todas
+          .where((fuente) => asesor.detalleFuentes.any((detalle) =>
+              detalle == fuente.nombre ||
+              detalle.startsWith('${fuente.nombre} ·')))
+          .map((fuente) => <String, dynamic>{
+                'familia_id': fuente.nombre,
+                'nombre': fuente.nombre,
+                'descripcion': fuente.detalle,
+                'peso_base': fuente.peso,
+              })
+          .toList(),
       'consenso_primer_fijo': asesor.consenso,
       'corte_fijos': asesor.corte,
       'cuadrante_ventana': asesor.cuadranteVentana,
