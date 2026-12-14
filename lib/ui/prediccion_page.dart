@@ -929,7 +929,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             'los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo '
             'el historial), el mismo mes y la misma semana de años anteriores, '
             'y la charada del último fijo con sus sucesores medidos. Después '
-            'cuenta cuántas fuentes coinciden en cada fijo.',
+            'agrupa los aportes por familias de señales. No son fuentes estadísticamente independientes ni probabilidades de acierto.',
             style: TextStyle(fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 10),
@@ -942,8 +942,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
               spacing: 6,
               runSpacing: 6,
               children: <Widget>[
-                _sello('${asesor.fuentes} fuentes'),
-                _sello('consenso ${asesor.consenso}/${asesor.fuentes}'),
+                _sello('${asesor.fuentes} familias'),
+                _sello('consenso ${asesor.consenso}/${asesor.fuentes} familias'),
                 _sello('consenso ${asesor.fuerza}'),
                 _sello('corte ${asesor.corte} fijos'),
               ],
@@ -962,7 +962,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Fuentes: ${asesor.detalleFuentes.join(' · ')}.',
+              'Aportes: ${asesor.detalleFuentes.join(' · ')}.',
               style: const TextStyle(
                 fontSize: 9.5,
                 height: 1.4,
@@ -1121,7 +1121,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
   }
 
   /// La jugada concreta que deja el asesor: los fijos que entran, cuánto va
-  /// en cada uno y cuántos de ellos tienen tres fuentes o más.
+  /// en cada uno y cuántos de ellos tienen tres familias o más.
   Widget _planDelAsesor(
     JugadaAsesorada asesor, {
     required double capital,
@@ -1185,7 +1185,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${plan.fuertes} de ${plan.cantidad} fijos con tres fuentes o '
+            '${plan.fuertes} de ${plan.cantidad} fijos con tres familias o '
             'más. Si pega uno: ${dinero(plan.premio)}. '
             '${plan.probabilidad.toStringAsFixed(1)} % de llegar a la meta '
             '(cota ${plan.cota.toStringAsFixed(1)} %).',
