@@ -3,6 +3,9 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/material.dart';
 
+import '../../ai/asesor_ia_service.dart';
+import '../../ai/nvidia_client.dart';
+import '../../ai/nvidia_config.dart';
 import '../../data/charadas.dart';
 import '../../logic/backtest_asesor.dart';
 import '../../models/sorteo.dart';
@@ -30,7 +33,11 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
   String _turno = 'M';
   int _cantidadCortes = 20;
   bool _ocupado = false;
+  bool _interpretando = false;
   String? _error;
+  String? _explicacion;
+  final NvidiaConfig _config = NvidiaConfig();
+  late final NvidiaClient _client = NvidiaClient(config: _config);
   ResultadoAsesorWalkForward? _resultado;
 
   int get _disponibles => widget.state.datos
@@ -97,6 +104,40 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
       setState(() => _error = 'No se pudo completar la evaluación: $error');
     } finally {
       if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _client.close();
+    super.dispose();
+  }
+
+  Future<void> _interpretar() async {
+    final resultado = _resultado;
+    if (_interpretando || resultado == null || resultado.cortes == 0) return;
+    setState(() {
+      _interpretando = true;
+      _explicacion = null;
+    });
+    try {
+      if (!await _config.tieneApiKey()) {
+        throw const NvidiaApiException(
+          'Configura primero tu API Key en Herramientas > Inteligencia artificial · NVIDIA.',
+        );
+      }
+      final respuesta = await AsesorIaService(_client).explicarBacktest(
+        backtest: resultado,
+        estado: _estado,
+        turno: _turno,
+      );
+      if (!mounted) return;
+      setState(() => _explicacion = respuesta);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _explicacion = error.toString());
+    } finally {
+      if (mounted) setState(() => _interpretando = false);
     }
   }
 
@@ -278,6 +319,30 @@ class _BacktestAsesorCardState extends State<BacktestAsesorCard> {
                   color: Color(0xFF64748B),
                 ),
               ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _interpretando ? null : _interpretar,
+                  icon: _interpretando
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(_interpretando
+                      ? 'Interpretando evaluación…'
+                      : 'Interpretar resultados con IA · NVIDIA'),
+                ),
+              ),
+              if (_explicacion != null) ...<Widget>[
+                const Divider(height: 18),
+                SelectableText(
+                  _explicacion!,
+                  style: const TextStyle(fontSize: 11.5, height: 1.45),
+                ),
+              ],
             ],
           ],
         ),
