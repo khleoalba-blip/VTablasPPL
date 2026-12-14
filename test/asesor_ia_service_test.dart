@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vtablasppl/ai/asesor_ia_service.dart';
+import 'package:vtablasppl/ai/nvidia_client.dart';
 import 'package:vtablasppl/logic/asesor.dart';
 import 'package:vtablasppl/logic/backtest_asesor.dart';
 
@@ -51,6 +52,33 @@ void main() {
       );
       expect(contexto.containsKey('probabilidad'), isFalse);
       expect(contexto['advertencia'], contains('no son probabilidades'));
+    });
+
+    test('acepta cifras respaldadas por el contexto', () {
+      final respuesta = AsesorIaService.validarRespuestaNumerica(
+        'El Top 1 obtuvo 4 aciertos en 400 cortes, con una tasa de 1%.',
+        <String, dynamic>{
+          'top': 1,
+          'aciertos': 4,
+          'cortes': 400,
+          'tasa_porcentaje': 1.0,
+        },
+      );
+      expect(respuesta, contains('4 aciertos'));
+    });
+
+    test('rechaza cifras que no existen en los datos originales', () {
+      expect(
+        () => AsesorIaService.validarRespuestaNumerica(
+          'El resultado alcanzó un 99.5% de aciertos.',
+          <String, dynamic>{
+            'aciertos': 4,
+            'cortes': 400,
+            'tasa_porcentaje': 1.0,
+          },
+        ),
+        throwsA(isA<NvidiaApiException>()),
+      );
     });
 
     test('serializa backtest independiente para interpretación NVIDIA', () {
