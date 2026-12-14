@@ -28,33 +28,6 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Preparar NDK Android con reintentos
-        shell: bash
-        run: |
-          NDK_VERSION="28.2.13676358"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          for intento in 1 2 3; do
-            if [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ] && [ -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
-              echo "NDK $NDK_VERSION ya está instalado."
-              exit 0
-            fi
-
-            echo "Instalando NDK $NDK_VERSION (intento $intento/3)..."
-            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
-            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-
-            if "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "ndk;$NDK_VERSION"; then
-              test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
-              exit 0
-            fi
-
-            echo "Falló la descarga o extracción del NDK; se limpiará el paquete incompleto."
-            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
-            sleep 30
-          done
-          echo "No se pudo instalar NDK $NDK_VERSION tras 3 intentos."
-          exit 1
-
       - name: Instalar dependencias
         run: flutter pub get
 
@@ -87,6 +60,33 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Preparar NDK Android con reintentos
+        shell: bash
+        run: |
+          NDK_VERSION="28.2.13676358"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for intento in 1 2 3; do
+            if [ -d "$ANDROID_HOME/ndk/$NDK_VERSION" ] && [ -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
+              echo "NDK $NDK_VERSION ya está instalado."
+              exit 0
+            fi
+
+            echo "Instalando NDK $NDK_VERSION (intento $intento/3)..."
+            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+
+            if "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "ndk;$NDK_VERSION"; then
+              test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+              exit 0
+            fi
+
+            echo "Falló la descarga o extracción del NDK; se limpiará el paquete incompleto."
+            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+            sleep 30
+          done
+          echo "No se pudo instalar NDK $NDK_VERSION tras 3 intentos."
+          exit 1
 
       - name: Instalar dependencias
         run: flutter pub get
