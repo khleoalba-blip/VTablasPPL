@@ -4,7 +4,7 @@
 /// código Dart ni ejecuta expresiones arbitrarias.
 library;
 
-enum VtpTipoDato { entero, decimal, digito, fijo, logico, fecha, turno, posicion }
+enum VtpTipoDato { entero, decimal, digito, fijo, logico, fecha, turno, posicion, lista }
 
 class VtpError implements Exception {
   const VtpError(this.mensaje);
@@ -44,6 +44,9 @@ class VtpValor {
   }
 
   factory VtpValor.logico(bool valor) => VtpValor._(VtpTipoDato.logico, valor);
+
+  factory VtpValor.lista(Iterable<VtpValor> valores) =>
+      VtpValor._(VtpTipoDato.lista, List<VtpValor>.unmodifiable(valores));
 
   factory VtpValor.turno(String valor) {
     final normalizado = valor.trim();
@@ -125,7 +128,7 @@ class VtpBinaria extends VtpExpresion {
 
 enum VtpFuncion {
   decena, terminal, esDigito, esPareja, esPar, esImpar, sumaCifras,
-  diaSemana, diaMes, mes, semanaAnio,
+  diaSemana, diaMes, mes, semanaAnio, contarVerdaderos,
 }
 
 /// Llamada a una función integrada y tipada de VTP.
@@ -133,6 +136,16 @@ class VtpLlamada extends VtpExpresion {
   const VtpLlamada(this.funcion, this.argumento);
   final VtpFuncion funcion;
   final VtpExpresion argumento;
+}
+
+class VtpRepetir extends VtpExpresion {
+  const VtpRepetir({required this.veces, required this.expresion});
+  final int veces;
+  final VtpExpresion expresion;
+}
+
+class VtpIndiceRepeticion extends VtpExpresion {
+  const VtpIndiceRepeticion();
 }
 
 class VtpNegacion extends VtpExpresion {
@@ -160,12 +173,14 @@ class VtpContexto {
     DateTime? fecha,
     String? turno,
     int? posicion,
+    int? indiceRepeticion,
   })  : casillas = Map<String, VtpValor>.unmodifiable(casillas),
         referenciasRelativas =
             Map<String, String>.unmodifiable(referenciasRelativas),
         fecha = fecha == null ? null : VtpValor.fecha(fecha),
         turno = turno == null ? null : VtpValor.turno(turno),
-        posicion = posicion == null ? null : VtpValor.posicion(posicion) {
+        posicion = posicion == null ? null : VtpValor.posicion(posicion),
+        indiceRepeticion = indiceRepeticion == null ? null : VtpValor.entero(indiceRepeticion) {
     for (final entrada in this.referenciasRelativas.entries) {
       if (!_esReferenciaBaseValida(entrada.key) ||
           !_esReferenciaBaseValida(entrada.value)) {
@@ -187,6 +202,16 @@ class VtpContexto {
   final VtpValor? fecha;
   final VtpValor? turno;
   final VtpValor? posicion;
+  final VtpValor? indiceRepeticion;
+
+  VtpContexto conIndiceRepeticion(int indice) => VtpContexto(
+        casillas: casillas,
+        referenciasRelativas: referenciasRelativas,
+        fecha: fecha?.valor as DateTime?,
+        turno: turno?.valor as String?,
+        posicion: posicion?.valor as int?,
+        indiceRepeticion: indice,
+      );
 
   VtpValor resolverCampo(VtpCampoContexto campo) {
     final valor = switch (campo) {
@@ -235,6 +260,15 @@ class VtpInterprete {
     if (expresion is VtpConstante) return expresion.valor;
     if (expresion is VtpReferencia) return contexto.resolver(expresion.referencia);
     if (expresion is VtpReferenciaCampo) return contexto.resolverCampo(expresion.campo);
+    if (expresion is VtpIndiceRepeticion) {
+      final indice = contexto.indiceRepeticion;
+      if (indice == null) throw const VtpError('El índice solo existe dentro de repetir.');
+      return indice;
+    }
+    if (expresion is VtpRepetir) {
+      if (expresion.veces < 0 || expresion.veces > 1000) throw const VtpError('Repetir admite entre 0 y 1000 iteraciones.');
+      return VtpValor.lista(List.generate(expresion.veces, (i) => evaluar(expresion.expresion, contexto.conIndiceRepeticion(i + 1)), growable: false));
+    }
     if (expresion is VtpLlamada) {
       return _evaluarFuncion(expresion, contexto);
     }
@@ -252,6 +286,12 @@ class VtpInterprete {
   VtpValor _evaluarFuncion(VtpLlamada llamada, VtpContexto contexto) {
     final argumento = evaluar(llamada.argumento, contexto);
     final funcion = llamada.funcion;
+    if (funcion == VtpFuncion.contarVerdaderos) {
+      if (argumento.tipo != VtpTipoDato.lista) throw const VtpError('Contar verdaderos requiere una lista lógica.');
+      final valores = argumento.valor as List<VtpValor>;
+      if (valores.any((v) => v.tipo != VtpTipoDato.logico)) throw const VtpError('La lista debe contener únicamente valores lógicos.');
+      return VtpValor.entero(valores.where((v) => v.booleano).length);
+    }
 
     if (funcion == VtpFuncion.decena || funcion == VtpFuncion.terminal) {
       final fijo = _comoFijo(argumento);
@@ -312,6 +352,7 @@ class VtpInterprete {
       case VtpFuncion.esPar:
       case VtpFuncion.esImpar:
       case VtpFuncion.sumaCifras:
+      case VtpFuncion.contarVerdaderos:
         throw const VtpError('Función no válida para fechas.');
     }
   }
