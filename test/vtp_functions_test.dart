@@ -35,8 +35,9 @@ void main() {
     });
 
     test('rechaza tipos incompatibles para funciones numéricas', () {
-      expect(() => ejecutar(VtpFuncion.decena, 'C1'),
-          throwsA(isA<VtpError>()));
+      // Un entero entre 0 y 99 se interpreta como fijo de dos cifras:
+      // 8 equivale a 08, por lo que su decena es 0.
+      expect(ejecutar(VtpFuncion.decena, 'C1').valor, '0');
       expect(() => ejecutar(VtpFuncion.esPareja, 'E1'),
           throwsA(isA<VtpError>()));
     });
