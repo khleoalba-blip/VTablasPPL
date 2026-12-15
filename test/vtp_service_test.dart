@@ -1,0 +1,111 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/patron_tabla.dart';
+import 'package:vtablasppl/logic/vtp_language.dart';
+import 'package:vtablasppl/logic/vtp_patron_adapter.dart';
+import 'package:vtablasppl/logic/vtp_service.dart';
+import 'package:vtablasppl/logic/vtp_blocks.dart';
+
+void main() {
+  final coincidencia = CoincidenciaPatron(
+    estado: 'FL',
+    turno: 'E',
+    ordenAncla: 20261215,
+    ordenHasta: 20261215,
+    turnos: const ['E'],
+    claves: const {'20261215|E'},
+  );
+
+  VtpContexto contexto(String fijo, {int posicion = 1}) =>
+      VtpAdaptadorCoincidencia.crear(
+        coincidencia: coincidencia,
+        valoresCasillas: {'D4': fijo},
+        referenciasRelativas: const {'A2': 'D4'},
+        posicion: posicion,
+      );
+
+  group('Ejecución visual VTP sobre coincidencias', () {
+    test('compila, evalúa condición, marca y calcula por aparición', () {
+      final ejecucion = const VtpServicioEjecucionVisual().ejecutar(
+        condicion: VtpBloqueBinario(
+          'cond',
+          operador: VtpOperador.mayorIgual,
+          izquierda: const VtpBloqueReferencia('decena', 'A2.1'),
+          derecha: VtpBloqueConstante('cinco', VtpValor.entero(5)),
+        ),
+        acciones: [
+          const VtpBloqueAccionMarcar('marca', 'A2'),
+          VtpBloqueAccionCalcular(
+            'calculo',
+            'suma',
+            VtpBloqueFuncion(
+              'funcion-suma',
+              VtpFuncion.sumaCifras,
+              const VtpBloqueReferencia('ref-calculo', 'A2'),
+            ),
+          ),
+        ],
+        apariciones: [contexto('82', posicion: 1), contexto('31', posicion: 2)],
+      );
+
+      expect(ejecucion.resultados.total, 2);
+      expect(ejecucion.resultados.aceptadas, 1);
+      expect(ejecucion.resultados.rechazadas, 1);
+      expect(ejecucion.resultados.errores, 0);
+      final aceptada = ejecucion.resultados.resultados.first;
+      expect(aceptada.marcas.single.referencia, 'A2');
+      expect(aceptada.marcas.single.valor.valor, '82');
+      expect(aceptada.calculos.single.clave, 'suma');
+      expect(aceptada.calculos.single.valor.valor, 10);
+      expect(ejecucion.resultados.resultados.last.marcas, isEmpty);
+    });
+
+    test('ejecuta SI/SI NO dentro de una acción Calcular', () {
+      final ejecucion = const VtpServicioEjecucionVisual().ejecutar(
+        condicion: VtpBloqueConstante('regla', VtpValor.logico(true)),
+        acciones: [
+          VtpBloqueAccionCalcular(
+            'calculo',
+            'evaluacion',
+            VtpBloqueCondicional(
+              'si',
+              condicion: VtpBloqueBinario(
+                'comparacion',
+                operador: VtpOperador.mayor,
+                izquierda: const VtpBloqueReferencia('ref', 'A2.1'),
+                derecha: VtpBloqueConstante('limite', VtpValor.entero(5)),
+              ),
+              siVerdadero: VtpBloqueConstante('verdadero', VtpValor.entero(100)),
+              siFalso: VtpBloqueConstante('falso', VtpValor.entero(0)),
+            ),
+          ),
+        ],
+        apariciones: [contexto('82'), contexto('31', posicion: 2)],
+      );
+
+      expect(ejecucion.resultados.aceptadas, 2);
+      expect(
+        ejecucion.resultados.resultados.map((r) => r.calculos.single.valor.valor),
+        [100, 0],
+      );
+    });
+
+    test('mantiene errores aislados y no publica cálculos parciales', () {
+      final ejecucion = const VtpServicioEjecucionVisual().ejecutar(
+        condicion: VtpBloqueConstante('regla', VtpValor.logico(true)),
+        acciones: [
+          VtpBloqueAccionCalcular(
+            'calculo',
+            'primero',
+            VtpBloqueConstante('valor', VtpValor.entero(7)),
+          ),
+          const VtpBloqueAccionMarcar('marca', 'Z99'),
+        ],
+        apariciones: [contexto('82')],
+      );
+
+      expect(ejecucion.resultados.errores, 1);
+      expect(ejecucion.resultados.resultados.single.calculos, isEmpty);
+      expect(ejecucion.resultados.resultados.single.marcas, isEmpty);
+    });
+  });
+}
