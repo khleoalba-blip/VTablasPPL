@@ -95,6 +95,88 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     }
   }
 
+  void _agregarABranch(
+    _BloqueEditor padre,
+    String rama,
+    String tipo,
+    String nombre,
+  ) {
+    final destino = switch (rama) {
+      'condicion' => padre.condicion,
+      'siVerdadero' => padre.siVerdadero,
+      _ => padre.siFalso,
+    };
+    setState(() {
+      destino.add(_BloqueEditor(
+        'b${_siguienteId++}',
+        tipo,
+        nombre,
+        parametro: _parametroInicial(tipo),
+      ));
+    });
+  }
+
+  Widget _editorRama(_BloqueEditor padre, String rama, String titulo) {
+    final bloques = switch (rama) {
+      'condicion' => padre.condicion,
+      'siVerdadero' => padre.siVerdadero,
+      _ => padre.siFalso,
+    };
+    const tipos = <(String, String)>[
+      ('Referencia', 'referencia'),
+      ('Número', 'numero'),
+      ('Operación', 'operacion'),
+      ('Comparación', 'comparacion'),
+      ('Función', 'funcion'),
+    ];
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+          const SizedBox(height: 5),
+          if (bloques.isEmpty)
+            const Text('Añade bloques para completar esta rama.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B)))
+          else
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final bloque in bloques)
+                  InputChip(
+                    key: ValueKey('rama-${padre.id}-${rama}-${bloque.id}'),
+                    label: Text('${bloque.nombre}: ${bloque.parametro}'),
+                    onPressed: () => _editarBloque(bloque),
+                    onDeleted: () => setState(() => bloques.remove(bloque)),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 5,
+            runSpacing: 2,
+            children: [
+              for (final tipo in tipos)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('+ ${tipo.$1}', style: const TextStyle(fontSize: 10)),
+                  onPressed: () => _agregarABranch(padre, rama, tipo.$2, tipo.$1),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
 
   void _validarFormula() {
     try {
@@ -259,34 +341,51 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                 }),
                 itemBuilder: (context, index) {
                   final bloque = _bloques[index];
-                  return ListTile(
+                  return Column(
                     key: ValueKey(bloque.id),
-                    dense: true,
-                    leading: const Icon(Icons.drag_handle),
-                    title: Text(
-                      bloque.nombre,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${bloque.tipo} · ${bloque.parametro}',
-                      key: ValueKey('parametro-${bloque.id}'),
-                      style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Editar parámetros',
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          onPressed: () => _editarBloque(bloque),
+                    children: [
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.drag_handle),
+                        title: Text(
+                          bloque.nombre,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                         ),
-                        IconButton(
-                          tooltip: 'Eliminar bloque',
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: () => setState(() => _bloques.removeAt(index)),
+                        subtitle: Text(
+                          '${bloque.tipo} · ${bloque.parametro}',
+                          key: ValueKey('parametro-${bloque.id}'),
+                          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
                         ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Editar parámetros',
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              onPressed: () => _editarBloque(bloque),
+                            ),
+                            IconButton(
+                              tooltip: 'Eliminar bloque',
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () => setState(() => _bloques.removeAt(index)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (bloque.tipo == 'condicion') ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            children: [
+                              _editorRama(bloque, 'condicion', 'CONDICIÓN (debe ser lógica)'),
+                              _editorRama(bloque, 'siVerdadero', 'SI ES VERDADERO'),
+                              _editorRama(bloque, 'siFalso', 'SI ES FALSO'),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 16),
                       ],
-                    ),
+                    ],
                   );
                 },
               ),
@@ -440,11 +539,18 @@ class _DialogoParametroState extends State<_DialogoParametro> {
 }
 
 class _BloqueEditor {
-  _BloqueEditor(this.id, this.tipo, this.nombre, {required this.parametro});
+  _BloqueEditor(this.id, this.tipo, this.nombre, {required this.parametro})
+      : condicion = <_BloqueEditor>[],
+        siVerdadero = <_BloqueEditor>[],
+        siFalso = <_BloqueEditor>[];
+
   final String id;
   final String tipo;
   final String nombre;
   String parametro;
+  final List<_BloqueEditor> condicion;
+  final List<_BloqueEditor> siVerdadero;
+  final List<_BloqueEditor> siFalso;
 }
 
 
@@ -511,6 +617,30 @@ class _ParserBloquesVtp {
         throw FormatException('La función "${bloque.parametro}" necesita un argumento.');
       }
       return VtpBloqueFuncion(id, funcion, _primario());
+    }
+    if (bloque.tipo == 'condicion') {
+      if (bloque.condicion.isEmpty ||
+          bloque.siVerdadero.isEmpty ||
+          bloque.siFalso.isEmpty) {
+        throw const FormatException(
+          'El bloque SI necesita una condición, una rama SI y una rama SI NO.',
+        );
+      }
+      return VtpBloqueCondicional(
+        id,
+        condicion: _ParserBloquesVtp(
+          bloque.condicion,
+          sufijoId: sufijoId,
+        ).parse(),
+        siVerdadero: _ParserBloquesVtp(
+          bloque.siVerdadero,
+          sufijoId: sufijoId,
+        ).parse(),
+        siFalso: _ParserBloquesVtp(
+          bloque.siFalso,
+          sufijoId: sufijoId,
+        ).parse(),
+      );
     }
     if (bloque.tipo == 'referencia') {
       return VtpBloqueReferencia(id, bloque.parametro);
