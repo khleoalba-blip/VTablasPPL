@@ -32,7 +32,7 @@ void main() {
 
   testWidgets('compila una expresión visual con precedencia y comparación', (tester) async {
     tester.view.physicalSize = const Size(1000, 1800);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('informa cuando la expresión termina con un operador', (tester) async {
     tester.view.physicalSize = const Size(1000, 1800);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
