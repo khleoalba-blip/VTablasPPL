@@ -1,4 +1,6 @@
+import 'patron_tabla.dart';
 import 'vtp_actions.dart';
+import 'vtp_patron_adapter.dart';
 import 'vtp_blocks.dart';
 import 'vtp_language.dart';
 
@@ -29,6 +31,33 @@ class VtpServicioEjecucionVisual {
     );
     final resultados = regla.evaluar(apariciones);
     return VtpEjecucionVisual._(regla: regla, resultados: resultados);
+  }
+
+  /// Ejecuta una fórmula sobre las apariciones reales del buscador.
+  /// Solo admite la rejilla semanal por turnos; Cubabingo requiere otro adaptador.
+  VtpEjecucionVisual ejecutarPatron({
+    required VtpBloqueVisual condicion,
+    Iterable<VtpBloqueAccion> acciones = const [],
+    required PatronTabla patron,
+    required Iterable<CoincidenciaPatron> coincidencias,
+    required Map<String, Map<int, Map<String, String>>> indices,
+  }) {
+    final contextos = <VtpContexto>[];
+    var posicion = 0;
+    for (final coincidencia in coincidencias) {
+      posicion++;
+      contextos.add(VtpAdaptadorCoincidencia.desdePatron(
+        patron: patron,
+        coincidencia: coincidencia,
+        indices: indices,
+        posicion: posicion,
+      ));
+    }
+    return ejecutar(
+      condicion: condicion,
+      acciones: acciones,
+      apariciones: contextos,
+    );
   }
 }
 

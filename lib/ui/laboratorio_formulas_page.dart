@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import '../logic/vtp_blocks.dart';
 import '../logic/vtp_language.dart';
+import '../logic/vtp_service.dart';
 
 /// Editor visual independiente del Laboratorio de análisis habitual.
 class LaboratorioFormulasPage extends StatefulWidget {
-  const LaboratorioFormulasPage({super.key});
+  const LaboratorioFormulasPage({super.key, this.ejecutar});
+
+  /// Ejecuta la fórmula compilada sobre apariciones reales, si se proporciona.
+  final VtpEjecucionVisual Function(
+    VtpBloqueVisual condicion,
+    List<VtpBloqueAccion> acciones,
+  )? ejecutar;
 
   @override
   State<LaboratorioFormulasPage> createState() => _LaboratorioFormulasPageState();
@@ -204,14 +211,21 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           ));
         }
       }
-      const VtpCompiladorVisual().compilarRegla(
-        condicion: expresion,
-        acciones: acciones,
-      );
+      if (widget.ejecutar == null) {
+        const VtpCompiladorVisual().compilarRegla(
+          condicion: expresion,
+          acciones: acciones,
+        );
+      }
+      final ejecucion = widget.ejecutar?.call(expresion, acciones);
       setState(() {
         _formulaCompilada = true;
-        _estadoValidacion =
-            'Bloques compilados correctamente. La fórmula no se ejecutó.';
+        _estadoValidacion = ejecucion == null
+            ? 'Bloques compilados correctamente. La fórmula no se ejecutó.'
+            : 'Ejecución completada: '
+                '${ejecucion.resultados.aceptadas} aceptadas, '
+                '${ejecucion.resultados.rechazadas} rechazadas y '
+                '${ejecucion.resultados.errores} con error.';
       });
     } on Object catch (error) {
       setState(() {
@@ -404,7 +418,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                 key: const ValueKey('validar-formula'),
                 onPressed: _bloques.isEmpty ? null : _validarFormula,
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Validar fórmula'),
+                label: Text(widget.ejecutar == null ? 'Validar fórmula' : 'Validar y ejecutar'),
               ),
             ),
             if (_estadoValidacion != null) ...[

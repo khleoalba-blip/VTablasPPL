@@ -59,6 +59,52 @@ void main() {
       expect(ejecucion.resultados.resultados.last.marcas, isEmpty);
     });
 
+    test('ejecuta con contextos derivados de cada coincidencia real', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261215, turno: 'E', fijo: '82'),
+          CeldaOrigen(orden: 20261217, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'E',
+        ordenAncla: 20261217,
+        ordenHasta: 20261219,
+        turnos: const ['E'],
+        claves: const {'20261217|E', '20261219|E'},
+      );
+
+      final ejecucion = const VtpServicioEjecucionVisual().ejecutarPatron(
+        condicion: VtpBloqueConstante('regla-real', VtpValor.logico(true)),
+        acciones: const [
+          VtpBloqueAccionMarcar('marca-real', 'C1'),
+          VtpBloqueAccionCalcular(
+            'calculo-real',
+            'suma',
+            VtpBloqueFuncion(
+              'funcion-real',
+              VtpFuncion.sumaCifras,
+              VtpBloqueReferencia('referencia-real', 'C1'),
+            ),
+          ),
+        ],
+        patron: patron,
+        coincidencias: [aparicion],
+        indices: const {
+          'FL': {
+            20261217: {'E': '82'},
+            20261219: {'E': '31'},
+          },
+        },
+      );
+
+      expect(ejecucion.resultados.aceptadas, 1);
+      expect(ejecucion.resultados.resultados.single.marcas.single.valor.valor, '82');
+      expect(ejecucion.resultados.resultados.single.calculos.single.valor.valor, 10);
+    });
+
     test('ejecuta SI/SI NO dentro de una acción Calcular', () {
       final ejecucion = const VtpServicioEjecucionVisual().ejecutar(
         condicion: VtpBloqueConstante('regla', VtpValor.logico(true)),

@@ -5,7 +5,11 @@ import '../export/compartir.dart';
 import '../export/patron_imagen.dart';
 import '../logic/color_engine.dart';
 import '../logic/patron_tabla.dart';
+import '../logic/vtp_actions.dart';
+import '../logic/vtp_language.dart';
+import '../logic/vtp_service.dart';
 import '../state/app_state.dart';
+import 'laboratorio_formulas_page.dart';
 
 const Color _acento = Color(0xFF0E63C4);
 const Color _tinta = Color(0xFF0F172A);
@@ -57,6 +61,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
   /// Esas mismas casillas como claves de la rejilla del dibujo original.
   Set<String> _entornoClaves = const <String>{};
   int _sorteos = 0;
+  VtpEjecucionVisual? _ejecucionVtp;
 
   @override
   void initState() {
@@ -110,6 +115,12 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             icon: const Icon(Icons.ios_share, size: 20),
             tooltip: 'Exportar (PNG o PDF)',
           ),
+          if (widget.vista == 1)
+            IconButton(
+              onPressed: _abrirLaboratorioVtp,
+              icon: const Icon(Icons.functions, size: 20),
+              tooltip: 'Ejecutar fórmula VTP',
+            ),
         ],
       ),
       body: ListView(
@@ -119,6 +130,10 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
           if (_coincidencias.isNotEmpty && _objetivos.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             _tarjetaObjetivos(),
+          ],
+          if (_ejecucionVtp != null) ...<Widget>[
+            const SizedBox(height: 10),
+            _tarjetaEjecucionVtp(),
           ],
           if (_coincidencias.isNotEmpty && !_entorno.vacio) ...<Widget>[
             const SizedBox(height: 10),
@@ -160,6 +175,117 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+
+  // --- laboratorio VTP -----------------------------------------------------
+
+  void _abrirLaboratorioVtp() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Laboratorio de fórmulas')),
+        body: LaboratorioFormulasPage(
+          ejecutar: (condicion, acciones) {
+            final ejecucion = const VtpServicioEjecucionVisual().ejecutarPatron(
+              condicion: condicion,
+              acciones: acciones,
+              patron: widget.patron,
+              coincidencias: _coincidencias,
+              indices: widget.indices,
+            );
+            if (mounted) setState(() => _ejecucionVtp = ejecucion);
+            return ejecucion;
+          },
+        ),
+      ),
+    ));
+  }
+
+  Widget _tarjetaEjecucionVtp() {
+    final lote = _ejecucionVtp!.resultados;
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Resultado de la fórmula VTP',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _tinta)),
+          const SizedBox(height: 5),
+          Text(
+            '${lote.total} apariciones · ${lote.aceptadas} aceptadas · '
+            '${lote.rechazadas} rechazadas · ${lote.errores} errores',
+            style: const TextStyle(fontSize: 11, color: _gris),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Los detalles de marcas, cálculos y errores aparecen dentro de cada coincidencia.',
+            style: TextStyle(fontSize: 10, color: _gris),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detalleEjecucionVtp(int posicion) {
+    final resultados = _ejecucionVtp?.resultados.resultados;
+    if (resultados == null || posicion < 0 || posicion >= resultados.length) {
+      return const SizedBox.shrink();
+    }
+    final resultado = resultados[posicion];
+    final aceptada = resultado.estado == VtpEstadoAparicion.aceptada;
+    final error = resultado.estado == VtpEstadoAparicion.error;
+    final color = aceptada
+        ? const Color(0xFF15803D)
+        : (error ? const Color(0xFFB91C1C) : _gris);
+    final titulo = aceptada
+        ? 'Fórmula aceptada'
+        : (error ? 'Error al evaluar' : 'Condición no cumplida');
+    String valor(VtpValor dato) => dato.valor.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(
+              aceptada ? Icons.check_circle : (error ? Icons.error : Icons.remove_circle_outline),
+              size: 14,
+              color: color,
+            ),
+            const SizedBox(width: 5),
+            Text(titulo, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color)),
+          ]),
+          if (resultado.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(resultado.error!, style: const TextStyle(fontSize: 10, color: Color(0xFFB91C1C))),
+            ),
+          for (final marca in resultado.marcas)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text('Marca ${marca.referencia}: ${valor(marca.valor)}',
+                  style: const TextStyle(fontSize: 10, color: _tinta)),
+            ),
+          for (final calculo in resultado.calculos)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text('${calculo.clave}: ${valor(calculo.valor)}',
+                  style: const TextStyle(fontSize: 10, color: _tinta)),
+            ),
         ],
       ),
     );
@@ -619,6 +745,7 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
     PatronTabla patron,
     CoincidenciaPatron coincidencia,
   ) {
+    final posicion = _coincidencias.indexOf(coincidencia);
     final indice = widget.indices[coincidencia.estado] ??
         const <int, Map<String, String>>{};
     final ventana = ventanaDeCoincidencia(patron, coincidencia);
@@ -698,6 +825,8 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
               ],
             ),
           ],
+          if (_ejecucionVtp != null)
+            _detalleEjecucionVtp(posicion),
         ],
       ),
     );
