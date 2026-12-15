@@ -178,7 +178,13 @@ class VtpContexto {
   }
 
   static bool _esReferenciaBaseValida(String referencia) =>
-      RegExp(r'^[A-G][1-9]\\d*
+      RegExp(r'^[A-G][1-9][0-9]*$').hasMatch(referencia);
+
+  final Map<String, VtpValor> casillas;
+  /// Relaciona la coordenada del patrón con la casilla equivalente de la
+  /// rejilla coincidente. Se usa una entrada por casilla base (p. ej. A2→D4).
+  final Map<String, String> referenciasRelativas;
+  final VtpValor? fecha;
   final VtpValor? turno;
   final VtpValor? posicion;
 
