@@ -29,4 +29,51 @@ void main() {
     expect(find.byKey(const ValueKey('celda-A3')), findsOneWidget);
     expect(find.text('Casilla seleccionada: G2'), findsOneWidget);
   });
+
+  testWidgets('compila una expresión visual con precedencia y comparación', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    Future<void> insertar(String nombre) async {
+      final chip = find.text(nombre).first;
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pump();
+    }
+
+    await insertar('Referencia');
+    await insertar('Operación');
+    await insertar('Número');
+    await insertar('Comparación');
+    await insertar('Número');
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.tap(validar);
+    await tester.pump();
+
+    expect(find.text(
+      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+    ), findsOneWidget);
+  });
+
+  testWidgets('informa cuando la expresión termina con un operador', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    await tester.tap(find.text('Referencia').first);
+    await tester.pump();
+    await tester.tap(find.text('Operación').first);
+    await tester.pump();
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.tap(validar);
+    await tester.pump();
+
+    expect(find.text('Falta un valor después de "+".'), findsOneWidget);
+  });
+
 }
