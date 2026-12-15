@@ -66,5 +66,80 @@ void main() {
       expect(() => VtpValor.turno('  '), throwsA(isA<VtpError>()));
       expect(() => VtpValor.posicion(0), throwsA(isA<VtpError>()));
     });
+
+    test('mapea la casilla del patrón a su equivalente en cada coincidencia', () {
+      final contexto = VtpContexto(
+        casillas: {
+          'D4': VtpValor.fijo('82'),
+          'E4': VtpValor.fijo('19'),
+        },
+        referenciasRelativas: {'A2': 'D4', 'B2': 'E4'},
+      );
+
+      expect(
+        interprete.evaluar(const VtpReferencia('A2'), contexto).valor,
+        '82',
+      );
+      expect(
+        interprete.evaluar(const VtpReferencia('B2'), contexto).valor,
+        '19',
+      );
+    });
+
+    test('mapea referencias de dígitos conservando el sufijo .1 y .2', () {
+      final contexto = VtpContexto(
+        casillas: {'D4': VtpValor.fijo('08')},
+        referenciasRelativas: {'A2': 'D4'},
+      );
+
+      expect(
+        interprete.evaluar(const VtpReferencia('A2.1'), contexto).valor,
+        '0',
+      );
+      expect(
+        interprete.evaluar(const VtpReferencia('A2.2'), contexto).valor,
+        '8',
+      );
+    });
+
+    test('sin mapeo usa la coordenada original de la coincidencia', () {
+      final contexto = VtpContexto(
+        casillas: {'A2': VtpValor.fijo('37')},
+      );
+
+      expect(
+        interprete.evaluar(const VtpReferencia('A2.2'), contexto).valor,
+        '7',
+      );
+    });
+
+    test('rechaza coordenadas inválidas en el mapa relativo', () {
+      expect(
+        () => VtpContexto(
+          casillas: const {},
+          referenciasRelativas: {'A0': 'D4'},
+        ),
+        throwsA(isA<VtpError>()),
+      );
+      expect(
+        () => VtpContexto(
+          casillas: const {},
+          referenciasRelativas: {'A2': 'H4'},
+        ),
+        throwsA(isA<VtpError>()),
+      );
+    });
+
+    test('un mapeo no inventa valores si la casilla equivalente no existe', () {
+      final contexto = VtpContexto(
+        casillas: const {},
+        referenciasRelativas: {'A2': 'D4'},
+      );
+
+      expect(
+        () => interprete.evaluar(const VtpReferencia('A2'), contexto),
+        throwsA(isA<VtpError>()),
+      );
+    });
   });
 }
