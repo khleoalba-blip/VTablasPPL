@@ -105,6 +105,52 @@ void main() {
       expect(ejecucion.resultados.resultados.single.calculos.single.valor.valor, 10);
     });
 
+    test('ejecuta fórmulas sobre coincidencias reales de Cubabingo', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20260105, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20260106, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'M',
+        ordenAncla: 20260210,
+        ordenHasta: 20260211,
+        turnos: const [],
+        claves: const {'20260210|M', '20260211|E'},
+      );
+      final ejecucion =
+          const VtpServicioEjecucionVisual().ejecutarPatronCubabingo(
+        condicion: VtpBloqueConstante('regla-cuba', VtpValor.logico(true)),
+        acciones: const [
+          VtpBloqueAccionMarcar('marca-cuba', 'A10'),
+          VtpBloqueAccionCalcular(
+            'calculo-cuba',
+            'suma',
+            VtpBloqueFuncion(
+              'funcion-cuba',
+              VtpFuncion.sumaCifras,
+              VtpBloqueReferencia('referencia-cuba', 'A10'),
+            ),
+          ),
+        ],
+        patron: patron,
+        coincidencias: [aparicion],
+        indices: const {
+          'FL': {
+            20260210: {'M': '64'},
+            20260211: {'E': '27'},
+          },
+        },
+      );
+      expect(ejecucion.resultados.total, 1);
+      expect(ejecucion.resultados.aceptadas, 1);
+      expect(ejecucion.resultados.resultados.single.marcas.single.valor.valor, '64');
+      expect(ejecucion.resultados.resultados.single.calculos.single.valor.valor, 10);
+    });
+
     test('ejecuta SI/SI NO dentro de una acción Calcular', () {
       final ejecucion = const VtpServicioEjecucionVisual().ejecutar(
         condicion: VtpBloqueConstante('regla', VtpValor.logico(true)),

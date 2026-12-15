@@ -115,11 +115,12 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
             icon: const Icon(Icons.ios_share, size: 20),
             tooltip: 'Exportar (PNG o PDF)',
           ),
-          if (widget.vista == 1)
-            IconButton(
+          IconButton(
               onPressed: _abrirLaboratorioVtp,
               icon: const Icon(Icons.functions, size: 20),
-              tooltip: 'Ejecutar fórmula VTP',
+              tooltip: widget.vista == 0
+                  ? 'Ejecutar fórmula VTP en Cubabingo'
+                  : 'Ejecutar fórmula VTP',
             ),
         ],
       ),
@@ -188,13 +189,22 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
         appBar: AppBar(title: const Text('Laboratorio de fórmulas')),
         body: LaboratorioFormulasPage(
           ejecutar: (condicion, acciones) {
-            final ejecucion = const VtpServicioEjecucionVisual().ejecutarPatron(
-              condicion: condicion,
-              acciones: acciones,
-              patron: widget.patron,
-              coincidencias: _coincidencias,
-              indices: widget.indices,
-            );
+            final servicio = const VtpServicioEjecucionVisual();
+            final ejecucion = widget.vista == 0
+                ? servicio.ejecutarPatronCubabingo(
+                    condicion: condicion,
+                    acciones: acciones,
+                    patron: widget.patron,
+                    coincidencias: _coincidencias,
+                    indices: widget.indices,
+                  )
+                : servicio.ejecutarPatron(
+                    condicion: condicion,
+                    acciones: acciones,
+                    patron: widget.patron,
+                    coincidencias: _coincidencias,
+                    indices: widget.indices,
+                  );
             if (mounted) setState(() => _ejecucionVtp = ejecucion);
             return ejecucion;
           },
