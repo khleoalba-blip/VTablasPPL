@@ -142,19 +142,20 @@ class VtpAdaptadorCoincidencia {
     if (indice == null) {
       throw VtpError('No hay índice disponible para ${coincidencia.estado}.');
     }
-    final origenAncla = patron.celdas.first;
-    final columnaOrigenAncla =
-        columnaCubabingo(origenAncla.mes, origenAncla.turno, turnos);
+    final origenAncla = fechaDeOrden(patron.origen.first.orden);
+    final turnoOrigenAncla = patron.origen.first.turno;
+    final columnaOrigenAncla = _columnaAbsolutaCubabingo(
+      origenAncla, turnoOrigenAncla, turnos,
+    );
     final fechaAnclaDestino = fechaDeOrden(coincidencia.ordenAncla);
-    final columnaDestinoAncla = columnaCubabingo(
-      fechaAnclaDestino.month,
-      coincidencia.turno,
-      turnos,
+    final columnaDestinoAncla = _columnaAbsolutaCubabingo(
+      fechaAnclaDestino, coincidencia.turno, turnos,
     );
     final desplazamientos = <int>[
       for (final celda in patron.celdas)
-        columnaCubabingo(celda.mes, celda.turno, turnos) -
-            columnaOrigenAncla,
+        _columnaAbsolutaCubabingo(
+          sumarDias(origenAncla, celda.dias), celda.turno, turnos,
+        ) - columnaOrigenAncla,
     ];
     final minimo = desplazamientos.reduce((a, b) => a < b ? a : b);
     final maximo = desplazamientos.reduce((a, b) => a > b ? a : b);
@@ -166,34 +167,33 @@ class VtpAdaptadorCoincidencia {
     final valores = <String, String>{};
     final referencias = <String, String>{};
     for (final celda in patron.celdas) {
-      final columnaRelativa =
-          columnaCubabingo(celda.mes, celda.turno, turnos) -
-              columnaOrigenAncla;
-      final (salto, mes, turno) =
+      final fechaOrigen = sumarDias(origenAncla, celda.dias);
+      final columnaRelativa = _columnaAbsolutaCubabingo(
+        fechaOrigen, celda.turno, turnos,
+      ) - columnaOrigenAncla;
+      final (anioDestino, mesDestino, turnoDestino) =
           mesDeColumnaCubabingo(columnaDestinoAncla + columnaRelativa, turnos);
-      final diaDestino = fechaAnclaDestino.day + (celda.dia - origenAncla.dia);
+      final diaDestino = fechaAnclaDestino.day + (celda.dia - origenAncla.day);
       if (diaDestino < 1 || diaDestino > 31) {
         throw const VtpError('Una casilla Cubabingo queda fuera de los días del mes.');
       }
-      final fechaDestino = DateTime(
-        fechaAnclaDestino.year + salto,
-        mes,
-        diaDestino,
-      );
-      if (fechaDestino.month != mes || fechaDestino.day != diaDestino) {
+      final fechaDestino = DateTime(anioDestino, mesDestino, diaDestino);
+      if (fechaDestino.year != anioDestino ||
+          fechaDestino.month != mesDestino ||
+          fechaDestino.day != diaDestino) {
         throw const VtpError('Una casilla Cubabingo no existe en el mes coincidente.');
       }
       final ordenDestino = ordenDeFecha(fechaDestino);
-      final clave = '$ordenDestino|$turno';
+      final clave = '$ordenDestino|$turnoDestino';
       if (!coincidencia.claves.contains(clave)) {
         throw VtpError(
-          'La casilla ${formatearOrden(ordenDestino)} $turno no pertenece a esta coincidencia.',
+          'La casilla ${formatearOrden(ordenDestino)} $turnoDestino no pertenece a esta coincidencia.',
         );
       }
-      final fijo = indice[ordenDestino]?[turno];
+      final fijo = indice[ordenDestino]?[turnoDestino];
       if (fijo == null || fijo.isEmpty) {
         throw VtpError(
-          'No hay un fijo disponible para ${formatearOrden(ordenDestino)} $turno.',
+          'No hay un fijo disponible para ${formatearOrden(ordenDestino)} $turnoDestino.',
         );
       }
       final columna = columnaRelativa - minimo;
@@ -210,6 +210,21 @@ class VtpAdaptadorCoincidencia {
       referenciasRelativas: referencias,
       posicion: posicion,
     );
+  }
+
+  /// Convierte año, mes y turno en una columna continua de Cubabingo.
+  /// Conserva los cruces entre diciembre y enero.
+  static int _columnaAbsolutaCubabingo(
+    DateTime fecha,
+    String turno,
+    List<String> turnos,
+  ) {
+    final indiceTurno = turnos.indexOf(turno);
+    if (indiceTurno < 0) {
+      throw VtpError('El turno $turno no existe en la rejilla Cubabingo.');
+    }
+    return (fecha.year * 12 + fecha.month - 1) * turnos.length +
+        indiceTurno;
   }
 
   static VtpContexto crear({

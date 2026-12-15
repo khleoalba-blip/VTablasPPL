@@ -197,6 +197,40 @@ void main() {
       expect(contexto.posicion!.valor, 4);
     });
 
+
+    test('mantiene el año al trasladar Cubabingo de diciembre a enero', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261205, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20270106, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'M',
+        ordenAncla: 20261110,
+        ordenHasta: 20261211,
+        turnos: const [],
+        claves: const {'20261110|M', '20261211|E'},
+      );
+      final contexto = VtpAdaptadorCoincidencia.desdePatronCubabingo(
+        patron: patron,
+        coincidencia: aparicion,
+        indices: const {
+          'FL': {
+            20261110: {'M': '64'},
+            20261211: {'E': '27'},
+          },
+        },
+        posicion: 1,
+      );
+
+      expect(contexto.resolver('A5').valor, '64');
+      expect(contexto.resolver('D6').valor, '27');
+      expect(contexto.referenciasRelativas, {'A5': 'A5', 'D6': 'D6'});
+    });
+
     test('rechaza coordenadas Cubabingo que exceden siete columnas', () {
       final patron = PatronTabla.construir(
         estado: 'FL',
