@@ -59,6 +59,32 @@ class VtpServicioEjecucionVisual {
       apariciones: contextos,
     );
   }
+
+  /// Ejecuta sobre coincidencias de la rejilla Cubabingo (día × mes/turno).
+  VtpEjecucionVisual ejecutarPatronCubabingo({
+    required VtpBloqueVisual condicion,
+    Iterable<VtpBloqueAccion> acciones = const [],
+    required PatronTabla patron,
+    required Iterable<CoincidenciaPatron> coincidencias,
+    required Map<String, Map<int, Map<String, String>>> indices,
+  }) {
+    final contextos = <VtpContexto>[];
+    var posicion = 0;
+    for (final coincidencia in coincidencias) {
+      posicion++;
+      contextos.add(VtpAdaptadorCoincidencia.desdePatronCubabingo(
+        patron: patron,
+        coincidencia: coincidencia,
+        indices: indices,
+        posicion: posicion,
+      ));
+    }
+    return ejecutar(
+      condicion: condicion,
+      acciones: acciones,
+      apariciones: contextos,
+    );
+  }
 }
 
 /// Regla compilada y resultados de su ejecución, sin mutar los datos fuente.

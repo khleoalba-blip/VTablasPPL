@@ -122,6 +122,96 @@ class VtpAdaptadorCoincidencia {
     return '${String.fromCharCode(65 + columna)}$fila';
   }
 
+
+  /// Adaptador para la rejilla Cubabingo: filas = día del mes y columnas =
+  /// mes/turno. La ventana VTP conserva hasta siete columnas consecutivas.
+  static VtpContexto desdePatronCubabingo({
+    required PatronTabla patron,
+    required CoincidenciaPatron coincidencia,
+    required Map<String, Map<int, Map<String, String>>> indices,
+    required int posicion,
+  }) {
+    if (patron.celdas.isEmpty) {
+      throw const VtpError('El patrón Cubabingo no tiene casillas.');
+    }
+    final turnos = kTurnosPorState[coincidencia.estado] ?? const <String>['M'];
+    if (!turnos.contains(coincidencia.turno)) {
+      throw const VtpError('El turno ancla no existe en esta rejilla Cubabingo.');
+    }
+    final indice = indices[coincidencia.estado];
+    if (indice == null) {
+      throw VtpError('No hay índice disponible para ${coincidencia.estado}.');
+    }
+    final origenAncla = patron.celdas.first;
+    final columnaOrigenAncla =
+        columnaCubabingo(origenAncla.mes, origenAncla.turno, turnos);
+    final fechaAnclaDestino = fechaDeOrden(coincidencia.ordenAncla);
+    final columnaDestinoAncla = columnaCubabingo(
+      fechaAnclaDestino.month,
+      coincidencia.turno,
+      turnos,
+    );
+    final desplazamientos = <int>[
+      for (final celda in patron.celdas)
+        columnaCubabingo(celda.mes, celda.turno, turnos) -
+            columnaOrigenAncla,
+    ];
+    final minimo = desplazamientos.reduce((a, b) => a < b ? a : b);
+    final maximo = desplazamientos.reduce((a, b) => a > b ? a : b);
+    if (maximo - minimo >= 7) {
+      throw const VtpError(
+        'La figura Cubabingo ocupa más de siete columnas; no cabe en la rejilla VTP.',
+      );
+    }
+    final valores = <String, String>{};
+    final referencias = <String, String>{};
+    for (final celda in patron.celdas) {
+      final columnaRelativa =
+          columnaCubabingo(celda.mes, celda.turno, turnos) -
+              columnaOrigenAncla;
+      final (salto, mes, turno) =
+          mesDeColumnaCubabingo(columnaDestinoAncla + columnaRelativa, turnos);
+      final diaDestino = fechaAnclaDestino.day + (celda.dia - origenAncla.dia);
+      if (diaDestino < 1 || diaDestino > 31) {
+        throw const VtpError('Una casilla Cubabingo queda fuera de los días del mes.');
+      }
+      final fechaDestino = DateTime(
+        fechaAnclaDestino.year + salto,
+        mes,
+        diaDestino,
+      );
+      if (fechaDestino.month != mes || fechaDestino.day != diaDestino) {
+        throw const VtpError('Una casilla Cubabingo no existe en el mes coincidente.');
+      }
+      final ordenDestino = ordenDeFecha(fechaDestino);
+      final clave = '$ordenDestino|$turno';
+      if (!coincidencia.claves.contains(clave)) {
+        throw VtpError(
+          'La casilla ${formatearOrden(ordenDestino)} $turno no pertenece a esta coincidencia.',
+        );
+      }
+      final fijo = indice[ordenDestino]?[turno];
+      if (fijo == null || fijo.isEmpty) {
+        throw VtpError(
+          'No hay un fijo disponible para ${formatearOrden(ordenDestino)} $turno.',
+        );
+      }
+      final columna = columnaRelativa - minimo;
+      final coordenadaOrigen =
+          '${String.fromCharCode(65 + columna)}${celda.dia}';
+      final coordenadaDestino =
+          '${String.fromCharCode(65 + columna)}$diaDestino';
+      valores[coordenadaDestino] = fijo;
+      referencias[coordenadaOrigen] = coordenadaDestino;
+    }
+    return crear(
+      coincidencia: coincidencia,
+      valoresCasillas: valores,
+      referenciasRelativas: referencias,
+      posicion: posicion,
+    );
+  }
+
   static VtpContexto crear({
     required CoincidenciaPatron coincidencia,
     required Map<String, String> valoresCasillas,

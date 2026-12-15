@@ -163,5 +163,66 @@ void main() {
         throwsA(isA<VtpError>()),
       );
     });
+
+    test('adapta Cubabingo usando día del mes y columnas mes/turno', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20260105, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20260106, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'M',
+        ordenAncla: 20260210,
+        ordenHasta: 20260211,
+        turnos: const [],
+        claves: const {'20260210|M', '20260211|E'},
+      );
+      final contexto = VtpAdaptadorCoincidencia.desdePatronCubabingo(
+        patron: patron,
+        coincidencia: aparicion,
+        indices: const {
+          'FL': {
+            20260210: {'M': '64'},
+            20260211: {'E': '27'},
+          },
+        },
+        posicion: 4,
+      );
+      expect(contexto.resolver('A5').valor, '64');
+      expect(contexto.resolver('B6').valor, '27');
+      expect(contexto.referenciasRelativas, {'A5': 'A10', 'B6': 'B11'});
+      expect(contexto.posicion!.valor, 4);
+    });
+
+    test('rechaza coordenadas Cubabingo que exceden siete columnas', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20260105, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20260405, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'M',
+        ordenAncla: 20260210,
+        ordenHasta: 20260510,
+        turnos: const [],
+        claves: const {},
+      );
+      expect(
+        () => VtpAdaptadorCoincidencia.desdePatronCubabingo(
+          patron: patron,
+          coincidencia: aparicion,
+          indices: const {'FL': {}},
+          posicion: 1,
+        ),
+        throwsA(isA<VtpError>()),
+      );
+    });
+
   });
 }
