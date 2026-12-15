@@ -103,8 +103,8 @@ void main() {
         () => VtpReglaResultado(
           condicion: VtpConstante(VtpValor.logico(true)),
           acciones: [
-            const VtpAccionCalcular('resultado', VtpConstante(VtpValor.entero(1))),
-            const VtpAccionCalcular('resultado', VtpConstante(VtpValor.entero(2))),
+            VtpAccionCalcular('resultado', VtpConstante(VtpValor.entero(1))),
+            VtpAccionCalcular('resultado', VtpConstante(VtpValor.entero(2))),
           ],
         ),
         throwsA(isA<VtpError>()),
