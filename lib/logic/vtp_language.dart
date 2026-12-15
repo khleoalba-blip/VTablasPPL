@@ -22,13 +22,10 @@ class VtpValor {
   final VtpTipoDato tipo;
   final Object valor;
 
-  factory VtpValor.entero(int valor) =>
-      VtpValor._(VtpTipoDato.entero, valor);
+  factory VtpValor.entero(int valor) => VtpValor._(VtpTipoDato.entero, valor);
 
   factory VtpValor.decimal(num valor) {
-    if (!valor.isFinite) {
-      throw const VtpError('El número debe ser finito.');
-    }
+    if (!valor.isFinite) throw const VtpError('El número debe ser finito.');
     return VtpValor._(VtpTipoDato.decimal, valor.toDouble());
   }
 
@@ -46,8 +43,7 @@ class VtpValor {
     return VtpValor._(VtpTipoDato.fijo, valor);
   }
 
-  factory VtpValor.logico(bool valor) =>
-      VtpValor._(VtpTipoDato.logico, valor);
+  factory VtpValor.logico(bool valor) => VtpValor._(VtpTipoDato.logico, valor);
 
   bool get esNumerico =>
       tipo == VtpTipoDato.entero ||
@@ -55,9 +51,7 @@ class VtpValor {
       tipo == VtpTipoDato.digito;
 
   num get numero {
-    if (!esNumerico) {
-      throw VtpError('Se esperaba un número y se recibió $tipo.');
-    }
+    if (!esNumerico) throw VtpError('Se esperaba un número y se recibió $tipo.');
     return switch (tipo) {
       VtpTipoDato.entero => valor as int,
       VtpTipoDato.decimal => valor as double,
@@ -77,8 +71,8 @@ class VtpValor {
   String toString() => '$tipo($valor)';
 }
 
-/// Expresiones admitidas por VTP. La UI construirá estos nodos; el usuario no
-/// podrá introducir código ejecutable.
+/// Expresiones admitidas por VTP. La interfaz construirá estos nodos; el
+/// usuario no podrá introducir código ejecutable.
 sealed class VtpExpresion {
   const VtpExpresion();
 }
@@ -95,19 +89,8 @@ class VtpReferencia extends VtpExpresion {
 }
 
 enum VtpOperador {
-  sumar,
-  restar,
-  multiplicar,
-  dividir,
-  modulo,
-  mayor,
-  menor,
-  mayorIgual,
-  menorIgual,
-  igual,
-  distinto,
-  y,
-  o,
+  sumar, restar, multiplicar, dividir, modulo,
+  mayor, menor, mayorIgual, menorIgual, igual, distinto, y, o,
 }
 
 class VtpBinaria extends VtpExpresion {
@@ -128,13 +111,12 @@ class VtpCondicional extends VtpExpresion {
     required this.siVerdadero,
     required this.siFalso,
   });
-
   final VtpExpresion condicion;
   final VtpExpresion siVerdadero;
   final VtpExpresion siFalso;
 }
 
-/// Contexto de una evaluación. Las claves de casillas usan A2, B4, etc.
+/// Contexto inmutable de una evaluación. Las claves usan A2, B4, etc.
 class VtpContexto {
   VtpContexto({required Map<String, VtpValor> casillas})
       : casillas = Map<String, VtpValor>.unmodifiable(casillas);
@@ -152,7 +134,6 @@ class VtpContexto {
     if (separador < 0) {
       throw VtpError('La casilla $referencia no tiene un valor disponible.');
     }
-
     final base = referencia.substring(0, separador);
     final fijo = casillas[base];
     if (fijo == null || fijo.tipo != VtpTipoDato.fijo) {
@@ -169,36 +150,26 @@ class VtpInterprete {
 
   VtpValor evaluar(VtpExpresion expresion, VtpContexto contexto) {
     if (expresion is VtpConstante) return expresion.valor;
-    if (expresion is VtpReferencia) {
-      return contexto.resolver(expresion.referencia);
-    }
+    if (expresion is VtpReferencia) return contexto.resolver(expresion.referencia);
     if (expresion is VtpNegacion) {
       return VtpValor.logico(!evaluar(expresion.expresion, contexto).booleano);
     }
     if (expresion is VtpCondicional) {
       final condicion = evaluar(expresion.condicion, contexto).booleano;
-      return evaluar(
-        condicion ? expresion.siVerdadero : expresion.siFalso,
-        contexto,
-      );
+      return evaluar(condicion ? expresion.siVerdadero : expresion.siFalso, contexto);
     }
-    if (expresion is VtpBinaria) {
-      return _evaluarBinaria(expresion, contexto);
-    }
+    if (expresion is VtpBinaria) return _evaluarBinaria(expresion, contexto);
     throw const VtpError('Tipo de bloque o expresión no reconocido.');
   }
 
   VtpValor _evaluarBinaria(VtpBinaria expresion, VtpContexto contexto) {
     final izquierda = evaluar(expresion.izquierda, contexto);
-
-    // Cortocircuito: la segunda rama no se evalúa si ya se conoce el resultado.
     if (expresion.operador == VtpOperador.y && !izquierda.booleano) {
       return VtpValor.logico(false);
     }
     if (expresion.operador == VtpOperador.o && izquierda.booleano) {
       return VtpValor.logico(true);
     }
-
     final derecha = evaluar(expresion.derecha, contexto);
     final operador = expresion.operador;
 
@@ -207,21 +178,16 @@ class VtpInterprete {
       final b = derecha.booleano;
       return VtpValor.logico(operador == VtpOperador.y ? a && b : a || b);
     }
-
-    if (operador == VtpOperador.igual ||
-        operador == VtpOperador.distinto) {
+    if (operador == VtpOperador.igual || operador == VtpOperador.distinto) {
       final iguales = _iguales(izquierda, derecha);
-      return VtpValor.logico(
-        operador == VtpOperador.igual ? iguales : !iguales,
-      );
+      return VtpValor.logico(operador == VtpOperador.igual ? iguales : !iguales);
     }
-
     if (!izquierda.esNumerico || !derecha.esNumerico) {
       throw const VtpError('Esta operación requiere dos valores numéricos.');
     }
+
     final a = izquierda.numero;
     final b = derecha.numero;
-
     switch (operador) {
       case VtpOperador.sumar:
         return _resultadoNumerico(a + b, izquierda, derecha);
