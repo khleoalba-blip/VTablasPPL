@@ -1,4 +1,3 @@
-import 'vtp_engine.dart';
 import 'vtp_language.dart';
 
 /// Acciones declarativas disponibles al terminar de evaluar una condición.
@@ -43,8 +42,8 @@ class VtpResultadoRegla {
   VtpResultadoRegla._({
     required this.indice,
     required this.estado,
-    this.marcas = const [],
-    this.calculos = const [],
+    List<VtpMarca> marcas = const [],
+    List<VtpCalculo> calculos = const [],
     this.error,
   })  : marcas = List.unmodifiable(marcas),
         calculos = List.unmodifiable(calculos);
