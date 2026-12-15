@@ -1134,6 +1134,6 @@ EntornoPatron entornoDe({
   return EntornoPatron(
     conteos: lista.length > top ? lista.sublist(0, top) : lista,
     apariciones: apariciones,
-    casillas: anillo.length,
+    casillas: casillasMaximas,
   );
 }
