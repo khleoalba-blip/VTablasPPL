@@ -27,8 +27,89 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
 
   void _agregar(String tipo, String nombre) {
     setState(() {
-      _bloques.add(_BloqueEditor('b${_siguienteId++}', tipo, nombre));
+      _bloques.add(_BloqueEditor(
+        'b${_siguienteId++}',
+        tipo,
+        nombre,
+        parametro: _parametroInicial(tipo),
+      ));
     });
+  }
+
+  String _parametroInicial(String tipo) {
+    switch (tipo) {
+      case 'referencia':
+      case 'marcar':
+        return _casillaSeleccionada ?? 'A1';
+      case 'numero':
+        return '1';
+      case 'operacion':
+        return '+';
+      case 'comparacion':
+        return '>=';
+      case 'funcion':
+        return 'decena';
+      case 'condicion':
+        return 'condición lógica';
+      case 'calcular':
+        return 'resultado';
+      default:
+        return '';
+    }
+  }
+
+  Future<void> _editarBloque(_BloqueEditor bloque) async {
+    final controlador = TextEditingController(text: bloque.parametro);
+    final nuevoValor = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Editar ${bloque.nombre}'),
+        content: TextField(
+          key: const ValueKey('parametro-bloque'),
+          controller: controlador,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: _etiquetaParametro(bloque.tipo),
+            hintText: 'Escribe el parámetro',
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controlador.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controlador.dispose();
+    if (nuevoValor == null || nuevoValor.isEmpty || !mounted) return;
+    setState(() => bloque.parametro = nuevoValor);
+  }
+
+  String _etiquetaParametro(String tipo) {
+    switch (tipo) {
+      case 'referencia':
+      case 'marcar':
+        return 'Casilla (ej. A2)';
+      case 'numero':
+        return 'Valor numérico';
+      case 'operacion':
+        return 'Operador (+, -, ×, ÷, %)';
+      case 'comparacion':
+        return 'Comparador (>=, <=, ==, !=)';
+      case 'funcion':
+        return 'Función VTP';
+      case 'calcular':
+        return 'Nombre del resultado';
+      default:
+        return 'Parámetro';
+    }
   }
 
   void _seleccionarCasilla(String referencia) {
@@ -162,13 +243,24 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      bloque.tipo,
+                      '${bloque.tipo} · ${bloque.parametro}',
+                      key: ValueKey('parametro-${bloque.id}'),
                       style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Eliminar bloque',
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => setState(() => _bloques.removeAt(index)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Editar parámetros',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () => _editarBloque(bloque),
+                        ),
+                        IconButton(
+                          tooltip: 'Eliminar bloque',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => setState(() => _bloques.removeAt(index)),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -182,7 +274,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             Text(
               _bloques.isEmpty
                   ? 'Añade bloques para construir la fórmula.'
-                  : _bloques.map((bloque) => bloque.nombre).join('  →  '),
+                  : _bloques.map((bloque) => '${bloque.nombre}(${bloque.parametro})').join('  →  '),
               style: const TextStyle(fontSize: 12, height: 1.5),
             ),
             const SizedBox(height: 8),
@@ -222,8 +314,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
 }
 
 class _BloqueEditor {
-  const _BloqueEditor(this.id, this.tipo, this.nombre);
+  _BloqueEditor(this.id, this.tipo, this.nombre, {required this.parametro});
   final String id;
   final String tipo;
   final String nombre;
+  String parametro;
 }
