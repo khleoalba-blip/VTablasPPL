@@ -89,7 +89,7 @@ void main() {
       ],
     )!;
     final coincidencias = <CoincidenciaPatron>[
-      for (var i = 0; i < 6; i++)
+      for (var i = 0; i < 12; i++)
         CoincidenciaPatron(
           estado: 'GA',
           turno: 'M',
