@@ -63,35 +63,14 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   }
 
   Future<void> _editarBloque(_BloqueEditor bloque) async {
-    final controlador = TextEditingController(text: bloque.parametro);
     final nuevoValor = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Editar ${bloque.nombre}'),
-        content: TextField(
-          key: const ValueKey('parametro-bloque'),
-          controller: controlador,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: _etiquetaParametro(bloque.tipo),
-            hintText: 'Escribe el parámetro',
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controlador.text.trim()),
-            child: const Text('Guardar'),
-          ),
-        ],
+      builder: (_) => _DialogoParametro(
+        titulo: 'Editar ${bloque.nombre}',
+        etiqueta: _etiquetaParametro(bloque.tipo),
+        valorInicial: bloque.parametro,
       ),
     );
-    controlador.dispose();
     if (nuevoValor == null || nuevoValor.isEmpty || !mounted) return;
     setState(() => bloque.parametro = nuevoValor);
   }
@@ -400,6 +379,63 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         ],
       ),
     ),
+  );
+}
+
+class _DialogoParametro extends StatefulWidget {
+  const _DialogoParametro({
+    required this.titulo,
+    required this.etiqueta,
+    required this.valorInicial,
+  });
+
+  final String titulo;
+  final String etiqueta;
+  final String valorInicial;
+
+  @override
+  State<_DialogoParametro> createState() => _DialogoParametroState();
+}
+
+class _DialogoParametroState extends State<_DialogoParametro> {
+  late final TextEditingController _controlador;
+
+  @override
+  void initState() {
+    super.initState();
+    _controlador = TextEditingController(text: widget.valorInicial);
+  }
+
+  @override
+  void dispose() {
+    _controlador.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.titulo),
+    content: TextField(
+      key: const ValueKey('parametro-bloque'),
+      controller: _controlador,
+      autofocus: true,
+      decoration: InputDecoration(
+        labelText: widget.etiqueta,
+        hintText: 'Escribe el parámetro',
+        border: const OutlineInputBorder(),
+      ),
+      onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(_controlador.text.trim()),
+        child: const Text('Guardar'),
+      ),
+    ],
   );
 }
 
