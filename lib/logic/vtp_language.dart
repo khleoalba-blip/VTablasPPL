@@ -4,7 +4,7 @@
 /// código Dart ni ejecuta expresiones arbitrarias.
 library;
 
-enum VtpTipoDato { entero, decimal, digito, fijo, logico }
+enum VtpTipoDato { entero, decimal, digito, fijo, logico, fecha }
 
 class VtpError implements Exception {
   const VtpError(this.mensaje);
@@ -44,6 +44,10 @@ class VtpValor {
   }
 
   factory VtpValor.logico(bool valor) => VtpValor._(VtpTipoDato.logico, valor);
+
+  /// Fecha civil sin depender de la hora ni de la zona horaria.
+  factory VtpValor.fecha(DateTime valor) => VtpValor._(
+        VtpTipoDato.fecha, DateTime(valor.year, valor.month, valor.day));
 
   bool get esNumerico =>
       tipo == VtpTipoDato.entero ||
@@ -100,6 +104,18 @@ class VtpBinaria extends VtpExpresion {
   final VtpExpresion derecha;
 }
 
+enum VtpFuncion {
+  decena, terminal, esDigito, esPareja, esPar, esImpar, sumaCifras,
+  diaSemana, diaMes, mes, semanaAnio,
+}
+
+/// Llamada a una función integrada y tipada de VTP.
+class VtpLlamada extends VtpExpresion {
+  const VtpLlamada(this.funcion, this.argumento);
+  final VtpFuncion funcion;
+  final VtpExpresion argumento;
+}
+
 class VtpNegacion extends VtpExpresion {
   const VtpNegacion(this.expresion);
   final VtpExpresion expresion;
@@ -151,6 +167,9 @@ class VtpInterprete {
   VtpValor evaluar(VtpExpresion expresion, VtpContexto contexto) {
     if (expresion is VtpConstante) return expresion.valor;
     if (expresion is VtpReferencia) return contexto.resolver(expresion.referencia);
+    if (expresion is VtpLlamada) {
+      return _evaluarFuncion(expresion, contexto);
+    }
     if (expresion is VtpNegacion) {
       return VtpValor.logico(!evaluar(expresion.expresion, contexto).booleano);
     }
@@ -160,6 +179,94 @@ class VtpInterprete {
     }
     if (expresion is VtpBinaria) return _evaluarBinaria(expresion, contexto);
     throw const VtpError('Tipo de bloque o expresión no reconocido.');
+  }
+
+  VtpValor _evaluarFuncion(VtpLlamada llamada, VtpContexto contexto) {
+    final argumento = evaluar(llamada.argumento, contexto);
+    final funcion = llamada.funcion;
+
+    if (funcion == VtpFuncion.decena || funcion == VtpFuncion.terminal) {
+      final fijo = _comoFijo(argumento);
+      final indice = funcion == VtpFuncion.decena ? 0 : 1;
+      return VtpValor.digito(fijo[indice]);
+    }
+    if (funcion == VtpFuncion.esDigito) {
+      final valido = argumento.tipo == VtpTipoDato.digito ||
+          (argumento.tipo == VtpTipoDato.entero &&
+              (argumento.valor as int) >= 0 &&
+              (argumento.valor as int) <= 9);
+      return VtpValor.logico(valido);
+    }
+    if (funcion == VtpFuncion.esPareja) {
+      final fijo = _comoFijo(argumento);
+      return VtpValor.logico(fijo[0] == fijo[1]);
+    }
+    if (funcion == VtpFuncion.sumaCifras) {
+      final texto = argumento.tipo == VtpTipoDato.fijo
+          ? argumento.valor as String
+          : _enteroNoNegativo(argumento).toString();
+      final suma = texto.split('').fold<int>(
+            0,
+            (total, digito) => total + int.parse(digito),
+          );
+      return VtpValor.entero(suma);
+    }
+    if (funcion == VtpFuncion.esPar || funcion == VtpFuncion.esImpar) {
+      final numero = _enteroNoNegativo(argumento);
+      final par = numero.isEven;
+      return VtpValor.logico(funcion == VtpFuncion.esPar ? par : !par);
+    }
+
+    if (argumento.tipo != VtpTipoDato.fecha) {
+      throw const VtpError('La función de calendario requiere una fecha.');
+    }
+    final fecha = argumento.valor as DateTime;
+    switch (funcion) {
+      case VtpFuncion.diaSemana:
+        // Convención del proyecto: domingo=1, lunes=2, ..., sábado=7.
+        return VtpValor.entero(fecha.weekday % 7 + 1);
+      case VtpFuncion.diaMes:
+        return VtpValor.entero(fecha.day);
+      case VtpFuncion.mes:
+        return VtpValor.entero(fecha.month);
+      case VtpFuncion.semanaAnio:
+        final primero = DateTime(fecha.year, 1, 1);
+        final domingoDelPrimero =
+            primero.subtract(Duration(days: primero.weekday % 7));
+        final domingo = fecha.subtract(Duration(days: fecha.weekday % 7));
+        return VtpValor.entero(
+          domingo.difference(domingoDelPrimero).inDays ~/ 7,
+        );
+      case VtpFuncion.decena:
+      case VtpFuncion.terminal:
+      case VtpFuncion.esDigito:
+      case VtpFuncion.esPareja:
+      case VtpFuncion.esPar:
+      case VtpFuncion.esImpar:
+      case VtpFuncion.sumaCifras:
+        throw const VtpError('Función no válida para fechas.');
+    }
+  }
+
+  String _comoFijo(VtpValor valor) {
+    if (valor.tipo == VtpTipoDato.fijo) return valor.valor as String;
+    if (valor.tipo == VtpTipoDato.entero) {
+      final numero = valor.valor as int;
+      if (numero >= 0 && numero <= 99) {
+        return numero.toString().padLeft(2, '0');
+      }
+    }
+    throw const VtpError('Esta función requiere un fijo de dos cifras (00-99).');
+  }
+
+  int _enteroNoNegativo(VtpValor valor) {
+    if (valor.tipo == VtpTipoDato.entero && (valor.valor as int) >= 0) {
+      return valor.valor as int;
+    }
+    if (valor.tipo == VtpTipoDato.digito) {
+      return int.parse(valor.valor as String);
+    }
+    throw const VtpError('Esta función requiere un entero no negativo.');
   }
 
   VtpValor _evaluarBinaria(VtpBinaria expresion, VtpContexto contexto) {
