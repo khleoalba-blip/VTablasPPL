@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtablas_ppl/ui/laboratorio_formulas_page.dart';
+import 'package:vtablasppl/ui/laboratorio_formulas_page.dart';
 
 void main() {
   testWidgets('seleccionar una casilla conserva su columna y fila', (tester) async {
