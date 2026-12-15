@@ -60,7 +60,7 @@ void main() {
       final regla = VtpReglaResultado(
         condicion: VtpConstante(VtpValor.logico(true)),
         acciones: [
-          const VtpAccionCalcular('primero', VtpConstante(VtpValor.entero(9))),
+          VtpAccionCalcular('primero', VtpConstante(VtpValor.entero(9))),
           const VtpAccionMarcar('Z99'),
         ],
       );
