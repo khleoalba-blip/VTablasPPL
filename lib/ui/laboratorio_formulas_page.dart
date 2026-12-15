@@ -42,7 +42,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         const SizedBox(height: 12),
         _seccion('Rejilla del patrón', Icons.grid_on, child: Column(
           children: [
-            Row(children: [const SizedBox(width: 28), for (final c in 'ABCDEFG') Expanded(child: Center(child: Text(c, style: const TextStyle(fontWeight: FontWeight.bold))))]),
+            Row(children: [const SizedBox(width: 28), for (final c in 'ABCDEFG'.split('')) Expanded(child: Center(child: Text(c, style: const TextStyle(fontWeight: FontWeight.bold))))]),
             for (var i = 0; i < _filas.length; i++)
               Row(children: [
                 SizedBox(width: 28, child: Text('${i + 1}', style: const TextStyle(color: Color(0xFF64748B)))),
