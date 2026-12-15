@@ -184,4 +184,46 @@ void main() {
   });
 
 
+  testWidgets('compila funciones de calendario con el campo fecha', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    Future<void> insertar(String nombre) async {
+      final chip = find.text(nombre).first;
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    await insertar('Función');
+    await insertar('Dato contexto');
+    final editar = find.byTooltip('Editar parámetros').first;
+    await tester.ensureVisible(editar);
+    await tester.pumpAndSettle();
+    await tester.tap(editar);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('parametro-bloque')),
+      'diaSemana',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
+    await tester.tap(validar);
+    await tester.pumpAndSettle();
+
+    expect(find.text(
+      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+    ), findsOneWidget);
+  });
+
 }

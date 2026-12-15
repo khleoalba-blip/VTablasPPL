@@ -24,6 +24,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     ('Operación', Icons.calculate_outlined, 'operacion'),
     ('Comparación', Icons.compare_arrows, 'comparacion'),
     ('Función', Icons.functions, 'funcion'),
+    ('Dato contexto', Icons.event_note_outlined, 'campo'),
     ('Condición SI', Icons.account_tree_outlined, 'condicion'),
     ('Marcar casilla', Icons.flag_outlined, 'marcar'),
     ('Calcular valor', Icons.output, 'calcular'),
@@ -53,6 +54,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         return '>=';
       case 'funcion':
         return 'decena';
+      case 'campo':
+        return 'fecha';
       case 'condicion':
         return 'condición lógica';
       case 'calcular':
@@ -87,7 +90,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       case 'comparacion':
         return 'Comparador (>=, <=, ==, !=)';
       case 'funcion':
-        return 'Función VTP';
+        return 'Función VTP (numérica o calendario)';
+      case 'campo':
+        return 'Dato de contexto (fecha, turno, posicion)';
       case 'calcular':
         return 'Nombre del resultado';
       default:
@@ -128,6 +133,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       ('Operación', 'operacion'),
       ('Comparación', 'comparacion'),
       ('Función', 'funcion'),
+      ('Dato contexto', 'campo'),
     ];
     return Container(
       width: double.infinity,
@@ -641,6 +647,17 @@ class _ParserBloquesVtp {
     if (bloque.tipo == 'referencia') {
       return VtpBloqueReferencia(id, bloque.parametro);
     }
+    if (bloque.tipo == 'campo') {
+      final campo = switch (bloque.parametro.trim().toLowerCase()) {
+        'fecha' => VtpCampoContexto.fecha,
+        'turno' => VtpCampoContexto.turno,
+        'posicion' || 'posición' => VtpCampoContexto.posicion,
+        _ => throw FormatException(
+          'Dato de contexto no reconocido: "${bloque.parametro}".',
+        ),
+      };
+      return VtpBloqueCampo(id, campo);
+    }
     if (bloque.tipo == 'numero') {
       final numero = num.tryParse(bloque.parametro);
       if (numero == null || !numero.isFinite) {
@@ -697,6 +714,16 @@ class _ParserBloquesVtp {
       case 'es impar': return VtpFuncion.esImpar;
       case 'sumacifras':
       case 'suma cifras': return VtpFuncion.sumaCifras;
+      case 'diasemana':
+      case 'día semana':
+      case 'dia semana': return VtpFuncion.diaSemana;
+      case 'diames':
+      case 'día mes':
+      case 'dia mes': return VtpFuncion.diaMes;
+      case 'mes': return VtpFuncion.mes;
+      case 'semanaanio':
+      case 'semana año':
+      case 'semana ano': return VtpFuncion.semanaAnio;
       default:
         throw FormatException('Función VTP no reconocida: "$texto".');
     }

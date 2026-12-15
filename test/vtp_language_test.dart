@@ -145,4 +145,58 @@ void main() {
           throwsA(isA<VtpError>()));
     });
   });
+  group('Funciones numéricas y de calendario VTP', () {
+    test('evalúa funciones numéricas sobre fijos y dígitos', () {
+      final contexto = VtpContexto(
+        casillas: {'A1': VtpValor.fijo('08')},
+      );
+      expect(interprete.evaluar(
+        const VtpLlamada(VtpFuncion.decena, VtpReferencia('A1')),
+        contexto,
+      ).valor, '0');
+      expect(interprete.evaluar(
+        const VtpLlamada(VtpFuncion.terminal, VtpReferencia('A1')),
+        contexto,
+      ).valor, '8');
+      expect(interprete.evaluar(
+        const VtpLlamada(VtpFuncion.sumaCifras, VtpReferencia('A1')),
+        contexto,
+      ).valor, 8);
+      expect(interprete.evaluar(
+        VtpLlamada(VtpFuncion.esPar,
+          VtpConstante(VtpValor.entero(8))),
+        contexto,
+      ).valor, true);
+    });
+
+    test('extrae día de semana, día del mes, mes y semana del año', () {
+      final contexto = VtpContexto(
+        casillas: const {},
+        fecha: DateTime(2026, 12, 15),
+      );
+      VtpValor calendario(VtpFuncion funcion) => interprete.evaluar(
+        VtpLlamada(funcion,
+          const VtpReferenciaCampo(VtpCampoContexto.fecha)),
+        contexto,
+      );
+      expect(calendario(VtpFuncion.diaSemana).valor, 3);
+      expect(calendario(VtpFuncion.diaMes).valor, 15);
+      expect(calendario(VtpFuncion.mes).valor, 12);
+      expect(calendario(VtpFuncion.semanaAnio).valor, 50);
+    });
+
+    test('rechaza función de calendario si falta la fecha', () {
+      expect(
+        () => interprete.evaluar(
+          const VtpLlamada(
+            VtpFuncion.diaMes,
+            VtpReferenciaCampo(VtpCampoContexto.fecha),
+          ),
+          VtpContexto(casillas: const {}),
+        ),
+        throwsA(isA<VtpError>()),
+      );
+    });
+  });
+
 }
