@@ -96,4 +96,51 @@ void main() {
     expect(find.text('Falta un valor después de "+".'), findsOneWidget);
   });
 
+
+  testWidgets('compila varios bloques Calcular con identidades independientes', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    Future<void> insertar(String nombre) async {
+      final chip = find.text(nombre).first;
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    await insertar('Referencia');
+    await insertar('Comparación');
+    await insertar('Número');
+    await insertar('Calcular valor');
+    await insertar('Calcular valor');
+
+    final editar = find.byTooltip('Editar parámetros').last;
+    await tester.ensureVisible(editar);
+    await tester.pumpAndSettle();
+    await tester.tap(editar);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('parametro-bloque')),
+      'total',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
+    await tester.tap(validar);
+    await tester.pumpAndSettle();
+
+    expect(find.text(
+      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+    ), findsOneWidget);
+  });
+
 }

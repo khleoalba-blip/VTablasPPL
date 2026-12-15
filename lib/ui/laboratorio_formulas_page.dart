@@ -130,7 +130,10 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         if (bloque.tipo == 'marcar') {
           acciones.add(VtpBloqueAccionMarcar(bloque.id, bloque.parametro));
         } else if (bloque.tipo == 'calcular') {
-          final calculo = _ParserBloquesVtp(_bloques, sufijoId: '-calc').parse();
+          final calculo = _ParserBloquesVtp(
+            _bloques,
+            sufijoId: '-calc-${bloque.id}',
+          ).parse();
           acciones.add(VtpBloqueAccionCalcular(
             bloque.id,
             bloque.parametro,
