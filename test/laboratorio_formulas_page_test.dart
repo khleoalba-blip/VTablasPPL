@@ -31,7 +31,7 @@ void main() {
   });
 
   testWidgets('compila una expresión visual con precedencia y comparación', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1000, 1800));
+    tester.view.physicalSize = const Size(1000, 1800);
     await tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -68,7 +68,7 @@ void main() {
   });
 
   testWidgets('informa cuando la expresión termina con un operador', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1000, 1800));
+    tester.view.physicalSize = const Size(1000, 1800);
     await tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
