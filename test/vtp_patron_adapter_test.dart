@@ -228,7 +228,7 @@ void main() {
 
       expect(contexto.resolver('A5').valor, '64');
       expect(contexto.resolver('D6').valor, '27');
-      expect(contexto.referenciasRelativas, {'A5': 'A5', 'D6': 'D6'});
+      expect(contexto.referenciasRelativas, {'A5': 'A10', 'D6': 'D11'});
     });
 
     test('rechaza coordenadas Cubabingo que exceden siete columnas', () {
