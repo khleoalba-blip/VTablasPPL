@@ -166,6 +166,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             children: [
               for (final tipo in tipos)
                 ActionChip(
+                  key: ValueKey('agregar-rama-${padre.id}-${rama}-${tipo.$2}'),
                   visualDensity: VisualDensity.compact,
                   label: Text('+ ${tipo.$1}', style: const TextStyle(fontSize: 10)),
                   onPressed: () => _agregarABranch(padre, rama, tipo.$2, tipo.$1),
