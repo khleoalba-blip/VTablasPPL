@@ -21,7 +21,6 @@ void main() {
         referenciasRelativas: const {'A2': 'D4'},
         posicion: 3,
       );
-
       expect(contexto.resolver('A2').valor, '82');
       expect(contexto.resolver('A2.1').valor, '8');
       expect(contexto.resolver('A2.2').valor, '2');
@@ -37,9 +36,108 @@ void main() {
         referenciasRelativas: const {'A2': 'D4'},
         posicion: 1,
       );
-
       expect(contexto.resolver('A2').valor, '82');
       expect(contexto.resolver('D4').valor, '82');
+    });
+
+    test('deriva referencias usando el día y la rejilla de cada coincidencia', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261215, turno: 'E', fijo: '82'),
+          CeldaOrigen(orden: 20261217, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'E',
+        ordenAncla: 20261217,
+        ordenHasta: 20261219,
+        turnos: const ['E'],
+        claves: const {'20261217|E', '20261219|E'},
+      );
+      final contexto = VtpAdaptadorCoincidencia.desdePatron(
+        patron: patron,
+        coincidencia: aparicion,
+        indices: const {
+          'FL': {
+            20261217: {'E': '82'},
+            20261219: {'E': '31'},
+          },
+        },
+        posicion: 2,
+      );
+
+      // El dibujo original cae martes/jueves (C1/E1); esta aparición,
+      // jueves/sábado (E1/G1). Las referencias siguen al dibujo.
+      expect(contexto.resolver('C1').valor, '82');
+      expect(contexto.resolver('E1').valor, '31');
+      expect(contexto.referenciasRelativas, {'C1': 'E1', 'E1': 'G1'});
+      expect(contexto.posicion!.valor, 2);
+    });
+
+    test('mapea turnos como filas independientes de la rejilla', () {
+      final patron = PatronTabla.construir(
+        estado: 'GA',
+        elegidas: const [
+          CeldaOrigen(orden: 20261214, turno: 'M', fijo: '12'),
+          CeldaOrigen(orden: 20261214, turno: 'E', fijo: '34'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'GA',
+        turno: 'M',
+        ordenAncla: 20261221,
+        ordenHasta: 20261221,
+        turnos: const ['M', 'E'],
+        claves: const {'20261221|M', '20261221|E'},
+      );
+      final contexto = VtpAdaptadorCoincidencia.desdePatron(
+        patron: patron,
+        coincidencia: aparicion,
+        indices: const {
+          'GA': {
+            20261221: {'M': '56', 'E': '78'},
+          },
+        },
+        posicion: 1,
+      );
+
+      expect(contexto.resolver('B1').valor, '56');
+      expect(contexto.resolver('B2').valor, '78');
+      expect(contexto.referenciasRelativas, {'B1': 'B1', 'B2': 'B2'});
+    });
+
+    test('rechaza una casilla que no pertenece a la coincidencia', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261215, turno: 'E', fijo: '82'),
+          CeldaOrigen(orden: 20261217, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'E',
+        ordenAncla: 20261217,
+        ordenHasta: 20261219,
+        turnos: const ['E'],
+        claves: const {'20261217|E'},
+      );
+      expect(
+        () => VtpAdaptadorCoincidencia.desdePatron(
+          patron: patron,
+          coincidencia: aparicion,
+          indices: const {
+            'FL': {
+              20261217: {'E': '82'},
+              20261219: {'E': '31'},
+            },
+          },
+          posicion: 1,
+        ),
+        throwsA(isA<VtpError>()),
+      );
     });
 
     test('rechaza referencias relativas sin valor en la rejilla coincidente', () {
