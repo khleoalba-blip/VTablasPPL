@@ -89,5 +89,18 @@ void main() {
       expect(resultados.aceptadas, 0);
       expect(resultados.errores, 0);
     });
+
+    test('la evaluación general conserva resultados numéricos sin clasificarlos', () {
+      final resultados = motor.evaluar(
+        VtpConstante(VtpValor.entero(42)),
+        [VtpContexto(casillas: const {})],
+      );
+
+      expect(resultados.exitosas, 1);
+      expect(resultados.resultados.single.valor!.valor, 42);
+      expect(resultados.resultados.single.condicion, isNull);
+      expect(resultados.aceptadas, 0);
+      expect(resultados.rechazadas, 0);
+    });
   });
 }
