@@ -303,7 +303,10 @@ void main() {
     expect(anillo, contains('20260204|E'));
     expect(anillo, contains('20260206|E'));
     expect(anillo, contains('20260206|N'));
-    expect(anillo, contains('20260208|N'));
+    // El domingo 08/02 está en la primera columna de la fila siguiente;
+    // no es vecina horizontal del sábado 07/02: el borde semanal no envuelve.
+    expect(anillo, isNot(contains('20260208|N')));
+    expect(anillo, contains('20260214|N'));
     expect(anillo, isNot(contains('20260205|M')));
     expect(anillo.intersection(coincidencia.claves), isEmpty);
   });
