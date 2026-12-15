@@ -133,7 +133,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final items = find.byWidgetPredicate((w) => w is PopupMenuItem<dynamic>);
-    expect(items, findsNWidgets(4));
+    expect(items, findsNWidgets(5));
+    expect(find.text('Laboratorio de fórmulas'), findsOneWidget);
 
     for (final icono in tester.widgetList<Icon>(
       find.descendant(of: items, matching: find.byType(Icon)),
