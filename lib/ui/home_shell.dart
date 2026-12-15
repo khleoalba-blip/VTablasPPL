@@ -8,6 +8,7 @@ import 'historial_page.dart';
 import 'ia_settings_page.dart';
 import 'jugada_page.dart';
 import 'laboratorio_page.dart';
+import 'laboratorio_formulas_page.dart';
 import 'prediccion_page.dart';
 import 'tabla_page.dart';
 import 'widgets/panel_alertas.dart';
@@ -102,6 +103,8 @@ class _HomeShellState extends State<HomeShell> {
                       _abrir(context, 'Jugada', (_) => JugadaPage(state: widget.state));
                     case 'laboratorio':
                       _abrir(context, 'Laboratorio', (_) => LaboratorioPage(state: widget.state));
+                    case 'formulas':
+                      _abrir(context, 'Laboratorio de fórmulas', (_) => const LaboratorioFormulasPage());
                     case 'ia':
                       _abrir(context, 'Inteligencia artificial', (_) => const IaSettingsPage());
                     case 'ayuda':
@@ -111,6 +114,7 @@ class _HomeShellState extends State<HomeShell> {
                 itemBuilder: (context) => <PopupMenuEntry<String>>[
                   _opcion('jugada', Icons.savings_outlined, 'Jugada'),
                   _opcion('laboratorio', Icons.science_outlined, 'Laboratorio'),
+                  _opcion('formulas', Icons.extension_outlined, 'Laboratorio de fórmulas'),
                   _opcion('ia', Icons.auto_awesome, 'Inteligencia artificial · NVIDIA'),
                   _opcion('ayuda', Icons.help_outline, 'Ayuda'),
                 ],
