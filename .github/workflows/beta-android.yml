@@ -40,6 +40,8 @@ jobs:
   android:
     name: Construir y publicar APK Android
     needs: validar
+    # Los pushes normales solo validan; el APK se genera bajo demanda al finalizar el desarrollo.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
