@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../logic/vtp_blocks.dart';
+import '../logic/vtp_language.dart';
 
 /// Editor visual independiente del Laboratorio de análisis habitual.
 class LaboratorioFormulasPage extends StatefulWidget {
@@ -13,6 +15,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   String? _casillaSeleccionada;
   final List<_BloqueEditor> _bloques = <_BloqueEditor>[];
   int _siguienteId = 1;
+  String? _estadoValidacion;
+  bool? _formulaCompilada;
 
   static const _paleta = <(String, IconData, String)>[
     ('Referencia', Icons.grid_view, 'referencia'),
@@ -109,6 +113,45 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         return 'Nombre del resultado';
       default:
         return 'Parámetro';
+    }
+  }
+
+
+  void _validarFormula() {
+    try {
+      if (_bloques.any((bloque) => bloque.tipo == 'condicion')) {
+        throw const FormatException(
+          'El bloque Condición SI necesita que conectemos sus ramas SI y SI NO.',
+        );
+      }
+      final expresion = _ParserBloquesVtp(_bloques).parse();
+      final acciones = <VtpBloqueAccion>[];
+      for (final bloque in _bloques) {
+        if (bloque.tipo == 'marcar') {
+          acciones.add(VtpBloqueAccionMarcar(bloque.id, bloque.parametro));
+        } else if (bloque.tipo == 'calcular') {
+          final calculo = _ParserBloquesVtp(_bloques, sufijoId: '-calc').parse();
+          acciones.add(VtpBloqueAccionCalcular(
+            bloque.id,
+            bloque.parametro,
+            calculo,
+          ));
+        }
+      }
+      const VtpCompiladorVisual().compilarRegla(
+        condicion: expresion,
+        acciones: acciones,
+      );
+      setState(() {
+        _formulaCompilada = true;
+        _estadoValidacion =
+            'Bloques compilados correctamente. La fórmula no se ejecutó.';
+      });
+    } on Object catch (error) {
+      setState(() {
+        _formulaCompilada = false;
+        _estadoValidacion = error.toString().replaceFirst('FormatException: ', '');
+      });
     }
   }
 
@@ -268,6 +311,50 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           ],
         )),
         const SizedBox(height: 12),
+
+        _seccion('Validación VTP', Icons.fact_check_outlined, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const ValueKey('validar-formula'),
+                onPressed: _bloques.isEmpty ? null : _validarFormula,
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text('Validar fórmula'),
+              ),
+            ),
+            if (_estadoValidacion != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    _formulaCompilada == true ? Icons.check_circle : Icons.error_outline,
+                    size: 18,
+                    color: _formulaCompilada == true
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFFB91C1C),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      _estadoValidacion!,
+                      key: const ValueKey('estado-validacion-formula'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _formulaCompilada == true
+                            ? const Color(0xFF166534)
+                            : const Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        )),
+        const SizedBox(height: 12),
         _seccion('Vista previa', Icons.visibility_outlined, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -319,4 +406,134 @@ class _BloqueEditor {
   final String tipo;
   final String nombre;
   String parametro;
+}
+
+
+/// Analizador de la secuencia visual. Convierte operandos y operadores
+/// infijos en un árbol VTP respetando precedencia y asociatividad.
+class _ParserBloquesVtp {
+  _ParserBloquesVtp(
+    List<_BloqueEditor> bloques, {
+    this.sufijoId = '',
+  }) : _tokens = bloques
+      .where((bloque) => bloque.tipo != 'marcar' && bloque.tipo != 'calcular')
+      .toList();
+
+  final List<_BloqueEditor> _tokens;
+  final String sufijoId;
+  int _indice = 0;
+
+  VtpBloqueVisual parse() {
+    if (_tokens.isEmpty) {
+      throw const FormatException('Añade una referencia o un número.');
+    }
+    final resultado = _expresion(0);
+    if (_indice != _tokens.length) {
+      throw FormatException(
+        'Bloque inesperado: ${_tokens[_indice].nombre}. Revisa el orden.',
+      );
+    }
+    return resultado;
+  }
+
+  VtpBloqueVisual _expresion(int precedenciaMinima) {
+    var izquierda = _primario();
+    while (_indice < _tokens.length) {
+      final operador = _tokens[_indice];
+      if (operador.tipo != 'operacion' && operador.tipo != 'comparacion') {
+        break;
+      }
+      final info = _leerOperador(operador.parametro);
+      if (info.$2 < precedenciaMinima) break;
+      _indice++;
+      if (_indice >= _tokens.length) {
+        throw FormatException('Falta un valor después de "${operador.parametro}".');
+      }
+      final derecha = _expresion(info.$2 + 1);
+      izquierda = VtpBloqueBinario(
+        '${operador.id}$sufijoId',
+        izquierda: izquierda,
+        operador: info.$1,
+        derecha: derecha,
+      );
+    }
+    return izquierda;
+  }
+
+  VtpBloqueVisual _primario() {
+    if (_indice >= _tokens.length) {
+      throw const FormatException('Falta un valor en la fórmula.');
+    }
+    final bloque = _tokens[_indice++];
+    final id = '${bloque.id}$sufijoId';
+    if (bloque.tipo == 'funcion') {
+      final funcion = _leerFuncion(bloque.parametro);
+      if (_indice >= _tokens.length) {
+        throw FormatException('La función "${bloque.parametro}" necesita un argumento.');
+      }
+      return VtpBloqueFuncion(id, funcion, _primario());
+    }
+    if (bloque.tipo == 'referencia') {
+      return VtpBloqueReferencia(id, bloque.parametro);
+    }
+    if (bloque.tipo == 'numero') {
+      final numero = num.tryParse(bloque.parametro);
+      if (numero == null || !numero.isFinite) {
+        throw FormatException('" ${bloque.parametro} " no es un número válido.');
+      }
+      final valor = numero is int
+          ? VtpValor.entero(numero)
+          : VtpValor.decimal(numero);
+      return VtpBloqueConstante(id, valor);
+    }
+    throw FormatException(
+      'El bloque "${bloque.nombre}" no puede usarse como operando.',
+    );
+  }
+
+  (VtpOperador, int) _leerOperador(String texto) {
+    switch (texto.trim().toLowerCase()) {
+      case '+': return (VtpOperador.sumar, 4);
+      case '-': return (VtpOperador.restar, 4);
+      case '*':
+      case 'x':
+      case '×': return (VtpOperador.multiplicar, 5);
+      case '/':
+      case '÷': return (VtpOperador.dividir, 5);
+      case '%': return (VtpOperador.modulo, 5);
+      case '>': return (VtpOperador.mayor, 3);
+      case '<': return (VtpOperador.menor, 3);
+      case '>=': return (VtpOperador.mayorIgual, 3);
+      case '<=': return (VtpOperador.menorIgual, 3);
+      case '=':
+      case '==': return (VtpOperador.igual, 3);
+      case '!=':
+      case '<>': return (VtpOperador.distinto, 3);
+      case 'y':
+      case '&&': return (VtpOperador.y, 2);
+      case 'o':
+      case '||': return (VtpOperador.o, 1);
+      default:
+        throw FormatException('Operador no reconocido: "$texto".');
+    }
+  }
+
+  VtpFuncion _leerFuncion(String texto) {
+    switch (texto.trim().toLowerCase()) {
+      case 'decena': return VtpFuncion.decena;
+      case 'terminal': return VtpFuncion.terminal;
+      case 'esdigito':
+      case 'es dígito': return VtpFuncion.esDigito;
+      case 'espareja':
+      case 'es pareja': return VtpFuncion.esPareja;
+      case 'espar':
+      case 'es par': return VtpFuncion.esPar;
+      case 'esimpar':
+      case 'es impar': return VtpFuncion.esImpar;
+      case 'sumacifras':
+      case 'suma cifras': return VtpFuncion.sumaCifras;
+      default:
+        throw FormatException('Función VTP no reconocida: "$texto".');
+    }
+  }
 }
