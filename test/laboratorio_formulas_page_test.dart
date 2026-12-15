@@ -31,6 +31,10 @@ void main() {
   });
 
   testWidgets('compila una expresión visual con precedencia y comparación', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1000, 1800));
+    await tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: LaboratorioFormulasPage(),
     )));
@@ -38,8 +42,9 @@ void main() {
     Future<void> insertar(String nombre) async {
       final chip = find.text(nombre).first;
       await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
       await tester.tap(chip);
-      await tester.pump();
+      await tester.pumpAndSettle();
     }
 
     await insertar('Referencia');
@@ -49,30 +54,45 @@ void main() {
     await insertar('Número');
 
     final validar = find.byKey(const ValueKey('validar-formula'));
+    expect(validar, findsOneWidget);
     await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
     await tester.tap(validar);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
+    final estado = find.byKey(const ValueKey('estado-validacion-formula'));
+    await tester.ensureVisible(estado);
     expect(find.text(
       'Bloques compilados correctamente. La fórmula no se ejecutó.',
     ), findsOneWidget);
   });
 
   testWidgets('informa cuando la expresión termina con un operador', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1000, 1800));
+    await tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: LaboratorioFormulasPage(),
     )));
 
-    await tester.tap(find.text('Referencia').first);
-    await tester.pump();
-    await tester.tap(find.text('Operación').first);
-    await tester.pump();
+    for (final nombre in ['Referencia', 'Operación']) {
+      final chip = find.text(nombre).first;
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
 
     final validar = find.byKey(const ValueKey('validar-formula'));
+    expect(validar, findsOneWidget);
     await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
     await tester.tap(validar);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
+    final estado = find.byKey(const ValueKey('estado-validacion-formula'));
+    await tester.ensureVisible(estado);
     expect(find.text('Falta un valor después de "+".'), findsOneWidget);
   });
 
