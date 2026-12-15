@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtablasppl/logic/vtp_actions.dart';
 import 'package:vtablasppl/logic/vtp_blocks.dart';
 import 'package:vtablasppl/logic/vtp_language.dart';
 
@@ -13,13 +12,13 @@ void main() {
           'gt',
           operador: VtpOperador.mayor,
           izquierda: const VtpBloqueReferencia('ref-a2', 'A2'),
-          derecha: const VtpBloqueConstante('five', VtpValor.entero(5)),
+          derecha: VtpBloqueConstante('five', VtpValor.entero(5)),
         ),
         derecha: VtpBloqueBinario(
           'eq',
           operador: VtpOperador.igual,
           izquierda: const VtpBloqueReferencia('ref-b2', 'B2'),
-          derecha: const VtpBloqueConstante('ten', VtpValor.entero(10)),
+          derecha: VtpBloqueConstante('ten', VtpValor.entero(10)),
         ),
       );
 
@@ -34,7 +33,7 @@ void main() {
               'mul',
               operador: VtpOperador.multiplicar,
               izquierda: const VtpBloqueReferencia('calc-ref', 'A2'),
-              derecha: const VtpBloqueConstante('two', VtpValor.entero(2)),
+              derecha: VtpBloqueConstante('two', VtpValor.entero(2)),
             ),
           ),
         ],
@@ -60,7 +59,7 @@ void main() {
     test('rechaza identidades duplicadas entre expresión y acciones', () {
       expect(
         () => const VtpCompiladorVisual().compilarRegla(
-          condicion: const VtpBloqueConstante('same', VtpValor.logico(true)),
+          condicion: VtpBloqueConstante('same', VtpValor.logico(true)),
           acciones: [const VtpBloqueAccionMarcar('same', 'A1')],
         ),
         throwsA(isA<VtpError>()),
@@ -70,7 +69,7 @@ void main() {
     test('rechaza identidades vacías y referencias vacías', () {
       expect(
         () => const VtpCompiladorVisual().compilarRegla(
-          condicion: const VtpBloqueConstante(' ', VtpValor.logico(true)),
+          condicion: VtpBloqueConstante(' ', VtpValor.logico(true)),
         ),
         throwsA(isA<VtpError>()),
       );
@@ -87,7 +86,7 @@ void main() {
         'n1',
         VtpBloqueNegacion(
           'n2',
-          const VtpBloqueConstante('v', VtpValor.logico(true)),
+          VtpBloqueConstante('v', VtpValor.logico(true)),
         ),
       );
       expect(
@@ -97,7 +96,7 @@ void main() {
       );
       expect(
         () => const VtpCompiladorVisual().compilarRegla(
-          condicion: const VtpBloqueRepetir(
+          condicion: VtpBloqueRepetir(
             'repeat',
             veces: 1001,
             expresion: VtpBloqueIndice('index'),
