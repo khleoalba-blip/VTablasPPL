@@ -181,11 +181,6 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
 
   void _validarFormula() {
     try {
-      if (_bloques.any((bloque) => bloque.tipo == 'condicion')) {
-        throw const FormatException(
-          'El bloque Condición SI necesita que conectemos sus ramas SI y SI NO.',
-        );
-      }
       final expresion = _ParserBloquesVtp(_bloques).parse();
       final acciones = <VtpBloqueAccion>[];
       for (final bloque in _bloques) {

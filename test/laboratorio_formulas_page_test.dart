@@ -143,4 +143,45 @@ void main() {
     ), findsOneWidget);
   });
 
+  testWidgets('compila el bloque SI con condición y ramas SI y SI NO', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    Future<void> insertarRama(String rama, String tipo) async {
+      final control = find.byKey(ValueKey('agregar-rama-b1-$rama-$tipo'));
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
+    final condicion = find.text('Condición SI').first;
+    await tester.ensureVisible(condicion);
+    await tester.pumpAndSettle();
+    await tester.tap(condicion);
+    await tester.pumpAndSettle();
+
+    await insertarRama('condicion', 'referencia');
+    await insertarRama('condicion', 'comparacion');
+    await insertarRama('condicion', 'numero');
+    await insertarRama('siVerdadero', 'referencia');
+    await insertarRama('siFalso', 'numero');
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
+    await tester.tap(validar);
+    await tester.pumpAndSettle();
+
+    expect(find.text(
+      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+    ), findsOneWidget);
+  });
+
+
 }
