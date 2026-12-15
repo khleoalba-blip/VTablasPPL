@@ -4,7 +4,7 @@
 /// código Dart ni ejecuta expresiones arbitrarias.
 library;
 
-enum VtpTipoDato { entero, decimal, digito, fijo, logico, fecha }
+enum VtpTipoDato { entero, decimal, digito, fijo, logico, fecha, turno, posicion }
 
 class VtpError implements Exception {
   const VtpError(this.mensaje);
@@ -44,6 +44,17 @@ class VtpValor {
   }
 
   factory VtpValor.logico(bool valor) => VtpValor._(VtpTipoDato.logico, valor);
+
+  factory VtpValor.turno(String valor) {
+    final normalizado = valor.trim();
+    if (normalizado.isEmpty) throw const VtpError('El turno no puede estar vacío.');
+    return VtpValor._(VtpTipoDato.turno, normalizado);
+  }
+
+  factory VtpValor.posicion(int valor) {
+    if (valor < 1) throw const VtpError('La posición debe ser un entero positivo.');
+    return VtpValor._(VtpTipoDato.posicion, valor);
+  }
 
   /// Fecha civil sin depender de la hora ni de la zona horaria.
   factory VtpValor.fecha(DateTime valor) => VtpValor._(
@@ -92,6 +103,14 @@ class VtpReferencia extends VtpExpresion {
   final String referencia;
 }
 
+enum VtpCampoContexto { fecha, turno, posicion }
+
+/// Referencia a metadatos de la aparición que se está evaluando.
+class VtpReferenciaCampo extends VtpExpresion {
+  const VtpReferenciaCampo(this.campo);
+  final VtpCampoContexto campo;
+}
+
 enum VtpOperador {
   sumar, restar, multiplicar, dividir, modulo,
   mayor, menor, mayorIgual, menorIgual, igual, distinto, y, o,
@@ -132,12 +151,35 @@ class VtpCondicional extends VtpExpresion {
   final VtpExpresion siFalso;
 }
 
-/// Contexto inmutable de una evaluación. Las claves usan A2, B4, etc.
+/// Contexto inmutable de UNA aparición. El buscador crea uno por cada
+/// rejilla coincidente, con sus propias casillas y metadatos.
 class VtpContexto {
-  VtpContexto({required Map<String, VtpValor> casillas})
-      : casillas = Map<String, VtpValor>.unmodifiable(casillas);
+  VtpContexto({
+    required Map<String, VtpValor> casillas,
+    DateTime? fecha,
+    String? turno,
+    int? posicion,
+  })  : casillas = Map<String, VtpValor>.unmodifiable(casillas),
+        fecha = fecha == null ? null : VtpValor.fecha(fecha),
+        turno = turno == null ? null : VtpValor.turno(turno),
+        posicion = posicion == null ? null : VtpValor.posicion(posicion);
 
   final Map<String, VtpValor> casillas;
+  final VtpValor? fecha;
+  final VtpValor? turno;
+  final VtpValor? posicion;
+
+  VtpValor resolverCampo(VtpCampoContexto campo) {
+    final valor = switch (campo) {
+      VtpCampoContexto.fecha => fecha,
+      VtpCampoContexto.turno => turno,
+      VtpCampoContexto.posicion => posicion,
+    };
+    if (valor == null) {
+      throw VtpError('El dato de contexto $campo no está disponible en esta aparición.');
+    }
+    return valor;
+  }
 
   VtpValor resolver(String referencia) {
     if (!RegExp(r'^[A-G][1-9]\d*(?:\.[12])?$').hasMatch(referencia)) {
@@ -167,6 +209,7 @@ class VtpInterprete {
   VtpValor evaluar(VtpExpresion expresion, VtpContexto contexto) {
     if (expresion is VtpConstante) return expresion.valor;
     if (expresion is VtpReferencia) return contexto.resolver(expresion.referencia);
+    if (expresion is VtpReferenciaCampo) return contexto.resolverCampo(expresion.campo);
     if (expresion is VtpLlamada) {
       return _evaluarFuncion(expresion, contexto);
     }
