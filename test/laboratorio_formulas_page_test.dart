@@ -304,4 +304,37 @@ class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
   @override
   Future<List<VtpFormulaGuardada>> listar() async =>
       _formulas.values.toList(growable: false);
+
+  testWidgets('compila Repetir con índice dentro de su expresión', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(),
+    )));
+
+    final repetir = find.text('Repetir').first;
+    await tester.ensureVisible(repetir);
+    await tester.pumpAndSettle();
+    await tester.tap(repetir);
+    await tester.pumpAndSettle();
+
+    final indice = find.byKey(const ValueKey('agregar-rama-b1-expresion-indice'));
+    await tester.ensureVisible(indice);
+    await tester.pumpAndSettle();
+    await tester.tap(indice);
+    await tester.pumpAndSettle();
+
+    final validar = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(validar);
+    await tester.pumpAndSettle();
+    await tester.tap(validar);
+    await tester.pumpAndSettle();
+
+    expect(find.text(
+      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+    ), findsOneWidget);
+  });
+
 }

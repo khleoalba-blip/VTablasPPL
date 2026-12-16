@@ -38,6 +38,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     ('Función', Icons.functions, 'funcion'),
     ('Dato contexto', Icons.event_note_outlined, 'campo'),
     ('Condición SI', Icons.account_tree_outlined, 'condicion'),
+    ('Repetir', Icons.repeat, 'repetir'),
     ('Marcar casilla', Icons.flag_outlined, 'marcar'),
     ('Calcular valor', Icons.output, 'calcular'),
   ];
@@ -70,6 +71,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         return 'fecha';
       case 'condicion':
         return 'condición lógica';
+      case 'repetir':
+        return '3';
       case 'calcular':
         return 'resultado';
       default:
@@ -107,6 +110,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         return 'Dato de contexto (fecha, turno, posicion)';
       case 'calcular':
         return 'Nombre del resultado';
+      case 'repetir':
+        return 'Cantidad de repeticiones (0–1000)';
       default:
         return 'Parámetro';
     }
@@ -121,6 +126,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     final destino = switch (rama) {
       'condicion' => padre.condicion,
       'siVerdadero' => padre.siVerdadero,
+      'expresion' => padre.expresion,
       _ => padre.siFalso,
     };
     setState(() {
@@ -146,6 +152,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       ('Comparación', 'comparacion'),
       ('Función', 'funcion'),
       ('Dato contexto', 'campo'),
+      ('Índice de repetición', 'indice'),
     ];
     return Container(
       width: double.infinity,
@@ -310,6 +317,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           validarIds(bloque.condicion);
           validarIds(bloque.siVerdadero);
           validarIds(bloque.siFalso);
+          validarIds(bloque.expresion);
         }
       }
       validarIds(restaurados);
@@ -340,7 +348,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     for (final bloque in bloques) {
       final numero = int.tryParse(bloque.id.substring(1)) ?? 0;
       if (numero > maximo) maximo = numero;
-      for (final rama in [bloque.condicion, bloque.siVerdadero, bloque.siFalso]) {
+      for (final rama in [bloque.condicion, bloque.siVerdadero, bloque.siFalso, bloque.expresion]) {
         final maximoRama = _maximoId(rama);
         if (maximoRama > maximo) maximo = maximoRama;
       }
@@ -574,15 +582,19 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                           ],
                         ),
                       ),
-                      if (bloque.tipo == 'condicion') ...[
+                      if (bloque.tipo == 'condicion' || bloque.tipo == 'repetir') ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Column(
-                            children: [
-                              _editorRama(bloque, 'condicion', 'CONDICIÓN (debe ser lógica)'),
-                              _editorRama(bloque, 'siVerdadero', 'SI ES VERDADERO'),
-                              _editorRama(bloque, 'siFalso', 'SI ES FALSO'),
-                            ],
+                            children: bloque.tipo == 'condicion'
+                                ? [
+                                    _editorRama(bloque, 'condicion', 'CONDICIÓN (debe ser lógica)'),
+                                    _editorRama(bloque, 'siVerdadero', 'SI ES VERDADERO'),
+                                    _editorRama(bloque, 'siFalso', 'SI ES FALSO'),
+                                  ]
+                                : [
+                                    _editorRama(bloque, 'expresion', 'EXPRESIÓN A REPETIR'),
+                                  ],
                           ),
                         ),
                         const Divider(height: 16),
@@ -744,7 +756,8 @@ class _BloqueEditor {
   _BloqueEditor(this.id, this.tipo, this.nombre, {required this.parametro})
       : condicion = <_BloqueEditor>[],
         siVerdadero = <_BloqueEditor>[],
-        siFalso = <_BloqueEditor>[];
+        siFalso = <_BloqueEditor>[],
+        expresion = <_BloqueEditor>[];
 
   factory _BloqueEditor.fromJson(Map<String, dynamic> json, {int profundidad = 0}) {
     if (profundidad > 64) {
@@ -759,7 +772,7 @@ class _BloqueEditor {
         : null;
     const tiposPermitidos = {
       'referencia', 'numero', 'operacion', 'comparacion', 'funcion',
-      'campo', 'condicion', 'marcar', 'calcular',
+      'campo', 'condicion', 'marcar', 'calcular', 'repetir', 'indice',
     };
     if (id is! String || numeroId == null || numeroId < 1 ||
         tipo is! String || !tiposPermitidos.contains(tipo) ||
@@ -785,6 +798,7 @@ class _BloqueEditor {
     bloque.condicion.addAll(leerRama('condicion'));
     bloque.siVerdadero.addAll(leerRama('siVerdadero'));
     bloque.siFalso.addAll(leerRama('siFalso'));
+    bloque.expresion.addAll(leerRama('expresion'));
     return bloque;
   }
 
@@ -796,6 +810,7 @@ class _BloqueEditor {
     'condicion': condicion.map((bloque) => bloque.toJson()).toList(growable: false),
     'siVerdadero': siVerdadero.map((bloque) => bloque.toJson()).toList(growable: false),
     'siFalso': siFalso.map((bloque) => bloque.toJson()).toList(growable: false),
+    'expresion': expresion.map((bloque) => bloque.toJson()).toList(growable: false),
   };
 
   final String id;
@@ -805,6 +820,7 @@ class _BloqueEditor {
   final List<_BloqueEditor> condicion;
   final List<_BloqueEditor> siVerdadero;
   final List<_BloqueEditor> siFalso;
+  final List<_BloqueEditor> expresion;
 }
 
 
@@ -871,6 +887,26 @@ class _ParserBloquesVtp {
         throw FormatException('La función "${bloque.parametro}" necesita un argumento.');
       }
       return VtpBloqueFuncion(id, funcion, _primario());
+    }
+    if (bloque.tipo == 'indice') {
+      return VtpBloqueIndice(id);
+    }
+    if (bloque.tipo == 'repetir') {
+      final veces = int.tryParse(bloque.parametro.trim());
+      if (veces == null || veces < 0 || veces > 1000) {
+        throw const FormatException('Repetir admite entre 0 y 1000 iteraciones.');
+      }
+      if (bloque.expresion.isEmpty) {
+        throw const FormatException('El bloque Repetir necesita una expresión.');
+      }
+      return VtpBloqueRepetir(
+        id,
+        veces: veces,
+        expresion: _ParserBloquesVtp(
+          bloque.expresion,
+          sufijoId: sufijoId,
+        ).parse(),
+      );
     }
     if (bloque.tipo == 'condicion') {
       if (bloque.condicion.isEmpty ||

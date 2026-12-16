@@ -35,6 +35,9 @@ void main() {
               {'id': 'b3', 'tipo': 'numero', 'nombre': 'Número', 'parametro': '7'}
             ],
             'siFalso': [],
+            'expresion': [
+              {'id': 'b4', 'tipo': 'indice', 'nombre': 'Índice', 'parametro': ''}
+            ],
           }
         ],
       },
@@ -50,6 +53,7 @@ void main() {
     expect(formulas.last.contenido['cantidadFilas'], 4);
     final bloque = (formulas.last.contenido['bloques'] as List).single as Map;
     expect((bloque['siVerdadero'] as List).length, 1);
+    expect((bloque['expresion'] as List).length, 1);
   });
 
   test('guardar con el mismo nombre actualiza en lugar de duplicar', () async {
