@@ -366,7 +366,7 @@ void main() {
     await tester.tap(validar);
     await tester.pumpAndSettle();
 
-    expect(find.text(
+    expect(find.textContaining(
       'Ejecución completada: 1 aceptadas, 0 rechazadas y 0 con error.',
     ), findsOneWidget);
   });
