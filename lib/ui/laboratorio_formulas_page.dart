@@ -268,10 +268,10 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
               children: [
                 for (final formula in formulas)
                   ListTile(
-                    key: ValueKey('formula-guardada-\${formula.nombre}'),
+                    key: ValueKey('formula-guardada-${formula.nombre}'),
                     leading: const Icon(Icons.functions),
                     title: Text(formula.nombre),
-                    subtitle: Text('Actualizada: \${formula.actualizada.toLocal()}'),
+                    subtitle: Text('Actualizada: ${formula.actualizada.toLocal()}'),
                     onTap: () => Navigator.of(dialogContext).pop(formula),
                   ),
               ],
@@ -305,7 +305,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       void validarIds(List<_BloqueEditor> lista) {
         for (final bloque in lista) {
           if (!ids.add(bloque.id)) {
-            throw FormatException('Identidad de bloque duplicada: \${bloque.id}.');
+            throw FormatException('Identidad de bloque duplicada: ${bloque.id}.');
           }
           validarIds(bloque.condicion);
           validarIds(bloque.siVerdadero);
@@ -325,7 +325,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         _formulaCompilada = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fórmula "\${elegida.nombre}" cargada.')),
+        SnackBar(content: Text('Fórmula "${elegida.nombre}" cargada.')),
       );
     } on Object catch (error) {
       if (!mounted) return;
