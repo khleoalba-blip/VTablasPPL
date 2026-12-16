@@ -111,15 +111,9 @@ class VtpEstadisticasRegla {
     final valoresPorClave = <String, List<num>>{};
     final grupos = <String, List<VtpResultadoRegla>>{};
     for (final resultado in lote.resultados) {
-      final estado = resultado.estado == null ? '—' : resultado.estado!;
-      final turno = resultado.turno == null ? '—' : resultado.turno!;
+      final estado = resultado.estadoSorteo ?? '—';
+      final turno = resultado.turnoSorteo ?? '—';
       (grupos['$estado|$turno'] ??= <VtpResultadoRegla>[]).add(resultado);
-      if (resultado.estado != null &&
-          resultado.estado != '—' &&
-          resultado.estado != '') {
-        // Las métricas numéricas solo se agregan desde ejecuciones aceptadas.
-      }
-      if (resultado.estado == VtpEstadoAparicion.error) continue;
       if (resultado.estado != VtpEstadoAparicion.aceptada) continue;
       for (final calculo in resultado.calculos) {
         if (!calculo.valor.esNumerico) continue;
@@ -153,8 +147,8 @@ class VtpEstadisticasRegla {
       final resultados = entrada.value;
       final primero = resultados.first;
       porSerie[entrada.key] = VtpEstadisticasSerie(
-        estado: primero.estado ?? '—',
-        turno: primero.turno ?? '—',
+        estado: primero.estadoSorteo ?? '—',
+        turno: primero.turnoSorteo ?? '—',
         total: resultados.length,
         aceptadas: resultados.where((r) => r.estado == VtpEstadoAparicion.aceptada).length,
         rechazadas: resultados.where((r) => r.estado == VtpEstadoAparicion.rechazada).length,
