@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../ai/nvidia_client.dart';
 import '../ai/nvidia_config.dart';
-import 'widgets/openai_settings_card.dart';
 
 class IaSettingsPage extends StatefulWidget {
   const IaSettingsPage({super.key});
@@ -203,8 +202,6 @@ class _IaSettingsPageState extends State<IaSettingsPage> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        const OpenAiSettingsCard(),
         const SizedBox(height: 8),
         const Text(
           'La IA explica los resultados calculados por VTablasPPL. No genera ni modifica rankings, probabilidades o estadísticas. Los límites y el consumo pertenecen a tu cuenta NVIDIA.',

@@ -9,7 +9,7 @@ import 'nvidia_client.dart';
 class AsesorIaService {
   AsesorIaService(this._client);
 
-  final AsesorCompletionClient _client;
+  final NvidiaClient _client;
 
   static const String _system = '''
 Eres el explicador de VTablasPPL. Tu trabajo es interpretar resultados matemáticos

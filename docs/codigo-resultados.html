@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTablasPPL · Documentación del código de resultados</title>
+<style>
+  :root{
+    --bg:#f8fafc; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --brand:#0f172a; --accent:#2563eb; --accent-soft:#eff6ff; --warn:#b45309;
+    --warn-soft:#fffbeb; --ok:#16a34a; --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header.hero{
+    background:linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#1d4ed8 100%);
+    color:#fff; padding:44px 24px 38px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+  .hero h1{margin:0 0 8px; font-size:clamp(24px,3.4vw,36px); line-height:1.15; letter-spacing:-.02em}
+  .hero p{margin:0; color:#cbd5e1; font-size:15px; max-width:70ch}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22);
+    color:#e2e8f0; padding:5px 11px; border-radius:999px; font-size:12.5px;
+    white-space:nowrap;
+  }
+  .chip b{color:#fff}
+  main{padding:26px 20px 60px}
+  .layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
+  nav.toc{
+    position:sticky; top:18px; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:16px; font-size:13.5px;
+  }
+  nav.toc h2{margin:0 0 10px; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+  nav.toc ol{margin:0;padding-left:18px;display:grid;gap:6px}
+  nav.toc a{color:#334155;text-decoration:none}
+  nav.toc a:hover{color:var(--accent);text-decoration:underline}
+  section.card{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:22px 22px 18px; margin-bottom:18px; scroll-margin-top:16px;
+  }
+  section.card > h2{
+    margin:0 0 12px; font-size:20px; letter-spacing:-.01em; display:flex; align-items:center; gap:10px;
+  }
+  .num{
+    flex:0 0 auto; width:28px; height:28px; border-radius:8px; background:var(--brand); color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+  }
+  h3{font-size:15px;margin:20px 0 8px;color:#1e293b}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  pre{
+    background:var(--code-bg); color:var(--code-ink); border-radius:12px; padding:14px 16px;
+    overflow-x:auto; font-size:13px; line-height:1.55; margin:12px 0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+  .tablewrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:12px}
+  table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  thead th{background:#f1f5f9;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#475569}
+  tbody tr:nth-child(even){background:#fbfdff}
+  tbody tr:last-child td{border-bottom:0}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 14px;border-radius:0 10px 10px 0;margin:14px 0;font-size:14.5px}
+  .callout.warn{border-color:#f59e0b;background:var(--warn-soft)}
+  .callout strong{color:#0b1220}
+  .flow{display:grid;gap:10px;margin:14px 0}
+  .step{display:flex;gap:12px;align-items:flex-start;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .step .n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;
+    font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .step b{display:block;font-size:14px}
+  .step span{font-size:13px;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .mini{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px}
+  .mini h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  footer{color:var(--muted);font-size:13px;text-align:center;padding:22px 16px 40px}
+  @media (max-width:980px){
+    .layout{grid-template-columns:1fr}
+    nav.toc{position:static;order:-1}
+    .grid2{grid-template-columns:1fr}
+  }
+  @media print{
+    header.hero{background:#0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    nav.toc{display:none}
+    section.card{break-inside:avoid;border:1px solid #cbd5e1}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Cómo obtiene la app los resultados de las loterías</h1>
+    <p>Documentación técnica del módulo de datos de <strong>VTablasPPL</strong>: fuente principal, horarios de cada sorteo, hora del servidor, fuente alternativa, formato de los registros y reglas de fusión.</p>
+    <div class="chips">
+      <span class="chip">Versión <b>1.7.0</b></span>
+      <span class="chip">Autor <b>Ing.YaeCk</b></span>
+      <span class="chip"><b>7</b> loterías · <b>2</b> fuentes</span>
+      <span class="chip">Rama <b>master</b></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap layout">
+
+    <nav class="toc" aria-label="Índice">
+      <h2>Índice</h2>
+      <ol>
+        <li><a href="#mapa">Mapa del código</a></li>
+        <li><a href="#flujo">Flujo de actualización</a></li>
+        <li><a href="#principal">Fuente principal</a></li>
+        <li><a href="#horarios">Horarios y hora del servidor</a></li>
+        <li><a href="#alternativa">Fuente alternativa</a></li>
+        <li><a href="#formato">Formato de los datos</a></li>
+        <li><a href="#fusion">Fusión e integridad</a></li>
+        <li><a href="#limites">Casos límite</a></li>
+        <li><a href="#mantenimiento">Mantenimiento</a></li>
+        <li><a href="#pruebas">Pruebas</a></li>
+        <li><a href="#referencia">Referencia rápida</a></li>
+      </ol>
+    </nav>
+
+    <div>
+
+      <section class="card" id="mapa">
+        <h2><span class="num">1</span> Mapa del código</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Archivo</th><th>Responsabilidad</th></tr></thead>
+            <tbody>
+              <tr><td><code>lib/core/constants.dart</code></td><td>URL base, rutas por estado/turno, prioridad de turnos, estados, versión y autor</td></tr>
+              <tr><td><code>lib/data/scraper.dart</code></td><td>Descarga el HTML del proveedor principal y lo convierte en <code>Sorteo</code></td></tr>
+              <tr><td><code>lib/data/parser_sorteos.dart</code></td><td>Parsea el JSON completo, ordena y fusiona listas (en un isolate)</td></tr>
+              <tr><td><code>lib/data/horarios.dart</code></td><td>Horarios oficiales, conversión a hora del Este y sorteo pendiente</td></tr>
+              <tr><td><code>lib/data/boliteros.dart</code></td><td>Fuente alternativa del día y hora del servidor</td></tr>
+              <tr><td><code>lib/data/actualizador.dart</code></td><td>Orquesta descargas, aplica el respaldo y fusiona con la base local</td></tr>
+              <tr><td><code>lib/models/sorteo.dart</code></td><td>Modelo y validación de cada registro</td></tr>
+              <tr><td><code>lib/data/repositorio.dart</code></td><td>Persistencia en JSON dentro del almacenamiento de la app</td></tr>
+              <tr><td><code>lib/state/app_state.dart</code></td><td>Estado en memoria, índices y disparo de la actualización</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="flujo">
+        <h2><span class="num">2</span> Flujo de una actualización</h2>
+        <div class="flow">
+          <div class="step"><span class="n">1</span><div><b>Calcular años objetivo</b><span>Desde el último año presente en la base hasta el año actual, nunca por encima.</span></div></div>
+          <div class="step"><span class="n">2</span><div><b>Descargar año × lotería</b><span>7 loterías por año. Cada página se parsea a <code>Sorteo</code>.</span></div></div>
+          <div class="step"><span class="n">3</span><div><b>Comprobar pendientes del día</b><span>Hora del servidor + horario del sorteo. Si ya pasó y falta el dato, entra el respaldo.</span></div></div>
+          <div class="step"><span class="n">4</span><div><b>Fusionar</b><span>Clave <code>fecha-estado-turno</code>; el dato nuevo reemplaza solo si los números cambiaron.</span></div></div>
+          <div class="step"><span class="n">5</span><div><b>Ordenar y guardar</b><span>Se escribe el JSON, se reindexa el estado y la interfaz se refresca sin reiniciar.</span></div></div>
+        </div>
+        <div class="callout">Progreso mostrado: <strong>5 %</strong> al enumerar, hasta <strong>75 %</strong> en las descargas, <strong>78 %</strong> al comprobar pendientes, <strong>82 %</strong> al fusionar y <strong>95 %</strong> al guardar.</div>
+      </section>
+
+      <section class="card" id="principal">
+        <h2><span class="num">3</span> Fuente principal</h2>
+
+        <h3>3.1 Rutas</h3>
+        <p><code>kBaseUrl</code> + una ruta por lotería, con <code>{anio}</code> sustituido:</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Clave</th><th>Ruta</th><th>Lotería</th></tr></thead>
+            <tbody>
+              <tr><td><code>FL_M</code></td><td><code>/fl/pick-3-midday/{anio}</code></td><td>Florida Pick 3 Midday</td></tr>
+              <tr><td><code>FL_E</code></td><td><code>/fl/pick-3-evening/{anio}</code></td><td>Florida Pick 3 Evening</td></tr>
+              <tr><td><code>GA_M</code></td><td><code>/ga/cash-3-midday/{anio}</code></td><td>Georgia Cash 3 Midday</td></tr>
+              <tr><td><code>GA_E</code></td><td><code>/ga/cash-3-evening/{anio}</code></td><td>Georgia Cash 3 Evening</td></tr>
+              <tr><td><code>GA_N</code></td><td><code>/ga/cash-3-night/{anio}</code></td><td>Georgia Cash 3 Night</td></tr>
+              <tr><td><code>NY_M</code></td><td><code>/ny/numbers-midday/{anio}</code></td><td>New York Numbers Midday</td></tr>
+              <tr><td><code>NY_E</code></td><td><code>/ny/numbers-evening/{anio}</code></td><td>New York Numbers Evening</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>No requieren cuenta ni cookies: las páginas anuales traen el histórico completo en el HTML del servidor.</p>
+
+        <h3>3.2 Estructura que se busca</h3>
+        <p>Cada sorteo es un bloque <code>&lt;li class="lgh-row" …&gt;</code> con una fecha <code>&lt;time dateTime="AAAA-MM-DD"&gt;</code> y tres bolas <code>lcp-ball</code> con <code>data-ball="standard"</code> y <code>aria-label</code> de un dígito.</p>
+<pre><code>static const String _marcadorFila = '&lt;li class="lgh-row"';
+static final RegExp _reFecha =
+    RegExp(r'&lt;time[^&gt;]*dateTime="(\d{4})-(\d{2})-(\d{2})"');
+static final RegExp _reBola  =
+    RegExp(r'&lt;li class="[^"]*lcp-ball[^"]*"[^&gt;]*&gt;');
+static final RegExp _reValor = RegExp(r'aria-label="(\d)"');</code></pre>
+
+        <h3>3.3 Reglas de parseo</h3>
+        <ol>
+          <li>Se corta el HTML por <code>_marcadorFila</code> y se procesa cada bloque.</li>
+          <li>Solo cuentan las bolas con <code>data-ball="standard"</code>: la <strong>Fire Ball</strong> de Florida se descarta.</li>
+          <li>Sin al menos 3 dígitos, el bloque se ignora.</li>
+          <li>La fecha se normaliza a <code>dd/MM/aa</code>.</li>
+          <li>Se descartan fechas repetidas dentro de la misma página.</li>
+          <li>Los <strong>fijos</strong> salen del 2.º y 3.er dígito: <code>fijos = [b+c, c+b]</code>. Ejemplo <code>5-2-6</code> → <code>26</code> y <code>62</code>.</li>
+        </ol>
+
+        <h3>3.4 Reintentos y errores</h3>
+<pre><code>Future&lt;String?&gt; descargarHtml(String url, {
+  int reintentos = 3,
+  Duration espera = const Duration(seconds: 30),
+})</code></pre>
+        <ul>
+          <li><code>404</code> → devuelve <code>null</code>; la tarea se marca como “sin datos” (normal en años que aún no existen).</li>
+          <li><code>&gt;= 400</code> o timeout → 3 intentos con espera creciente (1,5 s × intento) y luego excepción; la tarea se marca como fallo.</li>
+          <li>Si <strong>ninguna</strong> página se pudo leer y no hubo respaldo, se aborta y <strong>la base anterior queda intacta</strong>.</li>
+        </ul>
+      </section>
+
+      <section class="card" id="horarios">
+        <h2><span class="num">4</span> Horarios y hora del servidor</h2>
+
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Lotería</th><th>Turno</th><th>Hora del sorteo</th></tr></thead>
+            <tbody>
+              <tr><td>Florida Pick 3</td><td>Midday</td><td><b>13:30</b></td></tr>
+              <tr><td>Florida Pick 3</td><td>Evening</td><td><b>21:45</b></td></tr>
+              <tr><td>New York Numbers</td><td>Midday</td><td><b>14:30</b></td></tr>
+              <tr><td>New York Numbers</td><td>Evening</td><td><b>22:30</b></td></tr>
+              <tr><td>Georgia Cash 3</td><td>Midday</td><td><b>12:29</b></td></tr>
+              <tr><td>Georgia Cash 3</td><td>Evening</td><td><b>18:59</b></td></tr>
+              <tr><td>Georgia Cash 3</td><td>Night</td><td><b>23:34</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Todos en <strong>hora del Este de EE. UU.</strong> En código: <code>kHorariosSorteo</code> con clave <code>ESTADO_TURNO</code>.</p>
+
+        <h3>4.1 La hora se lee del servidor, no del teléfono</h3>
+        <p>El reloj del dispositivo puede estar mal o manipulado. La app usa la cabecera <code>Date</code> de la respuesta HTTP:</p>
+<pre><code>final respuesta = await cliente.get(Uri.parse('https://boliteros.com/'));
+final cabecera = respuesta.headers['date']; // Mon, 16 Nov 2026 18:43:26 GMT
+return interpretarFechaHttp(cabecera);      // DateTime en UTC</code></pre>
+        <div class="callout warn"><strong>Importante:</strong> si la cabecera falta o no se puede interpretar, se devuelve <code>null</code> y <strong>no se usa el respaldo</strong>. Es preferible esperar a inventar un resultado.</div>
+
+        <h3>4.2 Conversión a hora del Este</h3>
+<pre><code>bool enHorarioDeVerano(DateTime utc) {
+  final inicio = _enesimoDomingo(utc.year, 3, 2).add(const Duration(hours: 7));
+  final fin    = _enesimoDomingo(utc.year, 11, 1).add(const Duration(hours: 6));
+  return !utc.isBefore(inicio) &amp;&amp; utc.isBefore(fin);
+}
+
+DateTime horaDelEste(DateTime utc) =&gt;
+    utc.subtract(Duration(hours: enHorarioDeVerano(utc) ? 4 : 5));</code></pre>
+        <div class="grid2">
+          <div class="mini"><h4>EDT · UTC−4</h4>Del segundo domingo de marzo al primer domingo de noviembre.</div>
+          <div class="mini"><h4>EST · UTC−5</h4>El resto del año.</div>
+        </div>
+
+        <h3>4.3 Cuándo se considera pendiente</h3>
+        <p><code>ultimoSorteoProgramado(utcAhora, estado, turno)</code> devuelve la fecha del último sorteo que ya debería tener resultado, con <strong>4 minutos de margen</strong>. Si aún no se ha jugado, devuelve el del día anterior.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Situación</th><th>¿Se consulta el respaldo?</th></tr></thead>
+            <tbody>
+              <tr><td>El sorteo aún no llega (según hora del servidor)</td><td>No</td></tr>
+              <tr><td>Ya pasó y el resultado está en la base</td><td>No</td></tr>
+              <tr><td>Ya pasó y el resultado <strong>no</strong> está</td><td><strong>Sí</strong></td></tr>
+              <tr><td>No se pudo leer la hora del servidor</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="alternativa">
+        <h2><span class="num">5</span> Fuente alternativa</h2>
+        <p>Se usa solo para cerrar el hueco del día cuando el proveedor principal se retrasa un par de horas.</p>
+
+        <h3>5.1 Endpoint</h3>
+<pre><code>GET https://boliteros.com/resultados/estado/{Estado}/hoy
+Accept: application/json</code></pre>
+        <p><code>{Estado}</code> va URL-encoded: <code>Florida</code>, <code>New%20York</code>, <code>Georgia</code>. No requiere token.</p>
+
+        <h3>5.2 Respuesta</h3>
+<pre><code>{
+  "ok": true,
+  "resultados": [
+    {
+      "gameId": "GAA",
+      "mode": "Cash 3 Midday",
+      "resultados": [
+        {
+          "lastdraw_date": "2026-11-16T00:00:00.000Z",
+          "lastdraw_numbers": [
+            { "specialBall": null, "value": "6", "order": 3 },
+            { "specialBall": null, "value": "5", "order": 1 },
+            { "specialBall": null, "value": "2", "order": 2 }
+          ],
+          "nextdraw_date": { "date": "2026-11-17T05:00:00.000Z" }
+        }
+      ]
+    }
+  ]
+}</code></pre>
+
+        <h3>5.3 Mapeo de juegos</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th><code>gameId</code></th><th>Estado</th><th>Turno</th></tr></thead>
+            <tbody>
+              <tr><td><code>FLC</code></td><td>FL</td><td>M</td></tr>
+              <tr><td><code>FLA</code></td><td>FL</td><td>E</td></tr>
+              <tr><td><code>NYA</code></td><td>NY</td><td>M</td></tr>
+              <tr><td><code>NYB</code></td><td>NY</td><td>E</td></tr>
+              <tr><td><code>GAA</code></td><td>GA</td><td>M</td></tr>
+              <tr><td><code>GAB</code></td><td>GA</td><td>E</td></tr>
+              <tr><td><code>GAG</code></td><td>GA</td><td>N</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Los juegos de 4 cifras (<code>FLD</code>, <code>GAC</code>, <code>NYC</code>, …) se descartan por no tener exactamente 3 dígitos principales.</p>
+
+        <h3>5.4 Conversión al formato de la app</h3>
+        <ol>
+          <li>Se ordenan las bolas por <code>order</code>.</li>
+          <li>Se toman solo las de <code>specialBall == null</code> (fuera Fireball).</li>
+          <li>Se exigen 3 dígitos de un carácter.</li>
+          <li><code>numbers</code> = <code>a-b-c</code>; <code>fijos</code> = <code>[b+c, c+b]</code>.</li>
+          <li><code>date</code> = <code>dd/MM/aa</code> a partir de <code>lastdraw_date</code> en UTC.</li>
+          <li>Se descarta lo que ya exista con la misma <code>fecha-estado-turno</code>.</li>
+        </ol>
+
+        <h3>5.5 Tolerancia a fallos</h3>
+        <ul>
+          <li>Código ≠ 200, <code>ok != true</code>, JSON inválido o timeout (20 s) → se ignora el respaldo y se conserva lo descargado.</li>
+          <li>Un estado que falle no impide probar los otros dos.</li>
+          <li>Lo completado se informa en <em>Actualizar base</em>: “N sorteo(s) completados por la fuente alternativa”.</li>
+        </ul>
+      </section>
+
+      <section class="card" id="formato">
+        <h2><span class="num">6</span> Formato de los datos</h2>
+<pre><code>{
+  "date": "16/11/26",
+  "state": "GA",
+  "draw": "M",
+  "numbers": "5-2-6",
+  "fijos": ["26", "62"]
+}</code></pre>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Campo</th><th>Tipo</th><th>Regla</th></tr></thead>
+            <tbody>
+              <tr><td><code>date</code></td><td>string</td><td><code>dd/MM/aa</code>, obligatorio, longitud 8 con barras en 2 y 5</td></tr>
+              <tr><td><code>state</code></td><td>string</td><td><code>FL</code>, <code>GA</code> o <code>NY</code></td></tr>
+              <tr><td><code>draw</code></td><td>string</td><td><code>M</code>, <code>E</code> o <code>N</code></td></tr>
+              <tr><td><code>numbers</code></td><td>string</td><td>tres dígitos separados por <code>-</code></td></tr>
+              <tr><td><code>fijos</code></td><td>string[]</td><td>dos elementos; si faltan se recalculan de <code>numbers</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.1 Campos derivados en memoria</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Getter</th><th>Cálculo</th></tr></thead>
+            <tbody>
+              <tr><td><code>anio</code></td><td>siglo con <strong>pivote en 70</strong>: <code>88</code> → 1988, <code>25</code> → 2025</td></tr>
+              <tr><td><code>mes</code>, <code>dia</code></td><td>partes de <code>date</code></td></tr>
+              <tr><td><code>orden</code></td><td><code>anio * 10000 + mes * 100 + dia</code></td></tr>
+              <tr><td><code>clave</code></td><td><code>date-state-draw</code> (identidad única)</td></tr>
+              <tr><td><code>clavePrioridad</code></td><td><code>state_draw</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.2 Orden final</h3>
+        <p>Por <code>orden</code> ascendente y, dentro del mismo día, por prioridad de turno: <code>GA_M (0)</code>, <code>FL_M (1)</code>, <code>NY_M (2)</code>, <code>GA_E (3)</code>, <code>FL_E (4)</code>, <code>NY_E (5)</code>, <code>GA_N (6)</code>.</p>
+      </section>
+
+      <section class="card" id="fusion">
+        <h2><span class="num">7</span> Fusión e integridad</h2>
+        <p><code>Actualizador.ejecutar</code> construye un mapa <code>clave → Sorteo</code> con la base local y aplica lo descargado:</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Caso</th><th>Resultado</th><th>Contador</th></tr></thead>
+            <tbody>
+              <tr><td>Clave nueva</td><td>Se agrega</td><td><code>nuevos</code></td></tr>
+              <tr><td>Clave existente con <code>numbers</code> distinto</td><td>Se reemplaza (corrección oficial)</td><td><code>reemplazos</code></td></tr>
+              <tr><td>Clave existente con los mismos números</td><td>Se conserva</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Al final se ordena y se guarda en <code>sorteos_unificados_con_fijos.json</code>. La semilla de 1988 se fusiona una sola vez, marcada con <code>semilla_1988_v1.ok</code>. Si el archivo local se corrompe, el parseo devuelve lista vacía y la semilla vuelve a aplicarse: nunca se pierde la base empaquetada.</p>
+      </section>
+
+      <section class="card" id="limites">
+        <h2><span class="num">8</span> Casos límite y decisiones</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Caso</th><th>Comportamiento</th></tr></thead>
+            <tbody>
+              <tr><td>Página de un año futuro (404)</td><td>Se omite, no es error</td></tr>
+              <tr><td>El HTML del proveedor cambia</td><td>La tarea queda “sin datos”; hay que ajustar las regex</td></tr>
+              <tr><td>Fireball de Florida</td><td>Se ignora; solo cuentan los 3 dígitos estándar</td></tr>
+              <tr><td>Sorteo duplicado en la misma página</td><td>Se descarta por fecha repetida</td></tr>
+              <tr><td>Proveedor principal retrasado</td><td>Respaldo por horario (sección 5)</td></tr>
+              <tr><td>Reloj del teléfono alterado</td><td>No se usa: manda la cabecera <code>Date</code> del servidor</td></tr>
+              <tr><td>Sin internet</td><td>Fallo controlado; la base anterior se conserva</td></tr>
+              <tr><td>Ambas fuentes sin el sorteo</td><td>No se inventa nada; se reintenta en la próxima actualización</td></tr>
+              <tr><td>Juego de 4 cifras en el respaldo</td><td>Se descarta por longitud</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="mantenimiento">
+        <h2><span class="num">9</span> Guía de mantenimiento</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Qué cambiar</th><th>Dónde</th></tr></thead>
+            <tbody>
+              <tr><td>URL del proveedor principal</td><td><code>kBaseUrl</code> en <code>lib/core/constants.dart</code></td></tr>
+              <tr><td>Agregar o quitar lotería/turno</td><td><code>kRutasScraping</code>, <code>kTurnosPorState</code>, <code>kPrioridad</code>, <code>kHorariosSorteo</code></td></tr>
+              <tr><td>Agregar un juego al respaldo</td><td><code>ClienteBoliteros.juegos</code> (<code>gameId</code> → estado/turno)</td></tr>
+              <tr><td>Ajustar horarios</td><td><code>kHorariosSorteo</code>; los minutos van en hora del Este</td></tr>
+              <tr><td>El HTML cambió</td><td><code>_marcadorFila</code>, <code>_reFecha</code>, <code>_reBola</code>, <code>_reValor</code> en <code>lib/data/scraper.dart</code></td></tr>
+              <tr><td>Margen tras el sorteo</td><td><code>kMargenSorteo</code> (por defecto 4 min)</td></tr>
+            </tbody>
+          </table>
+        </div>
+<pre><code>flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test</code></pre>
+      </section>
+
+      <section class="card" id="pruebas">
+        <h2><span class="num">10</span> Pruebas que cubren este módulo</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Archivo</th><th>Qué verifica</th></tr></thead>
+            <tbody>
+              <tr><td><code>test/scraper_test.dart</code></td><td>Parseo de filas, Fireball ignorada, fijos correctos</td></tr>
+              <tr><td><code>test/parser_test.dart</code></td><td>JSON completo, orden y validación de fechas</td></tr>
+              <tr><td><code>test/sorteo_test.dart</code></td><td>Clave, orden y siglo con pivote 70</td></tr>
+              <tr><td><code>test/actualizador_test.dart</code></td><td>Descarga por años, fusión y contadores</td></tr>
+              <tr><td><code>test/actualizacion_caliente_test.dart</code></td><td>Actualización sin reiniciar la app</td></tr>
+              <tr><td><code>test/boliteros_test.dart</code></td><td>Hora del servidor, EST/EDT, sorteo pendiente y parseo del respaldo</td></tr>
+              <tr><td><code>test/seed_test.dart</code></td><td>Semilla de 1988 y base completa</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="referencia">
+        <h2><span class="num">11</span> Referencia rápida</h2>
+<pre><code>Proveedor principal : GET {kBaseUrl}{ruta con año}
+Respaldo del día    : GET https://boliteros.com/resultados/estado/{Estado}/hoy
+Hora del servidor   : cabecera Date de https://boliteros.com/
+Identidad           : date-state-draw
+Fijos               : [2.º+3.er dígito, 3.º+2.º dígito]
+Margen post-sorteo  : 4 minutos
+Zona horaria        : America/New_York (EST/EDT calculado a mano)</code></pre>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  VTablasPPL 1.7.0 · Documentación del módulo de datos · Ing.YaeCk
+</footer>
+
+</body>
+</html>
