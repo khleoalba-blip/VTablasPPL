@@ -231,6 +231,39 @@ void main() {
       expect(contexto.referenciasRelativas, {'A5': 'A10', 'D6': 'D11'});
     });
 
+    test('mantiene el año destino al cruzar de diciembre a enero en Cubabingo', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261130, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20261231, turno: 'E', fijo: '31'),
+        ],
+      )!;
+      final aparicion = CoincidenciaPatron(
+        estado: 'FL',
+        turno: 'M',
+        ordenAncla: 20261230,
+        ordenHasta: 20270131,
+        turnos: const [],
+        claves: const {'20261230|M', '20270131|E'},
+      );
+      final contexto = VtpAdaptadorCoincidencia.desdePatronCubabingo(
+        patron: patron,
+        coincidencia: aparicion,
+        indices: const {
+          'FL': {
+            20261230: {'M': '64'},
+            20270131: {'E': '27'},
+          },
+        },
+        posicion: 1,
+      );
+
+      expect(contexto.resolver('A30').valor, '64');
+      expect(contexto.resolver('D31').valor, '27');
+      expect(contexto.referenciasRelativas, {'A30': 'A30', 'D31': 'D31'});
+    });
+
     test('rechaza coordenadas Cubabingo que exceden siete columnas', () {
       final patron = PatronTabla.construir(
         estado: 'FL',
