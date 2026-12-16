@@ -423,7 +423,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                 key: const ValueKey('guardar-formula'),
                 onPressed: _bloques.isEmpty ? null : _guardarFormula,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('Guardar'),
+                label: const Text('Guardar fórmula'),
               ),
             ),
             const SizedBox(width: 8),
