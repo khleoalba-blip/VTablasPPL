@@ -205,19 +205,17 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   };
 
   Future<void> _guardarFormula() async {
-    final controlador = TextEditingController(
-      text: _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula,
-    );
+    var textoNombre = _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula;
     final nombre = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Guardar fórmula VTP'),
         content: TextField(
           key: const ValueKey('nombre-formula-input'),
-          controller: controlador,
           autofocus: true,
           maxLength: 80,
           decoration: const InputDecoration(labelText: 'Nombre de la fórmula'),
+          onChanged: (value) => textoNombre = value,
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
         ),
         actions: [
@@ -227,13 +225,12 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           ),
           FilledButton(
             key: const ValueKey('confirmar-guardar-formula'),
-            onPressed: () => Navigator.of(dialogContext).pop(controlador.text.trim()),
+            onPressed: () => Navigator.of(dialogContext).pop(textoNombre.trim()),
             child: const Text('Guardar'),
           ),
         ],
       ),
     );
-    controlador.dispose();
     if (nombre == null || nombre.trim().isEmpty || !mounted) return;
     try {
       await _repositorio.guardar(nombre: nombre, contenido: _contenidoFormula());
