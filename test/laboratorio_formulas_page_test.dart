@@ -283,28 +283,6 @@ void main() {
     expect(find.text('numero · 1'), findsOneWidget);
   });
 
-}
-
-
-class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
-  final Map<String, VtpFormulaGuardada> _formulas = {};
-
-  @override
-  Future<void> guardar({
-    required String nombre,
-    required Map<String, dynamic> contenido,
-  }) async {
-    _formulas[nombre] = VtpFormulaGuardada(
-      nombre: nombre,
-      actualizada: DateTime.now().toUtc(),
-      contenido: Map<String, dynamic>.from(contenido),
-    );
-  }
-
-  @override
-  Future<List<VtpFormulaGuardada>> listar() async =>
-      _formulas.values.toList(growable: false);
-
   testWidgets('compila Repetir con índice dentro de su expresión', (tester) async {
     tester.view.physicalSize = const Size(1000, 2200);
     tester.view.devicePixelRatio = 1;
@@ -336,5 +314,29 @@ class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
       'Bloques compilados correctamente. La fórmula no se ejecutó.',
     ), findsOneWidget);
   });
+
+
+}
+
+
+class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
+  final Map<String, VtpFormulaGuardada> _formulas = {};
+
+  @override
+  Future<void> guardar({
+    required String nombre,
+    required Map<String, dynamic> contenido,
+  }) async {
+    _formulas[nombre] = VtpFormulaGuardada(
+      nombre: nombre,
+      actualizada: DateTime.now().toUtc(),
+      contenido: Map<String, dynamic>.from(contenido),
+    );
+  }
+
+  @override
+  Future<List<VtpFormulaGuardada>> listar() async =>
+      _formulas.values.toList(growable: false);
+
 
 }
