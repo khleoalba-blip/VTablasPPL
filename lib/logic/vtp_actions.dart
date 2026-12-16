@@ -158,7 +158,8 @@ class VtpReglaResultado {
         resultados.add(VtpResultadoRegla._(
           indice: indice,
           estado: VtpEstadoAparicion.error,
-          estado: contexto.estado,
+          estadoSorteo: contexto.estado,
+          turnoSorteo: contexto.turno?.valor as String?,
           turno: contexto.turno?.valor as String?,
           error: error.mensaje,
         ));
