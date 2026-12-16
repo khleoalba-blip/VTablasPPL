@@ -205,7 +205,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   };
 
   Future<void> _guardarFormula() async {
-    final controlador = TextEditingController(text: _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula);
+    final controlador = TextEditingController(
+      text: _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula,
+    );
     final nombre = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -219,7 +221,10 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             key: const ValueKey('confirmar-guardar-formula'),
             onPressed: () => Navigator.of(dialogContext).pop(controlador.text.trim()),
@@ -266,16 +271,21 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
               children: [
                 for (final formula in formulas)
                   ListTile(
-                    key: ValueKey('formula-guardada-${formula.nombre}'),
+                    key: ValueKey('formula-guardada-\${formula.nombre}'),
                     leading: const Icon(Icons.functions),
                     title: Text(formula.nombre),
-                    subtitle: Text('Actualizada: ${formula.actualizada.toLocal()}'),
+                    subtitle: Text('Actualizada: \${formula.actualizada.toLocal()}'),
                     onTap: () => Navigator.of(dialogContext).pop(formula),
                   ),
               ],
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancelar'))],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
         ),
       );
       if (elegida == null || !mounted) return;
@@ -287,10 +297,25 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           (seleccion != null && seleccion is! String) || bloques is! List) {
         throw const FormatException('La fórmula guardada contiene una estructura no válida.');
       }
+      if (bloques.length > 1000) {
+        throw const FormatException('La fórmula supera el límite de bloques guardados.');
+      }
       final restaurados = bloques.map((item) {
         if (item is! Map) throw const FormatException('Bloque guardado no válido.');
         return _BloqueEditor.fromJson(Map<String, dynamic>.from(item));
       }).toList(growable: true);
+      final ids = <String>{};
+      void validarIds(List<_BloqueEditor> lista) {
+        for (final bloque in lista) {
+          if (!ids.add(bloque.id)) {
+            throw FormatException('Identidad de bloque duplicada: \${bloque.id}.');
+          }
+          validarIds(bloque.condicion);
+          validarIds(bloque.siVerdadero);
+          validarIds(bloque.siFalso);
+        }
+      }
+      validarIds(restaurados);
       setState(() {
         _cantidadFilas = filas;
         _casillaSeleccionada = seleccion as String?;
@@ -303,7 +328,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         _formulaCompilada = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fórmula "${elegida.nombre}" cargada.')),
+        SnackBar(content: Text('Fórmula "\${elegida.nombre}" cargada.')),
       );
     } on Object catch (error) {
       if (!mounted) return;
@@ -316,11 +341,12 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   int _maximoId(List<_BloqueEditor> bloques) {
     var maximo = 0;
     for (final bloque in bloques) {
-      final numero = int.tryParse(bloque.id.replaceFirst(RegExp(r'^b'), '')) ?? 0;
+      final numero = int.tryParse(bloque.id.substring(1)) ?? 0;
       if (numero > maximo) maximo = numero;
-      maximo = maximo > _maximoId(bloque.condicion) ? maximo : _maximoId(bloque.condicion);
-      maximo = maximo > _maximoId(bloque.siVerdadero) ? maximo : _maximoId(bloque.siVerdadero);
-      maximo = maximo > _maximoId(bloque.siFalso) ? maximo : _maximoId(bloque.siFalso);
+      for (final rama in [bloque.condicion, bloque.siVerdadero, bloque.siFalso]) {
+        final maximoRama = _maximoId(rama);
+        if (maximoRama > maximo) maximo = maximoRama;
+      }
     }
     return maximo;
   }
@@ -392,19 +418,23 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(child: OutlinedButton.icon(
-              key: const ValueKey('guardar-formula'),
-              onPressed: _bloques.isEmpty ? null : _guardarFormula,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Guardar'),
-            )),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('guardar-formula'),
+                onPressed: _bloques.isEmpty ? null : _guardarFormula,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Guardar'),
+              ),
+            ),
             const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(
-              key: const ValueKey('cargar-formula'),
-              onPressed: _cargarFormula,
-              icon: const Icon(Icons.folder_open_outlined),
-              label: const Text('Abrir guardada'),
-            )),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('cargar-formula'),
+                onPressed: _cargarFormula,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('Abrir guardada'),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -719,200 +749,40 @@ class _BloqueEditor {
         siVerdadero = <_BloqueEditor>[],
         siFalso = <_BloqueEditor>[];
 
-  factory _BloqueEditor.fromJson(Map<String, dynamic> json) {
+  factory _BloqueEditor.fromJson(Map<String, dynamic> json, {int profundidad = 0}) {
+    if (profundidad > 64) {
+      throw const FormatException('La fórmula guardada supera la profundidad permitida.');
+    }
     final id = json['id'];
     final tipo = json['tipo'];
     final nombre = json['nombre'];
     final parametro = json['parametro'];
-    if (id is! String || !RegExp(r'^b[1-9][0-9]*
-
-
-/// Analizador de la secuencia visual. Convierte operandos y operadores
-/// infijos en un árbol VTP respetando precedencia y asociatividad.
-class _ParserBloquesVtp {
-  _ParserBloquesVtp(
-    List<_BloqueEditor> bloques, {
-    this.sufijoId = '',
-  }) : _tokens = bloques
-      .where((bloque) => bloque.tipo != 'marcar' && bloque.tipo != 'calcular')
-      .toList();
-
-  final List<_BloqueEditor> _tokens;
-  final String sufijoId;
-  int _indice = 0;
-
-  VtpBloqueVisual parse() {
-    if (_tokens.isEmpty) {
-      throw const FormatException('Añade una referencia o un número.');
-    }
-    final resultado = _expresion(0);
-    if (_indice != _tokens.length) {
-      throw FormatException(
-        'Bloque inesperado: ${_tokens[_indice].nombre}. Revisa el orden.',
-      );
-    }
-    return resultado;
-  }
-
-  VtpBloqueVisual _expresion(int precedenciaMinima) {
-    var izquierda = _primario();
-    while (_indice < _tokens.length) {
-      final operador = _tokens[_indice];
-      if (operador.tipo != 'operacion' && operador.tipo != 'comparacion') {
-        break;
-      }
-      final info = _leerOperador(operador.parametro);
-      if (info.$2 < precedenciaMinima) break;
-      _indice++;
-      if (_indice >= _tokens.length) {
-        throw FormatException('Falta un valor después de "${operador.parametro}".');
-      }
-      final derecha = _expresion(info.$2 + 1);
-      izquierda = VtpBloqueBinario(
-        '${operador.id}$sufijoId',
-        izquierda: izquierda,
-        operador: info.$1,
-        derecha: derecha,
-      );
-    }
-    return izquierda;
-  }
-
-  VtpBloqueVisual _primario() {
-    if (_indice >= _tokens.length) {
-      throw const FormatException('Falta un valor en la fórmula.');
-    }
-    final bloque = _tokens[_indice++];
-    final id = '${bloque.id}$sufijoId';
-    if (bloque.tipo == 'funcion') {
-      final funcion = _leerFuncion(bloque.parametro);
-      if (_indice >= _tokens.length) {
-        throw FormatException('La función "${bloque.parametro}" necesita un argumento.');
-      }
-      return VtpBloqueFuncion(id, funcion, _primario());
-    }
-    if (bloque.tipo == 'condicion') {
-      if (bloque.condicion.isEmpty ||
-          bloque.siVerdadero.isEmpty ||
-          bloque.siFalso.isEmpty) {
-        throw const FormatException(
-          'El bloque SI necesita una condición, una rama SI y una rama SI NO.',
-        );
-      }
-      return VtpBloqueCondicional(
-        id,
-        condicion: _ParserBloquesVtp(
-          bloque.condicion,
-          sufijoId: sufijoId,
-        ).parse(),
-        siVerdadero: _ParserBloquesVtp(
-          bloque.siVerdadero,
-          sufijoId: sufijoId,
-        ).parse(),
-        siFalso: _ParserBloquesVtp(
-          bloque.siFalso,
-          sufijoId: sufijoId,
-        ).parse(),
-      );
-    }
-    if (bloque.tipo == 'referencia') {
-      return VtpBloqueReferencia(id, bloque.parametro);
-    }
-    if (bloque.tipo == 'campo') {
-      final campo = switch (bloque.parametro.trim().toLowerCase()) {
-        'fecha' => VtpCampoContexto.fecha,
-        'turno' => VtpCampoContexto.turno,
-        'posicion' || 'posición' => VtpCampoContexto.posicion,
-        _ => throw FormatException(
-          'Dato de contexto no reconocido: "${bloque.parametro}".',
-        ),
-      };
-      return VtpBloqueCampo(id, campo);
-    }
-    if (bloque.tipo == 'numero') {
-      final numero = num.tryParse(bloque.parametro);
-      if (numero == null || !numero.isFinite) {
-        throw FormatException('" ${bloque.parametro} " no es un número válido.');
-      }
-      final valor = numero is int
-          ? VtpValor.entero(numero)
-          : VtpValor.decimal(numero);
-      return VtpBloqueConstante(id, valor);
-    }
-    throw FormatException(
-      'El bloque "${bloque.nombre}" no puede usarse como operando.',
-    );
-  }
-
-  (VtpOperador, int) _leerOperador(String texto) {
-    switch (texto.trim().toLowerCase()) {
-      case '+': return (VtpOperador.sumar, 4);
-      case '-': return (VtpOperador.restar, 4);
-      case '*':
-      case 'x':
-      case '×': return (VtpOperador.multiplicar, 5);
-      case '/':
-      case '÷': return (VtpOperador.dividir, 5);
-      case '%': return (VtpOperador.modulo, 5);
-      case '>': return (VtpOperador.mayor, 3);
-      case '<': return (VtpOperador.menor, 3);
-      case '>=': return (VtpOperador.mayorIgual, 3);
-      case '<=': return (VtpOperador.menorIgual, 3);
-      case '=':
-      case '==': return (VtpOperador.igual, 3);
-      case '!=':
-      case '<>': return (VtpOperador.distinto, 3);
-      case 'y':
-      case '&&': return (VtpOperador.y, 2);
-      case 'o':
-      case '||': return (VtpOperador.o, 1);
-      default:
-        throw FormatException('Operador no reconocido: "$texto".');
-    }
-  }
-
-  VtpFuncion _leerFuncion(String texto) {
-    switch (texto.trim().toLowerCase()) {
-      case 'decena': return VtpFuncion.decena;
-      case 'terminal': return VtpFuncion.terminal;
-      case 'esdigito':
-      case 'es dígito': return VtpFuncion.esDigito;
-      case 'espareja':
-      case 'es pareja': return VtpFuncion.esPareja;
-      case 'espar':
-      case 'es par': return VtpFuncion.esPar;
-      case 'esimpar':
-      case 'es impar': return VtpFuncion.esImpar;
-      case 'sumacifras':
-      case 'suma cifras': return VtpFuncion.sumaCifras;
-      case 'diasemana':
-      case 'día semana':
-      case 'dia semana': return VtpFuncion.diaSemana;
-      case 'diames':
-      case 'día mes':
-      case 'dia mes': return VtpFuncion.diaMes;
-      case 'mes': return VtpFuncion.mes;
-      case 'semanaanio':
-      case 'semana año':
-      case 'semana ano': return VtpFuncion.semanaAnio;
-      default:
-        throw FormatException('Función VTP no reconocida: "$texto".');
-    }
-  }
-}
-).hasMatch(id) ||
-        tipo is! String ||
-        !{'referencia','numero','operacion','comparacion','funcion','campo','condicion','marcar','calcular'}.contains(tipo) ||
+    final numeroId = id is String && id.startsWith('b')
+        ? int.tryParse(id.substring(1))
+        : null;
+    const tiposPermitidos = {
+      'referencia', 'numero', 'operacion', 'comparacion', 'funcion',
+      'campo', 'condicion', 'marcar', 'calcular',
+    };
+    if (id is! String || numeroId == null || numeroId < 1 ||
+        tipo is! String || !tiposPermitidos.contains(tipo) ||
         nombre is! String || parametro is! String) {
       throw const FormatException('Un bloque guardado contiene campos no válidos.');
     }
     final bloque = _BloqueEditor(id, tipo, nombre, parametro: parametro);
     List<_BloqueEditor> leerRama(String clave) {
       final rama = json[clave] ?? const [];
-      if (rama is! List) throw const FormatException('Una rama guardada no es válida.');
+      if (rama is! List) {
+        throw const FormatException('Una rama guardada no es válida.');
+      }
       return rama.map((item) {
-        if (item is! Map) throw const FormatException('Bloque anidado no válido.');
-        return _BloqueEditor.fromJson(Map<String, dynamic>.from(item));
+        if (item is! Map) {
+          throw const FormatException('Bloque anidado no válido.');
+        }
+        return _BloqueEditor.fromJson(
+          Map<String, dynamic>.from(item),
+          profundidad: profundidad + 1,
+        );
       }).toList();
     }
     bloque.condicion.addAll(leerRama('condicion'));
@@ -926,9 +796,9 @@ class _ParserBloquesVtp {
     'tipo': tipo,
     'nombre': nombre,
     'parametro': parametro,
-    'condicion': condicion.map((b) => b.toJson()).toList(growable: false),
-    'siVerdadero': siVerdadero.map((b) => b.toJson()).toList(growable: false),
-    'siFalso': siFalso.map((b) => b.toJson()).toList(growable: false),
+    'condicion': condicion.map((bloque) => bloque.toJson()).toList(growable: false),
+    'siVerdadero': siVerdadero.map((bloque) => bloque.toJson()).toList(growable: false),
+    'siFalso': siFalso.map((bloque) => bloque.toJson()).toList(growable: false),
   };
 
   final String id;

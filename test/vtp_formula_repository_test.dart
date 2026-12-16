@@ -72,7 +72,7 @@ void main() {
   });
 
   test('rechaza un archivo con versión incompatible', () async {
-    await File('${directorio.path}/vtp_formulas.json').writeAsString(
+    await File('\${directorio.path}/vtp_formulas.json').writeAsString(
       '{"version":99,"formulas":[]}',
     );
     expect(repositorio.listar(), throwsFormatException);
