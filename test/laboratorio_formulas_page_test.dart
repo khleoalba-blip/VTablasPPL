@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/logic/vtp_formula_repository.dart';
 import 'package:vtablasppl/ui/laboratorio_formulas_page.dart';
@@ -230,18 +228,14 @@ void main() {
   });
 
 
+
   testWidgets('guarda y recupera una fórmula desde el editor', (tester) async {
     tester.view.physicalSize = const Size(1000, 2200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final directorio = await Directory.systemTemp.createTemp('vtp-editor-test-');
-    addTearDown(() async {
-      if (await directorio.exists()) await directorio.delete(recursive: true);
-    });
-    final repositorio = VtpRepositorioFormulas(directorio: directorio);
-
+    final repositorio = _RepositorioFormulasMemoria();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LaboratorioFormulasPage(repositorio: repositorio),
@@ -289,4 +283,25 @@ void main() {
     expect(find.text('numero · 1'), findsOneWidget);
   });
 
+}
+
+
+class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
+  final Map<String, VtpFormulaGuardada> _formulas = {};
+
+  @override
+  Future<void> guardar({
+    required String nombre,
+    required Map<String, dynamic> contenido,
+  }) async {
+    _formulas[nombre] = VtpFormulaGuardada(
+      nombre: nombre,
+      actualizada: DateTime.now().toUtc(),
+      contenido: Map<String, dynamic>.from(contenido),
+    );
+  }
+
+  @override
+  Future<List<VtpFormulaGuardada>> listar() async =>
+      _formulas.values.toList(growable: false);
 }
