@@ -254,6 +254,7 @@ class VtpAdaptadorCoincidencia {
     return VtpContexto(
       casillas: casillas,
       referenciasRelativas: relativas,
+      estado: coincidencia.estado,
       fecha: fechaDeOrden(coincidencia.ordenAncla),
       turno: coincidencia.turno,
       posicion: posicion,

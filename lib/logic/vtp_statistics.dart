@@ -74,7 +74,29 @@ class VtpEstadisticasCalculo {
   final double? promedio;
 }
 
+/// Resumen de una serie concreta del lote: estado y turno.
+class VtpEstadisticasSerie {
+  const VtpEstadisticasSerie({
+    required this.estado,
+    required this.turno,
+    required this.total,
+    required this.aceptadas,
+    required this.rechazadas,
+    required this.errores,
+  });
+
+  final String estado;
+  final String turno;
+  final int total;
+  final int aceptadas;
+  final int rechazadas;
+  final int errores;
+
+  double get tasaAceptacion => total == 0 ? 0 : aceptadas / total * 100;
+}
+
 /// Estadísticas del lote de reglas que ejecuta el laboratorio visual.
+/// Además del agregado, conserva la comparación separada por estado y turno.
 class VtpEstadisticasRegla {
   VtpEstadisticasRegla._({
     required this.total,
@@ -82,11 +104,22 @@ class VtpEstadisticasRegla {
     required this.rechazadas,
     required this.errores,
     required this.calculos,
+    required this.porSerie,
   });
 
   factory VtpEstadisticasRegla.desde(VtpLoteRegla lote) {
     final valoresPorClave = <String, List<num>>{};
+    final grupos = <String, List<VtpResultadoRegla>>{};
     for (final resultado in lote.resultados) {
+      final estado = resultado.estado == null ? '—' : resultado.estado!;
+      final turno = resultado.turno == null ? '—' : resultado.turno!;
+      (grupos['$estado|$turno'] ??= <VtpResultadoRegla>[]).add(resultado);
+      if (resultado.estado != null &&
+          resultado.estado != '—' &&
+          resultado.estado != '') {
+        // Las métricas numéricas solo se agregan desde ejecuciones aceptadas.
+      }
+      if (resultado.estado == VtpEstadoAparicion.error) continue;
       if (resultado.estado != VtpEstadoAparicion.aceptada) continue;
       for (final calculo in resultado.calculos) {
         if (!calculo.valor.esNumerico) continue;
@@ -115,12 +148,27 @@ class VtpEstadisticasRegla {
       );
     }
 
+    final porSerie = <String, VtpEstadisticasSerie>{};
+    for (final entrada in grupos.entries) {
+      final resultados = entrada.value;
+      final primero = resultados.first;
+      porSerie[entrada.key] = VtpEstadisticasSerie(
+        estado: primero.estado ?? '—',
+        turno: primero.turno ?? '—',
+        total: resultados.length,
+        aceptadas: resultados.where((r) => r.estado == VtpEstadoAparicion.aceptada).length,
+        rechazadas: resultados.where((r) => r.estado == VtpEstadoAparicion.rechazada).length,
+        errores: resultados.where((r) => r.estado == VtpEstadoAparicion.error).length,
+      );
+    }
+
     return VtpEstadisticasRegla._(
       total: lote.total,
       aceptadas: lote.aceptadas,
       rechazadas: lote.rechazadas,
       errores: lote.errores,
       calculos: Map.unmodifiable(calculos),
+      porSerie: Map.unmodifiable(porSerie),
     );
   }
 
@@ -129,6 +177,7 @@ class VtpEstadisticasRegla {
   final int rechazadas;
   final int errores;
   final Map<String, VtpEstadisticasCalculo> calculos;
+  final Map<String, VtpEstadisticasSerie> porSerie;
 }
 
 /// Operaciones que reciben la geometría ya resuelta por el adaptador.

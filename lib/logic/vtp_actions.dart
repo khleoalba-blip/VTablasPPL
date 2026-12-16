@@ -44,6 +44,8 @@ class VtpResultadoRegla {
     required this.estado,
     List<VtpMarca> marcas = const [],
     List<VtpCalculo> calculos = const [],
+    this.estado,
+    this.turno,
     this.error,
   })  : marcas = List.unmodifiable(marcas),
         calculos = List.unmodifiable(calculos);
@@ -52,6 +54,8 @@ class VtpResultadoRegla {
   final VtpEstadoAparicion estado;
   final List<VtpMarca> marcas;
   final List<VtpCalculo> calculos;
+  final String? estado;
+  final String? turno;
   final String? error;
 }
 
@@ -117,6 +121,8 @@ class VtpReglaResultado {
           resultados.add(VtpResultadoRegla._(
             indice: indice,
             estado: VtpEstadoAparicion.rechazada,
+            estado: contexto.estado,
+            turno: contexto.turno?.valor as String?,
           ));
           continue;
         }
@@ -143,6 +149,8 @@ class VtpReglaResultado {
         resultados.add(VtpResultadoRegla._(
           indice: indice,
           estado: VtpEstadoAparicion.aceptada,
+          estado: contexto.estado,
+          turno: contexto.turno?.valor as String?,
           marcas: marcas,
           calculos: calculos,
         ));
@@ -150,6 +158,8 @@ class VtpReglaResultado {
         resultados.add(VtpResultadoRegla._(
           indice: indice,
           estado: VtpEstadoAparicion.error,
+          estado: contexto.estado,
+          turno: contexto.turno?.valor as String?,
           error: error.mensaje,
         ));
       }

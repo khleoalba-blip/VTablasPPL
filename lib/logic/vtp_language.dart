@@ -170,6 +170,7 @@ class VtpContexto {
   VtpContexto({
     required Map<String, VtpValor> casillas,
     Map<String, String> referenciasRelativas = const {},
+    String? estado,
     DateTime? fecha,
     String? turno,
     int? posicion,
@@ -177,6 +178,7 @@ class VtpContexto {
   })  : casillas = Map<String, VtpValor>.unmodifiable(casillas),
         referenciasRelativas =
             Map<String, String>.unmodifiable(referenciasRelativas),
+        estado = estado?.trim().toUpperCase(),
         fecha = fecha == null ? null : VtpValor.fecha(fecha),
         turno = turno == null ? null : VtpValor.turno(turno),
         posicion = posicion == null ? null : VtpValor.posicion(posicion),
@@ -199,6 +201,7 @@ class VtpContexto {
   /// Relaciona la coordenada del patrón con la casilla equivalente de la
   /// rejilla coincidente. Se usa una entrada por casilla base (p. ej. A2→D4).
   final Map<String, String> referenciasRelativas;
+  final String? estado;
   final VtpValor? fecha;
   final VtpValor? turno;
   final VtpValor? posicion;
@@ -207,6 +210,7 @@ class VtpContexto {
   VtpContexto conIndiceRepeticion(int indice) => VtpContexto(
         casillas: casillas,
         referenciasRelativas: referenciasRelativas,
+        estado: estado,
         fecha: fecha?.valor as DateTime?,
         turno: turno?.valor as String?,
         posicion: posicion?.valor as int?,

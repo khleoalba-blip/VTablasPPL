@@ -200,4 +200,55 @@ void main() {
       expect(ejecucion.resultados.resultados.single.marcas, isEmpty);
     });
   });
+
+    test('compara resultados agrupados por estado y turno en ejecución global', () {
+      final patron = PatronTabla.construir(
+        estado: 'FL',
+        elegidas: const [
+          CeldaOrigen(orden: 20261215, turno: 'M', fijo: '82'),
+          CeldaOrigen(orden: 20261217, turno: 'M', fijo: '31'),
+        ],
+      )!;
+      CoincidenciaPatron coincidencia(String estado) => CoincidenciaPatron(
+        estado: estado,
+        turno: 'M',
+        ordenAncla: 20261217,
+        ordenHasta: 20261219,
+        turnos: const ['M'],
+        claves: const {'20261217|M', '20261219|M'},
+      );
+
+      final ejecucion = const VtpServicioEjecucionVisual().ejecutarPatron(
+        condicion: VtpBloqueConstante('regla-global', VtpValor.logico(true)),
+        patron: patron,
+        coincidencias: [
+          coincidencia('FL'),
+          coincidencia('GA'),
+          coincidencia('NY'),
+        ],
+        indices: const {
+          'FL': {
+            20261217: {'M': '82'},
+            20261219: {'M': '31'},
+          },
+          'GA': {
+            20261217: {'M': '64'},
+            20261219: {'M': '27'},
+          },
+          'NY': {
+            20261217: {'M': '45'},
+            20261219: {'M': '18'},
+          },
+        },
+      );
+
+      expect(ejecucion.resultados.aceptadas, 3);
+      expect(ejecucion.estadisticas.porSerie.keys, containsAll([
+        'FL|M', 'GA|M', 'NY|M',
+      ]));
+      expect(ejecucion.estadisticas.porSerie['FL|M']!.aceptadas, 1);
+      expect(ejecucion.estadisticas.porSerie['GA|M']!.total, 1);
+      expect(ejecucion.estadisticas.porSerie['NY|M']!.tasaAceptacion, 100);
+    });
+
 }

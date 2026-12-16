@@ -389,6 +389,11 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
               '${dato.clave}: suma ${dato.suma}, mín. ${dato.minimo}, '
               'máx. ${dato.maximo}, prom. ${dato.promedio}'
             ).join(' · ');
+      final detalleSeries = estadisticas == null
+          ? ''
+          : estadisticas.porSerie.values.map((serie) =>
+              '${serie.estado} ${serie.turno}: ${serie.aceptadas}/${serie.total} aceptadas'
+            ).join(' · ');
       setState(() {
         _formulaCompilada = true;
         _estadoValidacion = ejecucion == null
@@ -397,7 +402,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                 '${ejecucion.resultados.aceptadas} aceptadas, '
                 '${ejecucion.resultados.rechazadas} rechazadas y '
                 '${ejecucion.resultados.errores} con error.'
-                '${detalleEstadisticas.isEmpty ? '' : ' Estadísticas: $detalleEstadisticas.'}';
+                '${detalleEstadisticas.isEmpty ? '' : ' Estadísticas: $detalleEstadisticas.'}'
+                '${detalleSeries.isEmpty ? '' : ' Por serie: $detalleSeries.'}';
       });
     } on Object catch (error) {
       setState(() {
