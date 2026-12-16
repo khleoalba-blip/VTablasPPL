@@ -1012,6 +1012,8 @@ class _ParserBloquesVtp {
       case 'semanaanio':
       case 'semana año':
       case 'semana ano': return VtpFuncion.semanaAnio;
+      case 'contarverdaderos':
+      case 'contar verdaderos': return VtpFuncion.contarVerdaderos;
       default:
         throw FormatException('Función VTP no reconocida: "$texto".');
     }

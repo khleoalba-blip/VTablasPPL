@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/logic/vtp_formula_repository.dart';
+import 'package:vtablasppl/logic/vtp_language.dart';
+import 'package:vtablasppl/logic/vtp_service.dart';
 import 'package:vtablasppl/ui/laboratorio_formulas_page.dart';
 
 void main() {
@@ -283,25 +285,79 @@ void main() {
     expect(find.text('numero · 1'), findsOneWidget);
   });
 
-  testWidgets('compila Repetir con índice dentro de su expresión', (tester) async {
-    tester.view.physicalSize = const Size(1000, 2200);
+  testWidgets('ejecuta contarVerdaderos sobre una repetición del índice', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: LaboratorioFormulasPage(
+        ejecutar: (condicion, acciones) =>
+            const VtpServicioEjecucionVisual().ejecutar(
+          condicion: condicion,
+          acciones: acciones,
+          apariciones: [VtpContexto(casillas: const {})],
+        ),
+      ),
     )));
 
-    final repetir = find.text('Repetir').first;
-    await tester.ensureVisible(repetir);
+    Future<void> insertar(String nombre) async {
+      final chip = find.text(nombre).first;
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    await insertar('Función');
+    final editarFuncion = find.byTooltip('Editar parámetros').first;
+    await tester.ensureVisible(editarFuncion);
     await tester.pumpAndSettle();
-    await tester.tap(repetir);
+    await tester.tap(editarFuncion);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('parametro-bloque')),
+      'contarVerdaderos',
+    );
+    await tester.tap(find.text('Guardar').last);
     await tester.pumpAndSettle();
 
-    final indice = find.byKey(const ValueKey('agregar-rama-b1-expresion-indice'));
+    await insertar('Repetir');
+    final indice = find.byKey(const ValueKey('agregar-rama-b2-expresion-indice'));
     await tester.ensureVisible(indice);
     await tester.pumpAndSettle();
     await tester.tap(indice);
+    await tester.pumpAndSettle();
+
+    final comparacionRama = find.byKey(
+      const ValueKey('agregar-rama-b2-expresion-comparacion'),
+    );
+    await tester.ensureVisible(comparacionRama);
+    await tester.pumpAndSettle();
+    await tester.tap(comparacionRama);
+    await tester.pumpAndSettle();
+
+    final numeroRama = find.byKey(
+      const ValueKey('agregar-rama-b2-expresion-numero'),
+    );
+    await tester.ensureVisible(numeroRama);
+    await tester.pumpAndSettle();
+    await tester.tap(numeroRama);
+    await tester.pumpAndSettle();
+
+    await insertar('Comparación');
+    await insertar('Número');
+
+    final editarNumero = find.byTooltip('Editar parámetros').last;
+    await tester.ensureVisible(editarNumero);
+    await tester.pumpAndSettle();
+    await tester.tap(editarNumero);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('parametro-bloque')),
+      '1',
+    );
+    await tester.tap(find.text('Guardar').last);
     await tester.pumpAndSettle();
 
     final validar = find.byKey(const ValueKey('validar-formula'));
@@ -311,10 +367,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(
-      'Bloques compilados correctamente. La fórmula no se ejecutó.',
+      'Ejecución completada: 1 aceptadas, 0 rechazadas y 0 con error.',
     ), findsOneWidget);
   });
-
 
 }
 
