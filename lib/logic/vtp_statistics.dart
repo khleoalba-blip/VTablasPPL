@@ -1,3 +1,4 @@
+import 'vtp_actions.dart';
 import 'vtp_engine.dart';
 import 'vtp_language.dart';
 
@@ -50,6 +51,84 @@ class VtpEstadisticasLote {
   final num? minimo;
   final num? maximo;
   final double? promedio;
+}
+
+
+/// Resumen de los valores calculados por una regla VTP.
+/// Cada clave se analiza por separado; nunca mezcla salidas distintas.
+class VtpEstadisticasCalculo {
+  const VtpEstadisticasCalculo({
+    required this.clave,
+    required this.resultadosNumericos,
+    required this.suma,
+    required this.minimo,
+    required this.maximo,
+    required this.promedio,
+  });
+
+  final String clave;
+  final int resultadosNumericos;
+  final num suma;
+  final num? minimo;
+  final num? maximo;
+  final double? promedio;
+}
+
+/// Estadísticas del lote de reglas que ejecuta el laboratorio visual.
+class VtpEstadisticasRegla {
+  VtpEstadisticasRegla._({
+    required this.total,
+    required this.aceptadas,
+    required this.rechazadas,
+    required this.errores,
+    required this.calculos,
+  });
+
+  factory VtpEstadisticasRegla.desde(VtpLoteRegla lote) {
+    final valoresPorClave = <String, List<num>>{};
+    for (final resultado in lote.resultados) {
+      if (resultado.estado != VtpEstadoAparicion.aceptada) continue;
+      for (final calculo in resultado.calculos) {
+        if (!calculo.valor.esNumerico) continue;
+        valoresPorClave.putIfAbsent(calculo.clave, () => <num>[])
+            .add(calculo.valor.numero);
+      }
+    }
+
+    final calculos = <String, VtpEstadisticasCalculo>{};
+    for (final entrada in valoresPorClave.entries) {
+      final valores = entrada.value;
+      final suma = valores.fold<num>(0, (total, valor) => total + valor);
+      num? minimo;
+      num? maximo;
+      for (final valor in valores) {
+        if (minimo == null || valor < minimo) minimo = valor;
+        if (maximo == null || valor > maximo) maximo = valor;
+      }
+      calculos[entrada.key] = VtpEstadisticasCalculo(
+        clave: entrada.key,
+        resultadosNumericos: valores.length,
+        suma: suma,
+        minimo: minimo,
+        maximo: maximo,
+        promedio: valores.isEmpty ? null : suma / valores.length,
+      );
+    }
+
+    return VtpEstadisticasRegla._(
+      total: lote.total,
+      aceptadas: lote.aceptadas,
+      rechazadas: lote.rechazadas,
+      errores: lote.errores,
+      calculos: Map.unmodifiable(calculos),
+    );
+  }
+
+  final int total;
+  final int aceptadas;
+  final int rechazadas;
+  final int errores;
+  final Map<String, VtpEstadisticasCalculo> calculos;
 }
 
 /// Operaciones que reciben la geometría ya resuelta por el adaptador.

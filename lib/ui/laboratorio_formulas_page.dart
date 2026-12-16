@@ -218,6 +218,13 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         );
       }
       final ejecucion = widget.ejecutar?.call(expresion, acciones);
+      final estadisticas = ejecucion?.estadisticas;
+      final detalleEstadisticas = estadisticas == null
+          ? ''
+          : estadisticas.calculos.values.map((dato) =>
+              '${dato.clave}: suma ${dato.suma}, mín. ${dato.minimo}, '
+              'máx. ${dato.maximo}, prom. ${dato.promedio}'
+            ).join(' · ');
       setState(() {
         _formulaCompilada = true;
         _estadoValidacion = ejecucion == null
@@ -225,7 +232,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             : 'Ejecución completada: '
                 '${ejecucion.resultados.aceptadas} aceptadas, '
                 '${ejecucion.resultados.rechazadas} rechazadas y '
-                '${ejecucion.resultados.errores} con error.';
+                '${ejecucion.resultados.errores} con error.'
+                '${detalleEstadisticas.isEmpty ? '' : ' Estadísticas: $detalleEstadisticas.'}';
       });
     } on Object catch (error) {
       setState(() {

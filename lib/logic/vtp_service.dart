@@ -3,6 +3,7 @@ import 'vtp_actions.dart';
 import 'vtp_patron_adapter.dart';
 import 'vtp_blocks.dart';
 import 'vtp_language.dart';
+import 'vtp_statistics.dart';
 
 /// Puente de ejecución entre los bloques del editor y el motor VTP.
 ///
@@ -96,4 +97,7 @@ class VtpEjecucionVisual {
 
   final VtpReglaResultado regla;
   final VtpLoteRegla resultados;
+
+  VtpEstadisticasRegla get estadisticas =>
+      VtpEstadisticasRegla.desde(resultados);
 }

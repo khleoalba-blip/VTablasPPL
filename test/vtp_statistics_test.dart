@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/vtp_actions.dart';
 import 'package:vtablasppl/logic/vtp_engine.dart';
 import 'package:vtablasppl/logic/vtp_language.dart';
 import 'package:vtablasppl/logic/vtp_statistics.dart';
@@ -54,6 +55,52 @@ void main() {
       expect(stats.aceptadas, 1);
       expect(stats.rechazadas, 1);
       expect(stats.errores, 1);
+    });
+  });
+
+
+  group('Estadísticas de acciones calculadas VTP', () {
+    test('agrega cada clave por separado y excluye rechazos, errores y valores lógicos', () {
+      final regla = VtpReglaResultado(
+        condicion: VtpBinaria(
+          const VtpReferencia('A1'),
+          VtpOperador.mayor,
+          VtpConstante(VtpValor.entero(0)),
+        ),
+        acciones: [
+          VtpAccionCalcular(
+            'doble',
+            VtpBinaria(
+              const VtpReferencia('A1'),
+              VtpOperador.multiplicar,
+              VtpConstante(VtpValor.entero(2)),
+            ),
+          ),
+          VtpAccionCalcular(
+            'es_par',
+            VtpLlamada(VtpFuncion.esPar, const VtpReferencia('A1')),
+          ),
+        ],
+      );
+      final lote = regla.evaluar([
+        VtpContexto(casillas: {'A1': VtpValor.entero(1)}),
+        VtpContexto(casillas: {'A1': VtpValor.entero(3)}),
+        VtpContexto(casillas: {'A1': VtpValor.entero(-1)}),
+        VtpContexto(casillas: const {}),
+      ]);
+
+      final stats = VtpEstadisticasRegla.desde(lote);
+      expect(stats.total, 4);
+      expect(stats.aceptadas, 2);
+      expect(stats.rechazadas, 1);
+      expect(stats.errores, 1);
+      expect(stats.calculos.keys, ['doble']);
+      final doble = stats.calculos['doble']!;
+      expect(doble.resultadosNumericos, 2);
+      expect(doble.suma, 8);
+      expect(doble.minimo, 2);
+      expect(doble.maximo, 6);
+      expect(doble.promedio, 4);
     });
   });
 
