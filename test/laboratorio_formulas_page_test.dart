@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/vtp_formula_repository.dart';
 import 'package:vtablasppl/ui/laboratorio_formulas_page.dart';
 
 void main() {
@@ -224,6 +227,66 @@ void main() {
     expect(find.text(
       'Bloques compilados correctamente. La fórmula no se ejecutó.',
     ), findsOneWidget);
+  });
+
+
+  testWidgets('guarda y recupera una fórmula desde el editor', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final directorio = await Directory.systemTemp.createTemp('vtp-editor-test-');
+    addTearDown(() async {
+      if (await directorio.exists()) await directorio.delete(recursive: true);
+    });
+    final repositorio = VtpRepositorioFormulas(directorio: directorio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LaboratorioFormulasPage(repositorio: repositorio),
+      ),
+    ));
+
+    final numero = find.text('Número').first;
+    await tester.ensureVisible(numero);
+    await tester.pumpAndSettle();
+    await tester.tap(numero);
+    await tester.pumpAndSettle();
+
+    final guardar = find.byKey(const ValueKey('guardar-formula'));
+    await tester.ensureVisible(guardar);
+    await tester.pumpAndSettle();
+    await tester.tap(guardar);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('nombre-formula-input')),
+      'Mi primera fórmula',
+    );
+    await tester.tap(find.byKey(const ValueKey('confirmar-guardar-formula')));
+    await tester.pumpAndSettle();
+
+    final eliminar = find.byTooltip('Eliminar bloque');
+    await tester.ensureVisible(eliminar);
+    await tester.pumpAndSettle();
+    await tester.tap(eliminar);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('parametro-b1')), findsNothing);
+
+    final abrir = find.byKey(const ValueKey('cargar-formula'));
+    await tester.ensureVisible(abrir);
+    await tester.pumpAndSettle();
+    await tester.tap(abrir);
+    await tester.pumpAndSettle();
+
+    final guardada = find.byKey(const ValueKey('formula-guardada-Mi primera fórmula'));
+    expect(guardada, findsOneWidget);
+    await tester.tap(guardada);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('parametro-b1')), findsOneWidget);
+    expect(find.text('numero · 1'), findsOneWidget);
   });
 
 }
