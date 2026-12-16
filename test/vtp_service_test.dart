@@ -201,7 +201,7 @@ void main() {
     });
   });
 
-    test('compara resultados agrupados por estado y turno en ejecución global', () {
+    test('compara conjuntamente estados y turnos de FL, GA y NY', () {
       final patron = PatronTabla.construir(
         estado: 'FL',
         elegidas: const [
@@ -209,46 +209,49 @@ void main() {
           CeldaOrigen(orden: 20261217, turno: 'M', fijo: '31'),
         ],
       )!;
-      CoincidenciaPatron coincidencia(String estado) => CoincidenciaPatron(
-        estado: estado,
-        turno: 'M',
-        ordenAncla: 20261217,
-        ordenHasta: 20261219,
-        turnos: const ['M'],
-        claves: const {'20261217|M', '20261219|M'},
-      );
+      CoincidenciaPatron coincidencia(String estado, String turno) =>
+          CoincidenciaPatron(
+            estado: estado,
+            turno: turno,
+            ordenAncla: 20261217,
+            ordenHasta: 20261219,
+            turnos: [turno],
+            claves: {'20261217|$turno', '20261219|$turno'},
+          );
 
       final ejecucion = const VtpServicioEjecucionVisual().ejecutarPatron(
         condicion: VtpBloqueConstante('regla-global', VtpValor.logico(true)),
         patron: patron,
         coincidencias: [
-          coincidencia('FL'),
-          coincidencia('GA'),
-          coincidencia('NY'),
+          coincidencia('FL', 'M'),
+          coincidencia('FL', 'E'),
+          coincidencia('GA', 'N'),
+          coincidencia('NY', 'E'),
         ],
         indices: const {
           'FL': {
-            20261217: {'M': '82'},
-            20261219: {'M': '31'},
+            20261217: {'M': '82', 'E': '64'},
+            20261219: {'M': '31', 'E': '27'},
           },
           'GA': {
-            20261217: {'M': '64'},
-            20261219: {'M': '27'},
+            20261217: {'N': '56'},
+            20261219: {'N': '78'},
           },
           'NY': {
-            20261217: {'M': '45'},
-            20261219: {'M': '18'},
+            20261217: {'E': '45'},
+            20261219: {'E': '18'},
           },
         },
       );
 
-      expect(ejecucion.resultados.aceptadas, 3);
+      expect(ejecucion.resultados.aceptadas, 4);
       expect(ejecucion.estadisticas.porSerie.keys, containsAll([
-        'FL|M', 'GA|M', 'NY|M',
+        'FL|M', 'FL|E', 'GA|N', 'NY|E',
       ]));
       expect(ejecucion.estadisticas.porSerie['FL|M']!.aceptadas, 1);
-      expect(ejecucion.estadisticas.porSerie['GA|M']!.total, 1);
-      expect(ejecucion.estadisticas.porSerie['NY|M']!.tasaAceptacion, 100);
+      expect(ejecucion.estadisticas.porSerie['FL|E']!.total, 1);
+      expect(ejecucion.estadisticas.porSerie['GA|N']!.total, 1);
+      expect(ejecucion.estadisticas.porSerie['NY|E']!.tasaAceptacion, 100);
     });
 
 }
