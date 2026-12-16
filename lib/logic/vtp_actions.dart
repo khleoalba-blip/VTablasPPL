@@ -160,7 +160,6 @@ class VtpReglaResultado {
           estado: VtpEstadoAparicion.error,
           estadoSorteo: contexto.estado,
           turnoSorteo: contexto.turno?.valor as String?,
-          turno: contexto.turno?.valor as String?,
           error: error.mensaje,
         ));
       }
