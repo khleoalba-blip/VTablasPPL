@@ -1,21 +1,19 @@
-# Preparación de la beta pública de VTablasPPL
+# Preparación de la beta de VTablasPPL
 
-## Qué hace la compilación automática
+## Compilación y publicación
 
-El workflow **Beta Android (sin publicar)**:
-1. Instala dependencias y analiza el proyecto.
-2. Ejecuta todas las pruebas, incluido el backtest del asesor.
-3. Compila un APK universal.
-4. Guarda el APK como artefacto de GitHub Actions durante 14 días.
-5. Comprueba también que iOS compile sin firma.
+El workflow **Beta Android y publicación en Releases** se ejecuta con cada push a `mejora/asesor-validacion-honesta` y:
+1. Instala dependencias con Flutter estable.
+2. Ejecuta `flutter analyze` y toda la suite `flutter test`.
+3. Cuando se solicita la publicación final, compila APK Android separadas por arquitectura (`--split-per-abi`).
+4. Adjunta los APK a una GitHub Release prerelease ligada al commit exacto.
+5. Limpia los artefactos temporales de GitHub Actions al finalizar.
 
-Este workflow no crea una Release ni publica el APK en una dirección pública.
+Los pushes normales solo validan; no generan APK. La Release de este repositorio privado requiere acceso al repositorio para descargarla.
 
-## Firma Android estable
+## Firma Android
 
-La compilación usa firma debug únicamente si no existen secretos de firma. Esa firma es para pruebas iniciales: no debe usarse como canal de actualización estable, porque el certificado debug de un runner puede cambiar entre ejecuciones.
-
-Para distribuir actualizaciones sin obligar a los usuarios a desinstalar la aplicación, crea una clave de firma propia y guárdala de forma segura.
+Si no se configuran secretos de firma, el workflow usa firma debug para pruebas iniciales. Para distribuir actualizaciones instalables sobre una versión anterior, configura una clave de firma propia y mantenla fuera del repositorio.
 
 En Windows, con Java JDK instalado, genera una vez el keystore:
 
@@ -23,44 +21,35 @@ En Windows, con Java JDK instalado, genera una vez el keystore:
 keytool -genkeypair -v -keystore vtablasppl-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias vtablasppl
 ```
 
-Guarda una copia de seguridad del archivo `vtablasppl-upload.jks` y de sus contraseñas fuera del repositorio. Si pierdes esa clave, no podrás firmar futuras actualizaciones con el mismo certificado.
-
-Convierte el archivo a Base64 en PowerShell:
+Guarda una copia de seguridad del archivo y sus contraseñas fuera del repositorio. Convierte el archivo a Base64:
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("vtablasppl-upload.jks"))
 ```
 
-En GitHub, abre **Settings → Secrets and variables → Actions** y crea estos secretos del repositorio:
+En GitHub > Settings > Secrets and variables > Actions, configura:
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-- `ANDROID_KEYSTORE_BASE64`: texto Base64 completo.
-- `ANDROID_KEYSTORE_PASSWORD`: contraseña del keystore.
-- `ANDROID_KEY_ALIAS`: `vtablasppl`.
-- `ANDROID_KEY_PASSWORD`: contraseña de la clave.
+No subas el keystore ni las contraseñas al repositorio.
 
-El workflow los usa solo durante la compilación y no los imprime. Nunca subas el keystore ni las contraseñas al repositorio.
+## Funciones incluidas y límites
 
-## Distribución pública sin exponer el código
+- El motor Dart calcula rankings, estadísticas, consenso y backtests; NVIDIA no modifica esos resultados.
+- El consenso describe coincidencias entre familias de señales; no es una probabilidad de acierto.
+- El backtest walk-forward usa datos históricos anteriores al corte evaluado. Sus métricas son descriptivas y no garantizan resultados futuros.
+- NVIDIA BYOK está integrado en la pantalla Herramientas > Inteligencia artificial · NVIDIA. Cada usuario introduce su propia API Key, que se guarda en almacenamiento seguro del dispositivo y no se incluye en el APK.
+- La disponibilidad de modelos, límites y consumo depende de la cuenta NVIDIA del usuario.
+- La conexión real con una API Key propia debe probarse en el dispositivo; nunca se debe compartir la clave en el chat ni en el repositorio.
 
-El repositorio VTablasPPL es privado. Por eso, los artefactos de Actions y sus enlaces requieren acceso al repositorio; no sirven como descarga pública para testers externos.
+## Criterio para entregar la beta
 
-La vía recomendada es mantener este repositorio privado y publicar únicamente el APK en un canal separado de distribución (por ejemplo, un repositorio público dedicado a Releases o un hosting estático). No se debe cambiar la visibilidad de VTablasPPL solo para distribuir el instalador.
+La entrega queda lista cuando:
+- `flutter analyze` termina sin errores.
+- `flutter test` termina correctamente.
+- La compilación Android release termina correctamente.
+- La Release contiene los APK esperados y está asociada al commit beta correcto.
 
-## iOS
-
-La configuración iOS usa el identificador `com.khleoalba.vtablasppl` y el mínimo iOS 13.0, requerido por la versión actual de `share_plus`.
-
-El workflow compila iOS sin firma y empaqueta una IPA para que cada tester la importe en SideStore/AltStore y la firme con su propio Apple ID. La IPA no se instala directamente ni es una distribución TestFlight; cada tester debe completar la firma en su dispositivo. Para TestFlight/App Store se necesitaría el proceso de firma y aprovisionamiento de Apple.
-
-## Funciones y límites de la beta
-
-- El consenso del asesor describe coincidencias entre familias de señales; no es una probabilidad de acierto.
-- El backtest excluye el día objetivo y usa solo el histórico disponible antes de ese día. Sus intervalos y z son descriptivos, no una prueba de ventaja predictiva.
-- La integración NVIDIA BYOK está documentada, pero todavía no está implementada en la interfaz de la aplicación. No anunciar el asistente IA como función disponible hasta terminar su implementación y pruebas.
-- No se debe ajustar el asesor ni prometer resultados basándose en una muestra pequeña.
-
-## Publicación de una versión estable
-
-El workflow de Release ya no se ejecuta por cada push a `master`: solo responde a un tag `v*` o a una ejecución manual desde `master`. Antes de crear el tag, la versión del tag debe coincidir con la versión declarada en `pubspec.yaml`.
-
-Aunque el APK se firme con el keystore estable, la Release creada dentro de este repositorio privado seguirá siendo privada. Para que testers externos descarguen el APK se necesita el canal público separado descrito arriba.
+La prueba de conexión NVIDIA con la credencial del usuario y la validación visual en el teléfono se completan después de instalar el APK.

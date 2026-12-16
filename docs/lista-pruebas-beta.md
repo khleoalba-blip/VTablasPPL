@@ -35,4 +35,4 @@ Incluye:
 4. Qué esperabas y qué ocurrió.
 5. Captura recortada si ayuda, sin datos privados.
 
-El asistente IA/NVIDIA no está incluido en esta beta. No pegues claves API en formularios ni en el chat de pruebas.
+La integración NVIDIA BYOK sí está incluida. La prueba real de conexión requiere la API Key propia del tester, que debe introducirse únicamente en la app. No pegues claves API en formularios, issues, capturas ni en el chat de pruebas.
