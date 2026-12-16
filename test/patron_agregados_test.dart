@@ -58,15 +58,13 @@ List<CeldaOrigen> _celdas(List<(String, String, String)> datos) => <CeldaOrigen>
     ];
 
 void main() {
-  test('mantener aspecto corre la figura entera de turno', () {
-    // Georgia tiene tres turnos: una L dibujada en Mañana y Tarde puede
-    // aparecer corrida una columna, en Tarde y Noche.
+  test('sin turno conserva la geometría de patrones que ocupan M y E', () {
     final datos = _serieGa(<(String, String, String)>[
       ('05/01/26', 'M', '33'),
       ('07/01/26', 'E', '45'),
       ('05/02/26', 'E', '33'),
       ('07/02/26', 'N', '45'),
-      // Un señuelo que solo se ve si la figura se aplasta en una columna.
+      // Señuelo: ambos fijos en M no forman la misma geometría.
       ('05/03/26', 'M', '33'),
       ('07/03/26', 'M', '45'),
     ]);
@@ -79,26 +77,52 @@ void main() {
       ]),
     )!;
 
-    // Sin turno y sin forma: las dos casillas tienen que caer en el mismo
-    // turno, así que entra el señuelo del 05/03.
-    final aplastado = buscarPatron(
+    final coincidencias = buscarPatron(
       indices: indices,
       patron: patron,
       filtros: const FiltrosPatron(sinTurno: true),
     );
-    expect(aplastado.map((c) => c.ordenAncla), contains(20260305));
-
-    // Con la forma, el 05/03 queda afuera y entra el 05/02, que es la misma
-    // figura corrida una columna.
-    final conForma = buscarPatron(
-      indices: indices,
-      patron: patron,
-      filtros: const FiltrosPatron(sinTurno: true, mantenerAspecto: true),
+    final corrida = coincidencias.firstWhere(
+      (c) => c.ordenAncla == 20260205,
     );
-    expect(conForma.map((c) => c.ordenAncla), contains(20260205));
-    expect(conForma.map((c) => c.ordenAncla), isNot(contains(20260305)));
-    final corrida = conForma.firstWhere((c) => c.ordenAncla == 20260205);
     expect(corrida.turno, 'E');
+    expect(corrida.claves, <String>{
+      '20260205|E',
+      '20260207|N',
+    });
+    expect(coincidencias.map((c) => c.ordenAncla), isNot(contains(20260305)));
+  });
+
+  test('búsqueda global conserva las columnas relativas en otra lotería', () {
+    final datos = <Sorteo>[
+      ..._serieGa(<(String, String, String)>[
+        ('05/01/26', 'M', '33'),
+        ('07/01/26', 'E', '45'),
+      ]),
+      ..._serieGa(<(String, String, String)>[
+        ('05/02/26', 'E', '33'),
+        ('07/02/26', 'N', '45'),
+      ]),
+    ];
+    final patron = PatronTabla.construir(
+      estado: 'GA',
+      elegidas: _celdasGa(<(String, String, String)>[
+        ('05/01/26', 'M', '33'),
+        ('07/01/26', 'E', '45'),
+      ]),
+    )!;
+    final coincidencias = buscarPatron(
+      indices: indicesDe(datos),
+      patron: patron,
+      filtros: const FiltrosPatron(global: true),
+    );
+    expect(
+      coincidencias.any((c) =>
+          c.estado == 'GA' &&
+          c.ordenAncla == 20260205 &&
+          c.claves.contains('20260207|N')),
+      isTrue,
+    );
   });
 
   test('una figura de tres columnas no entra en una lotería de dos turnos',
@@ -261,6 +285,30 @@ void main() {
     );
     expect(enteras.map((c) => c.ordenAncla), contains(20260106));
     expect(enteras.map((c) => c.ordenAncla), isNot(contains(20260110)));
+  });
+
+  test('el entorno de cada coincidencia usa sus propias fechas y turnos', () {
+    const coincidencia = CoincidenciaPatron(
+      estado: 'GA',
+      turno: 'E',
+      ordenAncla: 20260205,
+      ordenHasta: 20260207,
+      turnos: <String>['E', 'N'],
+      claves: <String>{
+        '20260205|E',
+        '20260207|N',
+      },
+    );
+    final anillo = anilloDeCoincidencia(coincidencia);
+    expect(anillo, contains('20260204|E'));
+    expect(anillo, contains('20260206|E'));
+    expect(anillo, contains('20260206|N'));
+    // El domingo 08/02 está en la primera columna de la fila siguiente;
+    // no es vecina horizontal del sábado 07/02: el borde semanal no envuelve.
+    expect(anillo, isNot(contains('20260208|N')));
+    expect(anillo, contains('20260214|N'));
+    expect(anillo, isNot(contains('20260205|M')));
+    expect(anillo.intersection(coincidencia.claves), isEmpty);
   });
 
   test('el entorno agrupa los fijos del anillo por apariciones', () {
