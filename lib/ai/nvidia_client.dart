@@ -15,7 +15,17 @@ class NvidiaApiException implements Exception {
 }
 
 /// Cliente directo OpenAI-compatible para NVIDIA NIM.
-class NvidiaClient {
+abstract interface class AsesorCompletionClient {
+  Future<String> completar({
+    required String model,
+    required String system,
+    required String user,
+    int maxTokens = 700,
+    double temperature = 0.2,
+  });
+}
+
+class NvidiaClient implements AsesorCompletionClient {
   NvidiaClient({
     required this.config,
     http.Client? httpClient,

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../ai/asesor_ia_service.dart';
 import '../../ai/nvidia_client.dart';
 import '../../ai/nvidia_config.dart';
+import '../../ai/openai_client.dart';
+import '../../ai/openai_config.dart';
 import '../../logic/asesor.dart';
 
 /// Tarjeta opcional: la IA explica el resultado determinista, no lo reemplaza.
@@ -25,6 +27,8 @@ class AsesorIaCard extends StatefulWidget {
 class _AsesorIaCardState extends State<AsesorIaCard> {
   final NvidiaConfig _config = NvidiaConfig();
   late final NvidiaClient _client = NvidiaClient(config: _config);
+  final OpenAiConfig _openAiConfig = OpenAiConfig();
+  late final OpenAiClient _openAiClient = OpenAiClient(config: _openAiConfig);
 
   bool _ocupado = false;
   String? _explicacion;
@@ -32,7 +36,27 @@ class _AsesorIaCardState extends State<AsesorIaCard> {
   @override
   void dispose() {
     _client.close();
+    _openAiClient.close();
     super.dispose();
+  }
+
+  Future<void> _explicarConGPT() async {
+    if (widget.asesor.vacio || _ocupado) return;
+    setState(() { _ocupado = true; _explicacion = null; });
+    try {
+      if (!await _openAiConfig.tieneApiKey()) {
+        throw const NvidiaApiException('Configura tu API Key en Herramientas > Inteligencia artificial > OpenAI · GPT.');
+      }
+      final model = await _openAiConfig.leerModelo();
+      final answer = await AsesorIaService(_openAiClient).explicar(
+        asesor: widget.asesor, estado: widget.estado, turno: widget.turno);
+      if (!mounted) return;
+      setState(() => _explicacion = answer);
+    } catch (error) {
+      if (mounted) setState(() => _explicacion = error.toString());
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
   }
 
   Future<void> _explicar() async {
@@ -108,6 +132,12 @@ class _AsesorIaCardState extends State<AsesorIaCard> {
                 label: Text(_ocupado ? 'Analizando…' : 'Explicar este resultado'),
               ),
             ),
+            const SizedBox(height: 7),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _ocupado || widget.asesor.vacio ? null : _explicarConGPT,
+              icon: const Icon(Icons.psychology_alt_outlined, color: Color(0xFF10A37F)),
+              label: const Text('Explicar este resultado con GPT'),
+            )),
             if (_explicacion != null) ...<Widget>[
               const Divider(height: 18),
               SelectableText(
