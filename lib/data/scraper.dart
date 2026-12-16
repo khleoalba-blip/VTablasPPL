@@ -8,10 +8,10 @@ import '../models/sorteo.dart';
 /// Lee los resultados desde las páginas públicas de LotteryCorner.
 ///
 /// No hay login: el HTML del historial anual ya trae todos los sorteos
-/// (p. ej. \`https://www.lotterycorner.com/tx/pick-3-day/2019\`).
+/// (p. ej. `https://www.lotterycorner.com/tx/pick-3-day/2019`).
 /// Cada sorteo se publica así (estructura verificada en diciembre de 2026):
 ///
-/// \`\`\`html
+/// ```html
 /// <li class="lgh-row">
 ///   <time dateTime="2019-12-31" class="lgh-row__date">
 ///     Tuesday, December 31, 2019</time>
@@ -24,14 +24,14 @@ import '../models/sorteo.dart';
 ///       <span class="lcp-vh">Fire Ball </span><span>8</span></li>
 ///   </ul>
 /// </li>
-/// \`\`\`
+/// ```
 ///
-/// Solo se toman las bolas \`standard\`; la Fire Ball no forma parte del número.
+/// Solo se toman las bolas `standard`; la Fire Ball no forma parte del número.
 ///
 /// Nota (corrección dic-2026): antes el dígito de cada bola se leía de un
-/// \`aria-label="4"\` dentro del propio \`<li>\`. El sitio ya no publica ese
-/// atributo en las bolas: ahora el dígito va dentro de un \`<span>\` hijo, y el
-/// único \`aria-label\` de la fila es el del \`<ul>\` (con texto, no con el
+/// `aria-label="4"` dentro del propio `<li>`. El sitio ya no publica ese
+/// atributo en las bolas: ahora el dígito va dentro de un `<span>` hijo, y el
+/// único `aria-label` de la fila es el del `<ul>` (con texto, no con el
 /// número). Por eso la versión anterior devolvía SIEMPRE una lista vacía.
 class ScraperLotteryCorner {
   ScraperLotteryCorner({http.Client? cliente})
@@ -39,36 +39,36 @@ class ScraperLotteryCorner {
 
   final http.Client _cliente;
 
-  /// Fila de un sorteo: \`<li class="lgh-row">\`.
-  /// Se usa una expresión regular (y no \`split\` con un texto fijo) para que
+  /// Fila de un sorteo: `<li class="lgh-row">`.
+  /// Se usa una expresión regular (y no `split` con un texto fijo) para que
   /// no rompa si el sitio añade clases adicionales a la fila.
   static final RegExp _reFila = RegExp(
     r'<li\b[^>]*\blgh-row\b[^>]*>',
     caseSensitive: false,
   );
 
-  /// Fecha del sorteo: \`<time dateTime="2019-12-31" ...>\`.
-  /// Hoy llega en camelCase, pero se acepta también \`datetime\` en minúsculas
+  /// Fecha del sorteo: `<time dateTime="2019-12-31" ...>`.
+  /// Hoy llega en camelCase, pero se acepta también `datetime` en minúsculas
   /// por si el HTML cambia de estilo.
   static final RegExp _reFecha = RegExp(
     r'<time[^>]*datetime="(\d{4})-(\d{2})-(\d{2})"',
     caseSensitive: false,
   );
 
-  /// Bola completa, incluido su contenido: \`<li ... lcp-ball ...>...</li>\`.
+  /// Bola completa, incluido su contenido: `<li ... lcp-ball ...>...</li>`.
   /// Es imprescindible capturar el contenido porque el dígito ya no está en
-  /// un atributo del \`<li>\`, sino en un \`<span>\` hijo.
+  /// un atributo del `<li>`, sino en un `<span>` hijo.
   static final RegExp _reBola = RegExp(
     r'<li\b[^>]*\blcp-ball\b[^>]*>(.*?)</li>',
     caseSensitive: false,
     dotAll: true,
   );
 
-  /// Dígito dentro del contenido de la bola: \`<span>5</span>\` → \`>5<\`.
+  /// Dígito dentro del contenido de la bola: `<span>5</span>` → `>5<`.
   /// Acepta 1 o 2 dígitos por si se reutiliza en juegos con bolas mayores.
   static final RegExp _reValor = RegExp(r'>(\d{1,2})<');
 
-  /// Plan B si algún día el número va suelto: \`<li ...>5</li>\`.
+  /// Plan B si algún día el número va suelto: `<li ...>5</li>`.
   static final RegExp _reValorSuelto = RegExp(r'(\d{1,2})');
 
   /// Solo las bolas estándar forman el número (la Fire Ball se descarta).
@@ -91,7 +91,7 @@ class ScraperLotteryCorner {
     final salida = <Sorteo>[];
     final vistos = <String>{};
 
-    // Cada fila va del final de su etiqueta de apertura \`<li ...>\` hasta el
+    // Cada fila va del final de su etiqueta de apertura `<li ...>` hasta el
     // comienzo de la siguiente fila.
     final filas = _reFila.allMatches(html).toList();
     for (var i = 0; i < filas.length; i++) {
@@ -120,7 +120,7 @@ class ScraperLotteryCorner {
       if (anio == null || mes == null || dia == null) continue;
 
       final fechaTexto =
-          '\${_dos(dia)}/\${_dos(mes)}/\${_dos(anio % 100)}';
+          '${_dos(dia)}/${_dos(mes)}/${_dos(anio % 100)}';
       if (!vistos.add(fechaTexto)) continue;
 
       salida.add(
@@ -130,8 +130,8 @@ class ScraperLotteryCorner {
           draw: turno,
           numbers: bolas.take(3).join('-'),
           fijos: <String>[
-            '\${bolas[1]}\${bolas[2]}',
-            '\${bolas[2]}\${bolas[1]}',
+            '${bolas[1]}${bolas[2]}',
+            '${bolas[2]}${bolas[1]}',
           ],
         ),
       );
@@ -139,7 +139,7 @@ class ScraperLotteryCorner {
     return salida;
   }
 
-  /// GET con reintentos. Devuelve \`null\` cuando la página no existe (404).
+  /// GET con reintentos. Devuelve `null` cuando la página no existe (404).
   Future<String?> descargarHtml(
     String url, {
     int reintentos = 3,
@@ -153,11 +153,11 @@ class ScraperLotteryCorner {
             .timeout(espera);
         if (respuesta.statusCode == 404) return null;
         if (respuesta.statusCode >= 400) {
-          throw Exception('HTTP \${respuesta.statusCode}');
+          throw Exception('HTTP ${respuesta.statusCode}');
         }
         return utf8.decode(respuesta.bodyBytes, allowMalformed: true);
       } on TimeoutException {
-        ultimoError = 'timeout (\${espera.inSeconds}s)';
+        ultimoError = 'timeout (${espera.inSeconds}s)';
       } catch (error) {
         ultimoError = error.toString();
       }
