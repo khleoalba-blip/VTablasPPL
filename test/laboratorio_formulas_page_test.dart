@@ -1,261 +1,349 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vtablasppl/logic/vtp_blocks.dart';
 import 'package:vtablasppl/logic/vtp_formula_repository.dart';
 import 'package:vtablasppl/logic/vtp_language.dart';
 import 'package:vtablasppl/logic/vtp_service.dart';
 import 'package:vtablasppl/ui/laboratorio_formulas_page.dart';
+import 'package:vtablasppl/ui/widgets/vtp_blocks_ui.dart';
 
 void main() {
-  testWidgets('seleccionar una casilla conserva su columna y fila', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
+  Finder enchufeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
 
-    await tester.tap(find.byKey(const ValueKey('celda-D2')));
-    await tester.pump();
-
-    expect(find.text('Casilla seleccionada: D2'), findsOneWidget);
-    expect(find.text('D2'), findsOneWidget);
-    expect(find.text('A2'), findsNothing);
-  });
-
-  testWidgets('añadir fila amplía la rejilla sin cambiar la selección', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    await tester.tap(find.byKey(const ValueKey('celda-G2')));
-    await tester.pump();
-    await tester.tap(find.text('Añadir fila'));
-    await tester.pump();
-
-    expect(find.byKey(const ValueKey('celda-A3')), findsOneWidget);
-    expect(find.text('Casilla seleccionada: G2'), findsOneWidget);
-  });
-
-  testWidgets('compila una expresión visual con precedencia y comparación', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1800);
+  Future<void> preparar(
+    WidgetTester tester, {
+    VtpEjecucionVisual Function(
+      VtpBloqueVisual condicion,
+      List<VtpBloqueAccion> acciones,
+    )?
+    ejecutar,
+    VtpRepositorioFormulas? repositorio,
+  }) async {
+    tester.view.physicalSize = const Size(900, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    Future<void> insertar(String nombre) async {
-      final chip = find.text(nombre).first;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-
-    await insertar('Referencia');
-    await insertar('Operación');
-    await insertar('Número');
-    await insertar('Comparación');
-    await insertar('Número');
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    expect(validar, findsOneWidget);
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    final estado = find.byKey(const ValueKey('estado-validacion-formula'));
-    await tester.ensureVisible(estado);
-    expect(find.text(
-      'Bloques compilados correctamente. La fórmula no se ejecutó.',
-    ), findsOneWidget);
-  });
-
-  testWidgets('informa cuando la expresión termina con un operador', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    for (final nombre in ['Referencia', 'Operación']) {
-      final chip = find.text(nombre).first;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    expect(validar, findsOneWidget);
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    final estado = find.byKey(const ValueKey('estado-validacion-formula'));
-    await tester.ensureVisible(estado);
-    expect(find.text('Falta un valor después de "+".'), findsOneWidget);
-  });
-
-
-  testWidgets('compila varios bloques Calcular con identidades independientes', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    Future<void> insertar(String nombre) async {
-      final chip = find.text(nombre).first;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-
-    await insertar('Referencia');
-    await insertar('Comparación');
-    await insertar('Número');
-    await insertar('Calcular valor');
-    await insertar('Calcular valor');
-
-    final editar = find.byTooltip('Editar parámetros').last;
-    await tester.ensureVisible(editar);
-    await tester.pumpAndSettle();
-    await tester.tap(editar);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('parametro-bloque')),
-      'total',
-    );
-    await tester.tap(find.text('Guardar'));
-    await tester.pumpAndSettle();
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    expect(find.text(
-      'Bloques compilados correctamente. La fórmula no se ejecutó.',
-    ), findsOneWidget);
-  });
-
-  testWidgets('compila el bloque SI con condición y ramas SI y SI NO', (tester) async {
-    tester.view.physicalSize = const Size(1000, 2200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    Future<void> insertarRama(String rama, String tipo) async {
-      final control = find.byKey(ValueKey('agregar-rama-b1-$rama-$tipo'));
-      await tester.ensureVisible(control);
-      await tester.pumpAndSettle();
-      await tester.tap(control);
-      await tester.pumpAndSettle();
-    }
-
-    final condicion = find.text('Condición SI').first;
-    await tester.ensureVisible(condicion);
-    await tester.pumpAndSettle();
-    await tester.tap(condicion);
-    await tester.pumpAndSettle();
-
-    await insertarRama('condicion', 'referencia');
-    await insertarRama('condicion', 'comparacion');
-    await insertarRama('condicion', 'numero');
-    await insertarRama('siVerdadero', 'referencia');
-    await insertarRama('siFalso', 'numero');
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    expect(find.text(
-      'Bloques compilados correctamente. La fórmula no se ejecutó.',
-    ), findsOneWidget);
-  });
-
-
-  testWidgets('compila funciones de calendario con el campo fecha', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(),
-    )));
-
-    Future<void> insertar(String nombre) async {
-      final chip = find.text(nombre).first;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-
-    await insertar('Función');
-    await insertar('Dato contexto');
-    final editar = find.byTooltip('Editar parámetros').first;
-    await tester.ensureVisible(editar);
-    await tester.pumpAndSettle();
-    await tester.tap(editar);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('parametro-bloque')),
-      'diaSemana',
-    );
-    await tester.tap(find.text('Guardar'));
-    await tester.pumpAndSettle();
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    expect(find.text(
-      'Bloques compilados correctamente. La fórmula no se ejecutó.',
-    ), findsOneWidget);
-  });
-
-
-
-  testWidgets('guarda y recupera una fórmula desde el editor', (tester) async {
-    tester.view.physicalSize = const Size(1000, 2200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final repositorio = _RepositorioFormulasMemoria();
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: LaboratorioFormulasPage(repositorio: repositorio),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LaboratorioFormulasPage(
+            ejecutar: ejecutar,
+            repositorio: repositorio,
+          ),
+        ),
       ),
-    ));
+    );
+    await tester.pumpAndSettle();
+  }
 
-    final numero = find.text('Número').first;
-    await tester.ensureVisible(numero);
+  /// Arrastre largo: mantiene pulsado, viaja hasta el destino y suelta.
+  Future<void> arrastrar(
+    WidgetTester tester,
+    Finder desde,
+    Finder hasta, {
+    Offset ajuste = Offset.zero,
+  }) async {
+    final origen = tester.getCenter(desde);
+    final gesto = await tester.startGesture(origen);
+    await tester.pump(const Duration(milliseconds: 700));
+    final destino = tester.getCenter(hasta) + ajuste;
+    final trayecto = destino - origen;
+    await gesto.moveBy(trayecto * 0.5);
+    await tester.pump();
+    await gesto.moveBy(trayecto * 0.5);
+    await tester.pump();
+    await gesto.up();
     await tester.pumpAndSettle();
-    await tester.tap(numero);
+  }
+
+  Future<void> validar(WidgetTester tester) async {
+    final boton = find.byKey(const ValueKey('validar-formula'));
+    await tester.ensureVisible(boton);
+    await tester.pumpAndSettle();
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('la rejilla selecciona varias casillas y añade fila', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('celda-A1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('celda-B2')));
+    await tester.pump();
+
+    expect(find.text('Patrón: A1, B2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chip-casilla-A1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chip-casilla-B2')), findsOneWidget);
+
+    await tester.tap(find.text('Añadir fila'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('celda-A3')), findsOneWidget);
+    expect(find.text('Patrón: A1, B2'), findsOneWidget);
+  });
+
+  testWidgets('arrastra una casilla de la rejilla al enchufe del filtro', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      enchufeFiltro(),
+    );
+
+    final bloque = find.descendant(
+      of: enchufeFiltro(),
+      matching: find.text('A1'),
+    );
+    expect(bloque, findsOneWidget);
+    expect(find.text('Patrón: A1'), findsOneWidget);
+
+    await validar(tester);
+    expect(
+      find.text('Bloques compilados correctamente. La fórmula no se ejecutó.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('la rejilla se esconde para dar paso a la mesa', (tester) async {
+    await preparar(tester);
+
+    await tester.tap(find.byKey(const ValueKey('alternar-rejilla')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('celda-A1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('alternar-rejilla')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('celda-A1')), findsOneWidget);
+  });
+
+  testWidgets('arrastra una plantilla de la paleta y rellena los huecos', (
+    tester,
+  ) async {
+    await preparar(tester);
+    // La categoría activa por defecto es Lógica: contiene el bloque «≥».
+    await arrastrar(tester, find.text('≥').first, enchufeFiltro());
+
+    final huecos = find.descendant(
+      of: enchufeFiltro(),
+      matching: find.byType(EnchufeVtp),
+    );
+    expect(huecos, findsNWidgets(2)); // los dos huecos del bloque «≥».
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      huecos.at(0),
+    );
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-B2')),
+      huecos.at(1),
+    );
+
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('B2')),
+      findsOneWidget,
+    );
+
+    await validar(tester);
+    expect(
+      find.text('Bloques compilados correctamente. La fórmula no se ejecutó.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('valida con errores cuando el filtro tiene huecos sin llenar', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    await arrastrar(tester, find.text('≥').first, enchufeFiltro());
+    await validar(tester);
+
+    final estado = find.textContaining('tiene un hueco sin llenar');
+    await tester.ensureVisible(estado);
+    expect(estado, findsOneWidget);
+  });
+
+  testWidgets('toca un hueco vacío y crea el bloque con la hoja rápida', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    await tester.tap(enchufeFiltro());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ficha-rapida-≥')));
     await tester.pumpAndSettle();
 
-    final guardar = find.byKey(const ValueKey('guardar-formula'));
-    await tester.ensureVisible(guardar);
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('≥')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ejecuta la fórmula sobre apariciones reales y acepta', (
+    tester,
+  ) async {
+    // A1 guarda fijos de dos cifras; el primer dígito (A1.1) sí es numérico.
+    final apariciones = <VtpContexto>[
+      VtpContexto(casillas: <String, VtpValor>{'A1': VtpValor.fijo('52')}),
+      VtpContexto(casillas: <String, VtpValor>{'A1': VtpValor.fijo('07')}),
+    ];
+    await preparar(
+      tester,
+      ejecutar: (condicion, acciones) =>
+          const VtpServicioEjecucionVisual().ejecutar(
+            condicion: condicion,
+            acciones: acciones,
+            apariciones: apariciones,
+          ),
+    );
+
+    // Filtro: primer dígito de A1 ≥ 1 (52 pasa, 07 no).
+    await arrastrar(tester, find.text('≥').first, enchufeFiltro());
+    final huecos = find.descendant(
+      of: enchufeFiltro(),
+      matching: find.byType(EnchufeVtp),
+    );
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      huecos.at(0),
+    );
+
+    // El bloque A1 pasa a leer su primer dígito.
+    await tester.tap(
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(guardar);
+    await tester.tap(find.text('A1.1'));
     await tester.pumpAndSettle();
 
+    // El hueco derecho recibe un Número (vale 1 por defecto).
+    await tester.tap(huecos.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ficha-rapida-Número')));
+    await tester.pumpAndSettle();
+
+    await validar(tester);
+    expect(
+      find.textContaining(
+        'Ejecución completada: 1 aceptadas, 1 rechazadas y 0 con error.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('la papelera elimina un bloque del filtro', (tester) async {
+    await preparar(tester);
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      enchufeFiltro(),
+    );
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      findsOneWidget,
+    );
+
+    await arrastrar(
+      tester,
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      find.byKey(const ValueKey('papelera')),
+    );
+
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.byType(HuecoEnchufe)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('arrastra una casilla a las acciones y crea un Marcar', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-B2')),
+      find.byKey(const ValueKey('zona-acciones')),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('pila-acciones')),
+        matching: find.text('marcar'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('pila-acciones')),
+        matching: find.text('B2'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('hueco-acciones-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hueco-acciones-1')), findsOneWidget);
+  });
+
+  testWidgets('arrastra Marcar desde la paleta hasta la pila de acciones', (
+    tester,
+  ) async {
+    await preparar(tester);
+
+    final pestana = find.byKey(const ValueKey('paleta-tab-acciones'));
+    await tester.ensureVisible(pestana);
+    await tester.pumpAndSettle();
+    await tester.tap(pestana);
+    await tester.pumpAndSettle();
+
+    await arrastrar(
+      tester,
+      find.text('Marcar casilla'),
+      find.byKey(const ValueKey('zona-acciones')),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('pila-acciones')),
+        matching: find.text('marcar'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('pila-acciones')),
+        matching: find.text('A1'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('guarda y recupera una fórmula del nuevo formato', (
+    tester,
+  ) async {
+    final repositorio = _RepositorioFormulasMemoria();
+    await preparar(tester, repositorio: repositorio);
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      enchufeFiltro(),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('guardar-formula')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('nombre-formula-input')),
       'Mi primera fórmula',
@@ -263,119 +351,113 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('confirmar-guardar-formula')));
     await tester.pumpAndSettle();
 
-    final eliminar = find.byTooltip('Eliminar bloque');
-    await tester.ensureVisible(eliminar);
-    await tester.pumpAndSettle();
-    await tester.tap(eliminar);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('parametro-b1')), findsNothing);
+    // Se elimina el bloque arrastrándolo a la papelera.
+    await arrastrar(
+      tester,
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      find.byKey(const ValueKey('papelera')),
+    );
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      findsNothing,
+    );
 
-    final abrir = find.byKey(const ValueKey('cargar-formula'));
-    await tester.ensureVisible(abrir);
+    await tester.tap(find.byKey(const ValueKey('cargar-formula')));
     await tester.pumpAndSettle();
-    await tester.tap(abrir);
-    await tester.pumpAndSettle();
-
-    final guardada = find.byKey(const ValueKey('formula-guardada-Mi primera fórmula'));
-    expect(guardada, findsOneWidget);
-    await tester.tap(guardada);
+    await tester.tap(
+      find.byKey(const ValueKey('formula-guardada-Mi primera fórmula')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('parametro-b1')), findsOneWidget);
-    expect(find.text('numero · 1'), findsOneWidget);
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      findsOneWidget,
+    );
+    expect(find.text('Mi primera fórmula'), findsOneWidget);
   });
 
-  testWidgets('ejecuta contarVerdaderos sobre una repetición del índice', (tester) async {
-    tester.view.physicalSize = const Size(1000, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: LaboratorioFormulasPage(
-        ejecutar: (condicion, acciones) =>
-            const VtpServicioEjecucionVisual().ejecutar(
-          condicion: condicion,
-          acciones: acciones,
-          apariciones: [VtpContexto(casillas: const {})],
-        ),
+  testWidgets('abre una fórmula del editor anterior y la convierte', (
+    tester,
+  ) async {
+    final repositorio = _RepositorioFormulasMemoria()
+      ..escribirLegada(<String, dynamic>{
+        'cantidadFilas': 3,
+        'casillaSeleccionada': 'A1',
+        'bloques': <dynamic>[
+          <String, dynamic>{
+            'id': 'b1',
+            'tipo': 'referencia',
+            'nombre': 'Referencia',
+            'parametro': 'A2',
+          },
+          <String, dynamic>{
+            'id': 'b2',
+            'tipo': 'comparacion',
+            'nombre': 'Comparación',
+            'parametro': '>=',
+          },
+          <String, dynamic>{
+            'id': 'b3',
+            'tipo': 'numero',
+            'nombre': 'Número',
+            'parametro': '10',
+          },
+        ],
+      });
+    await preparar(tester, repositorio: repositorio);
+
+    await tester.tap(find.byKey(const ValueKey('cargar-formula')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('formula-guardada-Legada')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.text('≥')),
+      findsOneWidget,
+    );
+    expect(find.text('Patrón: A1'), findsOneWidget);
+    expect(find.textContaining('convertida al nuevo editor'), findsOneWidget);
+  });
+
+  testWidgets('la bandeja recibe bloques apartados del filtro', (tester) async {
+    await preparar(tester);
+
+    await arrastrar(
+      tester,
+      find.byKey(const ValueKey('celda-A1')),
+      enchufeFiltro(),
+    );
+    await arrastrar(
+      tester,
+      find.descendant(of: enchufeFiltro(), matching: find.text('A1')),
+      find.byKey(const ValueKey('zona-bandeja')),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('zona-bandeja')),
+        matching: find.text('A1'),
       ),
-    )));
-
-    Future<void> insertar(String nombre) async {
-      final chip = find.text(nombre).first;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-
-    await insertar('Función');
-    final editarFuncion = find.byTooltip('Editar parámetros').first;
-    await tester.ensureVisible(editarFuncion);
-    await tester.pumpAndSettle();
-    await tester.tap(editarFuncion);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('parametro-bloque')),
-      'contarVerdaderos',
+      findsOneWidget,
     );
-    await tester.tap(find.text('Guardar').last);
-    await tester.pumpAndSettle();
-
-    await insertar('Repetir');
-    final indice = find.byKey(const ValueKey('agregar-rama-b2-expresion-indice'));
-    await tester.ensureVisible(indice);
-    await tester.pumpAndSettle();
-    await tester.tap(indice);
-    await tester.pumpAndSettle();
-
-    final comparacionRama = find.byKey(
-      const ValueKey('agregar-rama-b2-expresion-comparacion'),
+    expect(
+      find.descendant(of: enchufeFiltro(), matching: find.byType(HuecoEnchufe)),
+      findsOneWidget,
     );
-    await tester.ensureVisible(comparacionRama);
-    await tester.pumpAndSettle();
-    await tester.tap(comparacionRama);
-    await tester.pumpAndSettle();
-
-    final numeroRama = find.byKey(
-      const ValueKey('agregar-rama-b2-expresion-numero'),
-    );
-    await tester.ensureVisible(numeroRama);
-    await tester.pumpAndSettle();
-    await tester.tap(numeroRama);
-    await tester.pumpAndSettle();
-
-    await insertar('Comparación');
-    await insertar('Número');
-
-    final editarNumero = find.byTooltip('Editar parámetros').last;
-    await tester.ensureVisible(editarNumero);
-    await tester.pumpAndSettle();
-    await tester.tap(editarNumero);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('parametro-bloque')),
-      '1',
-    );
-    await tester.tap(find.text('Guardar').last);
-    await tester.pumpAndSettle();
-
-    final validar = find.byKey(const ValueKey('validar-formula'));
-    await tester.ensureVisible(validar);
-    await tester.pumpAndSettle();
-    await tester.tap(validar);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining(
-      'Ejecución completada: 1 aceptadas, 0 rechazadas y 0 con error.',
-    ), findsOneWidget);
   });
-
 }
 
-
 class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
-  final Map<String, VtpFormulaGuardada> _formulas = {};
+  final Map<String, VtpFormulaGuardada> _formulas =
+      <String, VtpFormulaGuardada>{};
+
+  void escribirLegada(Map<String, dynamic> contenido) {
+    _formulas['Legada'] = VtpFormulaGuardada(
+      nombre: 'Legada',
+      actualizada: DateTime(2026, 1, 1),
+      contenido: contenido,
+    );
+  }
 
   @override
   Future<void> guardar({
@@ -392,6 +474,4 @@ class _RepositorioFormulasMemoria extends VtpRepositorioFormulas {
   @override
   Future<List<VtpFormulaGuardada>> listar() async =>
       _formulas.values.toList(growable: false);
-
-
 }

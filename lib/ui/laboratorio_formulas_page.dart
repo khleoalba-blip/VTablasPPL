@@ -1,10 +1,25 @@
 import 'package:flutter/material.dart';
-import '../logic/vtp_formula_repository.dart';
+
 import '../logic/vtp_blocks.dart';
+import '../logic/vtp_formula_model.dart';
+import '../logic/vtp_formula_repository.dart';
 import '../logic/vtp_language.dart';
 import '../logic/vtp_service.dart';
+import 'widgets/vtp_blocks_ui.dart';
 
-/// Editor visual independiente del Laboratorio de análisis habitual.
+/// Laboratorio de fórmulas VTP: un editor por bloques para construir los
+/// filtros que aceptan o rechazan las apariciones de la vista por turnos.
+///
+/// El diseño sigue la pauta de los editores por bloques clásicos:
+///
+/// * una **rejilla de referencia** arriba, donde se dibuja el patrón y de
+///   donde se arrastran las casillas como bloques;
+/// * la **mesa de trabajo** en el centro, con el enchufe grande del filtro,
+///   la pila de acciones y una bandeja para bloques sueltos;
+/// * la **paleta de categorías** abajo, con bloques listos para arrastrar.
+///
+/// La fórmula es el árbol que se ve: no hay texto libre ni precedencia
+/// escondida. Compilar recorre el árbol y entrega bloques del motor VTP.
 class LaboratorioFormulasPage extends StatefulWidget {
   const LaboratorioFormulasPage({super.key, this.ejecutar, this.repositorio});
 
@@ -14,243 +29,1327 @@ class LaboratorioFormulasPage extends StatefulWidget {
   final VtpEjecucionVisual Function(
     VtpBloqueVisual condicion,
     List<VtpBloqueAccion> acciones,
-  )? ejecutar;
+  )?
+  ejecutar;
 
   @override
-  State<LaboratorioFormulasPage> createState() => _LaboratorioFormulasPageState();
+  State<LaboratorioFormulasPage> createState() =>
+      _LaboratorioFormulasPageState();
 }
 
 class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
-  int _cantidadFilas = 2;
-  String? _casillaSeleccionada;
-  final List<_BloqueEditor> _bloques = <_BloqueEditor>[];
-  int _siguienteId = 1;
-  String? _estadoValidacion;
-  bool? _formulaCompilada;
-  late final VtpRepositorioFormulas _repositorio = widget.repositorio ?? VtpRepositorioFormulas();
-  String _nombreFormula = 'Nueva fórmula';
+  static const Color _tinta = Color(0xFF0F172A);
+  static const Color _suave = Color(0xFF64748B);
+  static const Color _borde = Color(0xFFE2E8F0);
+  static const Color _verde = Color(0xFF15803D);
+  static const Color _rojo = Color(0xFFB91C1C);
 
-  static const _paleta = <(String, IconData, String)>[
-    ('Referencia', Icons.grid_view, 'referencia'),
-    ('Número', Icons.pin, 'numero'),
-    ('Operación', Icons.calculate_outlined, 'operacion'),
-    ('Comparación', Icons.compare_arrows, 'comparacion'),
-    ('Función', Icons.functions, 'funcion'),
-    ('Dato contexto', Icons.event_note_outlined, 'campo'),
-    ('Condición SI', Icons.account_tree_outlined, 'condicion'),
-    ('Repetir', Icons.repeat, 'repetir'),
-    ('Marcar casilla', Icons.flag_outlined, 'marcar'),
-    ('Calcular valor', Icons.output, 'calcular'),
+  static const List<String> _columnas = <String>[
+    'A',
+    'B',
+    'C',
+    'D',
+    'E',
+    'F',
+    'G',
   ];
 
-  void _agregar(String tipo, String nombre) {
-    setState(() {
-      _bloques.add(_BloqueEditor(
-        'b${_siguienteId++}',
-        tipo,
-        nombre,
-        parametro: _parametroInicial(tipo),
-      ));
-    });
+  VtpDocumentoFormula _documento = VtpDocumentoFormula();
+  String _nombreFormula = 'Nueva fórmula';
+  String? _estadoValidacion;
+  bool? _formulaCompilada;
+  bool _rejillaAbierta = true;
+  String _categoriaActiva = 'logica';
+
+  late final VtpRepositorioFormulas _repositorio =
+      widget.repositorio ?? VtpRepositorioFormulas();
+
+  late final VtpAccionesEditor _editor = VtpAccionesEditor(
+    alPulsarBloque: _editarBloque,
+    alSoltarEnEnchufe: _soltarEnEnchufe,
+    alPulsarEnchufeVacio: (ocupante, escribir) => _abrirHojaRapida(escribir),
+  );
+
+  // --- topes de tamaño -------------------------------------------------------
+
+  bool _hayCupo() {
+    if (_documento.cantidadNodos >= kVtpNodosMaximo ||
+        _documento.acciones.length >= 100) {
+      _aviso('Se alcanzó el máximo de bloques de la fórmula.');
+      return false;
+    }
+    return true;
   }
 
-  String _parametroInicial(String tipo) {
-    switch (tipo) {
-      case 'referencia':
-      case 'marcar':
-        return _casillaSeleccionada ?? 'A1';
-      case 'numero':
-        return '1';
-      case 'operacion':
-        return '+';
-      case 'comparacion':
-        return '>=';
-      case 'funcion':
-        return 'decena';
-      case 'campo':
-        return 'fecha';
-      case 'condicion':
-        return 'condición lógica';
-      case 'repetir':
-        return '3';
-      case 'calcular':
-        return 'resultado';
-      default:
-        return '';
+  // --- arrastres -------------------------------------------------------------
+
+  /// Soltar cualquier cosa sobre un enchufe de expresión.
+  void _soltarEnEnchufe(
+    VtpArrastre datos,
+    VtpNodoFormula? ocupante,
+    void Function(VtpNodoFormula?) escribir,
+  ) {
+    switch (datos) {
+      case VtpArrastreCasilla(:final casilla):
+        if (!_hayCupo()) return;
+        _desplazarABandeja(ocupante);
+        escribir(VtpNodoReferencia(_documento.crearId(), casilla));
+        _marcarCasilla(casilla);
+      case VtpArrastrePlantilla(:final plantilla):
+        if (plantilla is! VtpPlantillaNodo) return;
+        if (!_hayCupo()) return;
+        _desplazarABandeja(ocupante);
+        escribir(plantilla.crear(_documento.crearId()));
+      case VtpArrastreNodo(:final nodo):
+        if (nodo.id == ocupante?.id) return;
+        if (ocupante != null && vtpBuscarNodo(nodo, ocupante.id) != null) {
+          _aviso('Ese bloque no puede quedar dentro de sí mismo.');
+          return;
+        }
+        _documento.extraerPorId(nodo.id);
+        _desplazarABandeja(ocupante);
+        escribir(nodo);
+      case VtpArrastreAccion():
+        return;
+    }
+    setState(() {});
+  }
+
+  /// El bloque que vivía en el enchufe se aparta a la bandeja.
+  void _desplazarABandeja(VtpNodoFormula? ocupante) {
+    if (ocupante == null) return;
+    final extraido = _documento.extraerPorId(ocupante.id);
+    if (extraido != null) {
+      _documento.borradores.add(extraido);
     }
   }
 
-  Future<void> _editarBloque(_BloqueEditor bloque) async {
-    final nuevoValor = await showDialog<String>(
+  /// Insertar en la pila de acciones (por hueco o al final).
+  void _insertarEnAcciones(int indice, VtpArrastre datos) {
+    switch (datos) {
+      case VtpArrastreAccion(:final accion):
+        _documento.extraerAccion(accion.id);
+        _documento.acciones.insert(
+          indice.clamp(0, _documento.acciones.length),
+          accion,
+        );
+      case VtpArrastrePlantilla(:final plantilla):
+        if (plantilla is! VtpPlantillaAccion) return;
+        if (!_hayCupo()) return;
+        _documento.acciones.insert(
+          indice.clamp(0, _documento.acciones.length),
+          plantilla.crear(_documento.crearId()),
+        );
+      case VtpArrastreCasilla(:final casilla):
+        if (!_hayCupo()) return;
+        _documento.acciones.insert(
+          indice.clamp(0, _documento.acciones.length),
+          VtpAccionMarcarFormula(_documento.crearId(), casilla),
+        );
+        _marcarCasilla(casilla);
+      case VtpArrastreNodo():
+        return;
+    }
+    setState(() {});
+  }
+
+  static bool _aceptaEnAcciones(VtpArrastre? datos) {
+    if (datos == null) return false;
+    if (datos is VtpArrastreAccion) return true;
+    if (datos is VtpArrastreCasilla) return true;
+    return datos is VtpArrastrePlantilla &&
+        datos.plantilla is VtpPlantillaAccion;
+  }
+
+  static bool _aceptaEnBandeja(VtpArrastre? datos) {
+    if (datos == null) return false;
+    if (datos is VtpArrastreNodo || datos is VtpArrastreCasilla) return true;
+    return datos is VtpArrastrePlantilla && datos.plantilla is VtpPlantillaNodo;
+  }
+
+  void _soltarEnBandeja(VtpArrastre datos) {
+    switch (datos) {
+      case VtpArrastreNodo(:final nodo):
+        final extraido = _documento.extraerPorId(nodo.id);
+        if (extraido != null) _documento.borradores.add(extraido);
+      case VtpArrastreCasilla(:final casilla):
+        if (!_hayCupo()) return;
+        _documento.borradores.add(
+          VtpNodoReferencia(_documento.crearId(), casilla),
+        );
+        _marcarCasilla(casilla);
+      case VtpArrastrePlantilla(:final plantilla):
+        if (plantilla is! VtpPlantillaNodo) return;
+        if (!_hayCupo()) return;
+        _documento.borradores.add(plantilla.crear(_documento.crearId()));
+      case VtpArrastreAccion():
+        return;
+    }
+    setState(() {});
+  }
+
+  void _eliminarArrastre(VtpArrastre datos) {
+    switch (datos) {
+      case VtpArrastreNodo(:final nodo):
+        _documento.extraerPorId(nodo.id);
+      case VtpArrastreAccion(:final accion):
+        _documento.extraerAccion(accion.id);
+      default:
+        return;
+    }
+    setState(() {});
+  }
+
+  // --- hoja rápida (crear tocando el hueco) -----------------------------------
+
+  Future<void> _abrirHojaRapida(void Function(VtpNodoFormula?) escribir) async {
+    final creado = await showModalBottomSheet<VtpNodoFormula>(
       context: context,
-      builder: (_) => _DialogoParametro(
-        titulo: 'Editar ${bloque.nombre}',
-        etiqueta: _etiquetaParametro(bloque.tipo),
-        valorInicial: bloque.parametro,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: 480,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: <Widget>[
+              const Text(
+                'Elige un bloque para este hueco',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'También puedes arrastrar casillas de la rejilla o bloques de la paleta.',
+                style: TextStyle(fontSize: 11, color: _suave),
+              ),
+              if (_documento.seleccionRejilla.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                _seccionHoja('Casillas del patrón', kCategoriaCasillas.color, [
+                  for (final casilla in _documento.seleccionRejilla)
+                    _fichaHoja(
+                      casilla,
+                      kCategoriaCasillas.color,
+                      VtpNodoReferencia(_documento.crearId(), casilla),
+                    ),
+                ]),
+              ],
+              for (final categoria in kCategoriasVtp.where(
+                (c) => c.id != 'casillas' && c.id != 'acciones',
+              ))
+                _seccionHoja(categoria.nombre, categoria.color, [
+                  for (final plantilla in vtpPlantillasDe(
+                    categoria.id,
+                  ).cast<VtpPlantillaNodo>())
+                    _fichaHoja(
+                      plantilla.etiqueta,
+                      categoria.color,
+                      plantilla.crear(_documento.crearId()),
+                    ),
+                ]),
+            ],
+          ),
+        ),
       ),
     );
-    if (nuevoValor == null || nuevoValor.isEmpty || !mounted) return;
-    setState(() => bloque.parametro = nuevoValor);
+    if (creado == null || !mounted) return;
+    setState(() => escribir(creado));
   }
 
-  String _etiquetaParametro(String tipo) {
-    switch (tipo) {
-      case 'referencia':
-      case 'marcar':
-        return 'Casilla (ej. A2)';
-      case 'numero':
-        return 'Valor numérico';
-      case 'operacion':
-        return 'Operador (+, -, ×, ÷, %)';
-      case 'comparacion':
-        return 'Comparador (>=, <=, ==, !=)';
-      case 'funcion':
-        return 'Función VTP (numérica o calendario)';
-      case 'campo':
-        return 'Dato de contexto (fecha, turno, posicion)';
-      case 'calcular':
-        return 'Nombre del resultado';
-      case 'repetir':
-        return 'Cantidad de repeticiones (0–1000)';
-      default:
-        return 'Parámetro';
-    }
-  }
-
-  void _agregarABranch(
-    _BloqueEditor padre,
-    String rama,
-    String tipo,
-    String nombre,
-  ) {
-    final destino = switch (rama) {
-      'condicion' => padre.condicion,
-      'siVerdadero' => padre.siVerdadero,
-      'expresion' => padre.expresion,
-      _ => padre.siFalso,
-    };
-    setState(() {
-      destino.add(_BloqueEditor(
-        'b${_siguienteId++}',
-        tipo,
-        nombre,
-        parametro: _parametroInicial(tipo),
-      ));
-    });
-  }
-
-  Widget _editorRama(_BloqueEditor padre, String rama, String titulo) {
-    final bloques = switch (rama) {
-      'condicion' => padre.condicion,
-      'siVerdadero' => padre.siVerdadero,
-      _ => padre.siFalso,
-    };
-    const tipos = <(String, String)>[
-      ('Referencia', 'referencia'),
-      ('Número', 'numero'),
-      ('Operación', 'operacion'),
-      ('Comparación', 'comparacion'),
-      ('Función', 'funcion'),
-      ('Dato contexto', 'campo'),
-      ('Índice de repetición', 'indice'),
-    ];
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
+  Widget _seccionHoja(String titulo, Color color, List<Widget> fichas) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-          const SizedBox(height: 5),
-          if (bloques.isEmpty)
-            const Text('Añade bloques para completar esta rama.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B)))
-          else
-            Wrap(
-              spacing: 5,
-              runSpacing: 5,
-              children: [
-                for (final bloque in bloques)
-                  InputChip(
-                    key: ValueKey('rama-${padre.id}-${rama}-${bloque.id}'),
-                    label: Text('${bloque.nombre}: ${bloque.parametro}'),
-                    onPressed: () => _editarBloque(bloque),
-                    onDeleted: () => setState(() => bloques.remove(bloque)),
-                  ),
-              ],
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _tinta,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: fichas),
+        ],
+      ),
+    );
+  }
+
+  Widget _fichaHoja(String etiqueta, Color color, VtpNodoFormula nodo) {
+    return InkWell(
+      key: ValueKey('ficha-rapida-$etiqueta'),
+      borderRadius: BorderRadius.circular(9),
+      onTap: () => Navigator.of(context).pop(nodo),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          etiqueta,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: vtpOscurecer(color, factor: 0.85),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- edición de parámetros -------------------------------------------------
+
+  Future<void> _editarBloque(VtpNodoFormula nodo) async {
+    switch (nodo) {
+      case VtpNodoNumero():
+        final texto = await _pedirTexto(
+          titulo: 'Editar número',
+          etiqueta: 'Valor numérico',
+          inicial: nodo.valor.toString(),
+          teclado: const TextInputType.numberWithOptions(decimal: true),
+        );
+        if (texto == null) return;
+        final numero = num.tryParse(texto.replaceAll(',', '.'));
+        if (numero == null || !numero.isFinite) {
+          _aviso('«$texto» no es un número válido.');
+          return;
+        }
+        nodo.valor = numero;
+      case VtpNodoReferencia():
+        final referencia = await _elegirSufijoReferencia(nodo.referencia);
+        if (referencia != null) nodo.referencia = referencia;
+      case VtpNodoCampo():
+        final campo = await showDialog<VtpCampoContexto>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Dato de contexto'),
+            children: <Widget>[
+              for (final valor in VtpCampoContexto.values)
+                ListTile(
+                  dense: true,
+                  title: Text(valor.etiqueta),
+                  trailing: nodo.campo == valor
+                      ? const Icon(Icons.check)
+                      : null,
+                  onTap: () => Navigator.of(context).pop(valor),
+                ),
+            ],
+          ),
+        );
+        if (campo != null) nodo.campo = campo;
+      case VtpNodoOperador():
+        final operador = await _elegirOperador(nodo.operador);
+        if (operador != null) nodo.operador = operador;
+      case VtpNodoFuncion():
+        final funcion = await showDialog<VtpFuncion>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Función VTP'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView(
+                shrinkWrap: true,
+                children: <Widget>[
+                  for (final valor in VtpFuncion.values)
+                    ListTile(
+                      dense: true,
+                      title: Text(valor.etiqueta),
+                      subtitle: Text(valor.descripcion),
+                      trailing: nodo.funcion == valor
+                          ? const Icon(Icons.check)
+                          : null,
+                      onTap: () => Navigator.of(context).pop(valor),
+                    ),
+                ],
+              ),
             ),
-          const SizedBox(height: 5),
+          ),
+        );
+        if (funcion != null) nodo.funcion = funcion;
+      case VtpNodoRepetir():
+        final texto = await _pedirTexto(
+          titulo: 'Editar Repetir',
+          etiqueta: 'Cantidad de repeticiones (0–1000)',
+          inicial: nodo.veces.toString(),
+          teclado: TextInputType.number,
+        );
+        if (texto == null) return;
+        final veces = int.tryParse(texto.trim());
+        if (veces == null || veces < 0 || veces > 1000) {
+          _aviso('Repetir admite entre 0 y 1000 repeticiones.');
+          return;
+        }
+        nodo.veces = veces;
+      case VtpNodoSi() || VtpNodoIndice() || VtpNodoNegacion():
+        return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _editarAccion(VtpAccionFormula accion) async {
+    switch (accion) {
+      case VtpAccionMarcarFormula():
+        final referencia = await _elegirSufijoReferencia(accion.referencia);
+        if (referencia != null) accion.referencia = referencia;
+      case VtpAccionCalcularFormula():
+        final texto = await _pedirTexto(
+          titulo: 'Nombre del cálculo',
+          etiqueta: 'Clave del resultado',
+          inicial: accion.clave,
+        );
+        if (texto == null || texto.isEmpty) return;
+        accion.clave = texto.trim();
+    }
+    setState(() {});
+  }
+
+  Future<String?> _elegirSufijoReferencia(String referencia) {
+    final base = referencia.contains('.')
+        ? referencia.substring(0, referencia.indexOf('.'))
+        : referencia;
+    return showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Referencia $referencia'),
+        children: <Widget>[
+          ListTile(
+            leading: const Icon(Icons.grid_on_outlined),
+            title: Text(base),
+            subtitle: const Text('el fijo completo de la casilla'),
+            onTap: () => Navigator.of(context).pop(base),
+          ),
+          ListTile(
+            leading: const Icon(Icons.looks_one_outlined),
+            title: Text('$base.1'),
+            subtitle: const Text('el primer dígito del fijo'),
+            onTap: () => Navigator.of(context).pop('$base.1'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.looks_two_outlined),
+            title: Text('$base.2'),
+            subtitle: const Text('el segundo dígito del fijo'),
+            onTap: () => Navigator.of(context).pop('$base.2'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<VtpOperador?> _elegirOperador(VtpOperador actual) {
+    Widget grupo(String titulo, Color color, List<VtpOperador> operadores) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Text(
+              titulo,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: vtpOscurecer(color, factor: 0.9),
+              ),
+            ),
+          ),
           Wrap(
-            spacing: 5,
-            runSpacing: 2,
-            children: [
-              for (final tipo in tipos)
-                ActionChip(
-                  key: ValueKey('agregar-rama-${padre.id}-${rama}-${tipo.$2}'),
-                  visualDensity: VisualDensity.compact,
-                  label: Text('+ ${tipo.$1}', style: const TextStyle(fontSize: 10)),
-                  onPressed: () => _agregarABranch(padre, rama, tipo.$2, tipo.$1),
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final operador in operadores)
+                InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => Navigator.of(context).pop(operador),
+                  child: Container(
+                    width: 44,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: operador == actual
+                          ? color
+                          : color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: color),
+                    ),
+                    child: Text(
+                      operador.simbolo,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: operador == actual
+                            ? Colors.white
+                            : vtpOscurecer(color, factor: 0.8),
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),
         ],
-      ),
-    );
-  }
+      );
+    }
 
-
-
-  Map<String, dynamic> _contenidoFormula() => {
-    'cantidadFilas': _cantidadFilas,
-    'casillaSeleccionada': _casillaSeleccionada,
-    'bloques': _bloques.map((bloque) => bloque.toJson()).toList(growable: false),
-  };
-
-  Future<void> _guardarFormula() async {
-    var textoNombre = _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula;
-    final nombre = await showDialog<String>(
+    return showDialog<VtpOperador>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Guardar fórmula VTP'),
-        content: TextField(
-          key: const ValueKey('nombre-formula-input'),
-          autofocus: true,
-          maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Nombre de la fórmula'),
-          onChanged: (value) => textoNombre = value,
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
+      builder: (context) => AlertDialog(
+        title: const Text('Elegir operador'),
+        content: SizedBox(
+          width: 340,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                grupo('Aritmética', kCategoriaOperadores.color, <VtpOperador>[
+                  VtpOperador.sumar,
+                  VtpOperador.restar,
+                  VtpOperador.multiplicar,
+                  VtpOperador.dividir,
+                  VtpOperador.modulo,
+                ]),
+                grupo('Comparación', kCategoriaLogica.color, <VtpOperador>[
+                  VtpOperador.mayor,
+                  VtpOperador.menor,
+                  VtpOperador.mayorIgual,
+                  VtpOperador.menorIgual,
+                  VtpOperador.igual,
+                  VtpOperador.distinto,
+                ]),
+                grupo('Lógica', kCategoriaLogica.color, <VtpOperador>[
+                  VtpOperador.y,
+                  VtpOperador.o,
+                ]),
+              ],
+            ),
           ),
-          FilledButton(
-            key: const ValueKey('confirmar-guardar-formula'),
-            onPressed: () => Navigator.of(dialogContext).pop(textoNombre.trim()),
-            child: const Text('Guardar'),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
           ),
         ],
       ),
     );
-    if (nombre == null || nombre.trim().isEmpty || !mounted) return;
-    try {
-      await _repositorio.guardar(nombre: nombre, contenido: _contenidoFormula());
-      if (!mounted) return;
-      setState(() => _nombreFormula = nombre.trim());
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fórmula "$nombre" guardada.')),
+  }
+
+  Future<String?> _pedirTexto({
+    required String titulo,
+    required String etiqueta,
+    required String inicial,
+    TextInputType? teclado,
+    ValueKey<String>? campo,
+    ValueKey<String>? confirmar,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => _DialogoTexto(
+        titulo: titulo,
+        etiqueta: etiqueta,
+        inicial: inicial,
+        teclado: teclado,
+        campo: campo,
+        confirmar: confirmar,
+      ),
+    );
+  }
+
+  // --- rejilla de referencia ---------------------------------------------------
+
+  void _alternarCasilla(String referencia) {
+    setState(() {
+      if (!_documento.seleccionRejilla.remove(referencia)) {
+        _documento.seleccionRejilla.add(referencia);
+      }
+    });
+  }
+
+  void _marcarCasilla(String referencia) {
+    _documento.seleccionRejilla.add(referencia);
+  }
+
+  Widget _panelRejilla() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.grid_on, size: 17, color: _suave),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Text(
+                  'Rejilla de referencia',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                '${_documento.filasRejilla} filas',
+                style: const TextStyle(fontSize: 10.5, color: _suave),
+              ),
+              IconButton(
+                key: const ValueKey('alternar-rejilla'),
+                tooltip: _rejillaAbierta
+                    ? 'Esconder la rejilla'
+                    : 'Mostrar la rejilla',
+                onPressed: () =>
+                    setState(() => _rejillaAbierta = !_rejillaAbierta),
+                icon: Icon(
+                  _rejillaAbierta ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _rejillaAbierta
+                ? _cuerpoRejilla()
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cuerpoRejilla() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const SizedBox(width: 24),
+              for (final columna in _columnas)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      columna,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _suave,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          for (var fila = 1; fila <= _documento.filasRejilla; fila++)
+            Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 24,
+                  child: Text(
+                    '$fila',
+                    style: const TextStyle(fontSize: 10, color: _suave),
+                  ),
+                ),
+                for (final columna in _columnas)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(1.5),
+                      child: CasillaRejilla(
+                        casilla: '$columna$fila',
+                        seleccionada: _documento.seleccionRejilla.contains(
+                          '$columna$fila',
+                        ),
+                        alPulsar: () => _alternarCasilla('$columna$fila'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          Row(
+            children: <Widget>[
+              TextButton.icon(
+                key: const ValueKey('agregar-fila'),
+                onPressed: _documento.filasRejilla >= kVtpFilasRejillaMaximo
+                    ? null
+                    : () => setState(() => _documento.filasRejilla++),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text(
+                  'Añadir fila',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: _documento.filasRejilla <= 1
+                    ? null
+                    : () => setState(() => _documento.filasRejilla--),
+                icon: const Icon(Icons.remove, size: 16),
+                label: const Text(
+                  'Quitar fila',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+              const Spacer(),
+              Expanded(
+                child: Text(
+                  _documento.seleccionRejilla.isEmpty
+                      ? 'Toca casillas para dibujar el patrón'
+                      : 'Patrón: ${_documento.seleccionRejilla.join(', ')}',
+                  key: const ValueKey('casilla-seleccionada'),
+                  style: const TextStyle(fontSize: 10.5, color: _suave),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ],
+          ),
+          if (_documento.seleccionRejilla.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: SizedBox(
+                height: 30,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: <Widget>[
+                    for (final casilla in _documento.seleccionRejilla)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _ChipCasillaArrastrable(
+                          key: ValueKey('chip-casilla-$casilla'),
+                          casilla: casilla,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // --- mesa de trabajo ---------------------------------------------------------
+
+  Widget _mesa() {
+    return Stack(
+      children: <Widget>[
+        const Positioned.fill(child: CustomPaint(painter: PintorPuntosFondo())),
+        SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _tarjetaFiltro(),
+              const SizedBox(height: 10),
+              _tarjetaAcciones(),
+              const SizedBox(height: 10),
+              _tarjetaBandeja(),
+              if (_estadoValidacion != null) ...<Widget>[
+                const SizedBox(height: 10),
+                _tarjetaResultado(),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _encabezadoTarjeta(String titulo, IconData icono, String nota) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Icon(icono, size: 17, color: _suave),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _tinta,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                nota,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: _suave,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tarjeta(Color colorAcento, Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: _borde),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _tarjetaFiltro() {
+    return _tarjeta(
+      kCategoriaCasillas.color,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _encabezadoTarjeta(
+            'Filtro de búsqueda',
+            Icons.filter_alt_outlined,
+            'La condición que decide si cada aparición de la vista por '
+                'turnos pasa o queda rechazada.',
+          ),
+          const SizedBox(height: 10),
+          EnchufeVtp(
+            key: const ValueKey('enchufe-filtro'),
+            contenido: _documento.condicion,
+            escribir: (nuevo) => _documento.condicion = nuevo,
+            editor: _editor,
+            pista: 'comparación o lógica',
+            amplio: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaAcciones() {
+    final acciones = _documento.acciones;
+    return _tarjeta(
+      kCategoriaAcciones.color,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _encabezadoTarjeta(
+            'Acciones',
+            Icons.play_arrow_outlined,
+            'Se ejecutan sobre las apariciones que el filtro acepta: marcar '
+                'casillas o calcular valores.',
+          ),
+          const SizedBox(height: 8),
+          if (acciones.isEmpty)
+            _huecoAccionesVacio()
+          else
+            DragTarget<VtpArrastre>(
+              key: const ValueKey('pila-acciones'),
+              onWillAcceptWithDetails: (detalles) =>
+                  _aceptaEnAcciones(detalles.data),
+              onAcceptWithDetails: (detalles) =>
+                  _insertarEnAcciones(acciones.length, detalles.data),
+              builder: (context, candidatos, _) {
+                final resaltado =
+                    candidatos.isNotEmpty &&
+                    _aceptaEnAcciones(candidatos.first);
+                return Container(
+                  decoration: resaltado
+                      ? BoxDecoration(
+                          color: kCategoriaAcciones.color.withValues(
+                            alpha: 0.08,
+                          ),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: kCategoriaAcciones.color,
+                            width: 1.2,
+                          ),
+                        )
+                      : null,
+                  child: Column(
+                    children: <Widget>[
+                      for (var i = 0; i <= acciones.length; i++) ...<Widget>[
+                        _huecoInsertarAccion(i),
+                        if (i < acciones.length)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: BloqueAccionEditor(
+                              accion: acciones[i],
+                              editor: _editor,
+                              alPulsar: () => _editarAccion(acciones[i]),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _huecoAccionesVacio() {
+    return DragTarget<VtpArrastre>(
+      key: const ValueKey('zona-acciones'),
+      onWillAcceptWithDetails: (detalles) => _aceptaEnAcciones(detalles.data),
+      onAcceptWithDetails: (detalles) =>
+          _insertarEnAcciones(_documento.acciones.length, detalles.data),
+      builder: (context, candidatos, _) {
+        final resaltado = candidatos.isNotEmpty;
+        return Container(
+          height: 74,
+          width: double.infinity,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: resaltado
+                ? kCategoriaAcciones.color.withValues(alpha: 0.08)
+                : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: resaltado ? kCategoriaAcciones.color : _borde,
+              width: resaltado ? 1.3 : 1,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'Arrastra aquí Marcar o Calcular de la paleta,\n'
+              'o una casilla de la rejilla para marcarla',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: resaltado ? kCategoriaAcciones.color : _suave,
+                height: 1.3,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _huecoInsertarAccion(int indice) {
+    return DragTarget<VtpArrastre>(
+      key: ValueKey('hueco-acciones-$indice'),
+      onWillAcceptWithDetails: (detalles) => _aceptaEnAcciones(detalles.data),
+      onAcceptWithDetails: (detalles) =>
+          _insertarEnAcciones(indice, detalles.data),
+      builder: (context, candidatos, _) {
+        final resaltado = candidatos.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: resaltado ? 10 : 4,
+          margin: const EdgeInsets.symmetric(vertical: 1),
+          decoration: BoxDecoration(
+            color: resaltado
+                ? kCategoriaAcciones.color.withValues(alpha: 0.45)
+                : null,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tarjetaBandeja() {
+    final borradores = _documento.borradores;
+    return _tarjeta(
+      kCategoriaValores.color,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _encabezadoTarjeta(
+            'Bandeja',
+            Icons.inbox_outlined,
+            'Bloques sueltos que aún no forman parte de la fórmula.',
+          ),
+          const SizedBox(height: 8),
+          DragTarget<VtpArrastre>(
+            key: const ValueKey('zona-bandeja'),
+            onWillAcceptWithDetails: (detalles) =>
+                _aceptaEnBandeja(detalles.data),
+            onAcceptWithDetails: (detalles) => _soltarEnBandeja(detalles.data),
+            builder: (context, candidatos, _) {
+              final resaltado =
+                  candidatos.isNotEmpty && _aceptaEnBandeja(candidatos.first);
+              return Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: resaltado
+                      ? const Color(0xFFF0F9FF)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: resaltado ? const Color(0xFF2563EB) : _borde,
+                  ),
+                ),
+                child: borradores.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Center(
+                          child: Text(
+                            'Suelta aquí bloques que quieras apartar',
+                            style: TextStyle(fontSize: 10.5, color: _suave),
+                          ),
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: <Widget>[
+                          for (final borrador in borradores)
+                            BloqueExpr(
+                              key: ValueKey('borrador-${borrador.id}'),
+                              nodo: borrador,
+                              editor: _editor,
+                            ),
+                        ],
+                      ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaResultado() {
+    final compilada = _formulaCompilada == true;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: compilada ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: compilada ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            compilada ? Icons.check_circle : Icons.error_outline,
+            size: 18,
+            color: compilada ? _verde : _rojo,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              _estadoValidacion!,
+              key: const ValueKey('estado-validacion-formula'),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: compilada
+                    ? const Color(0xFF166534)
+                    : const Color(0xFF991B1B),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- paleta inferior -----------------------------------------------------------
+
+  Widget _paleta() {
+    final plantillas = vtpPlantillasDe(_categoriaActiva);
+    return Material(
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: _borde)),
+          ),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  PapeleraBloques(
+                    key: const ValueKey('papelera'),
+                    alEliminar: _eliminarArrastre,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          for (final categoria in kCategoriasVtp)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 5),
+                              child: _pestanaCategoria(categoria),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 78,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      if (_categoriaActiva == 'casillas')
+                        _contenidoCategoriaCasillas()
+                      else
+                        for (final plantilla in plantillas)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: _vistaPlantilla(plantilla),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pestanaCategoria(VtpCategoriaBloque categoria) {
+    final activa = categoria.id == _categoriaActiva;
+    return InkWell(
+      key: ValueKey('paleta-tab-${categoria.id}'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => setState(() => _categoriaActiva = categoria.id),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: activa
+              ? categoria.color
+              : categoria.color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: categoria.color),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: activa ? Colors.white : categoria.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              categoria.nombre,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: activa
+                    ? Colors.white
+                    : vtpOscurecer(categoria.color, factor: 0.9),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _contenidoCategoriaCasillas() {
+    if (_documento.seleccionRejilla.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10),
+        child: Text(
+          'Toca casillas en la rejilla de referencia y arrástralas aquí o a la mesa.',
+          style: TextStyle(fontSize: 11, color: _suave),
+        ),
       );
+    }
+    return Row(
+      children: <Widget>[
+        for (final casilla in _documento.seleccionRejilla)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _ChipCasillaArrastrable(casilla: casilla),
+          ),
+      ],
+    );
+  }
+
+  Widget _vistaPlantilla(VtpPlantilla plantilla) {
+    final Widget vista;
+    switch (plantilla) {
+      case VtpPlantillaNodo():
+        vista = BloqueExpr(
+          nodo: plantilla.crear('v0'),
+          editor: VtpAccionesEditor.vacia,
+          estatico: true,
+        );
+      case VtpPlantillaAccion():
+        vista = BloqueAccionEditor(
+          accion: plantilla.crear('v0'),
+          editor: VtpAccionesEditor.vacia,
+          alPulsar: () {},
+          estatico: true,
+        );
+    }
+    return LongPressDraggable<VtpArrastre>(
+      data: VtpArrastrePlantilla(plantilla),
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: MediaQuery.withNoTextScaling(child: vista),
+      ),
+      childWhenDragging: Opacity(
+        opacity: 0.35,
+        child: _conTitulo(plantilla.etiqueta, vista),
+      ),
+      child: _conTitulo(plantilla.etiqueta, vista),
+    );
+  }
+
+  /// La plantilla lleva su nombre debajo, como en la paleta de los editores
+  /// por bloques de escritorio.
+  Widget _conTitulo(String etiqueta, Widget vista) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        vista,
+        const SizedBox(height: 2),
+        Text(
+          etiqueta,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+            color: _suave,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- barra superior --------------------------------------------------------------
+
+  Widget _barraSuperior() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _renombrarFormula,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(Icons.functions, size: 14, color: _suave),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        _nombreFormula,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _tinta,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.edit_outlined, size: 13, color: _suave),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('guardar-formula'),
+            tooltip: 'Guardar fórmula',
+            icon: const Icon(Icons.save_outlined, size: 20),
+            onPressed: _guardarFormula,
+          ),
+          IconButton(
+            key: const ValueKey('cargar-formula'),
+            tooltip: 'Abrir fórmula guardada',
+            icon: const Icon(Icons.folder_open_outlined, size: 20),
+            onPressed: _cargarFormula,
+          ),
+          FilledButton.tonalIcon(
+            key: const ValueKey('validar-formula'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            onPressed: _validarFormula,
+            icon: const Icon(Icons.check_circle_outline, size: 18),
+            label: Text(widget.ejecutar == null ? 'Validar' : 'Ejecutar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _renombrarFormula() async {
+    final texto = await _pedirTexto(
+      titulo: 'Nombre de la fórmula',
+      etiqueta: 'Nombre',
+      inicial: _nombreFormula,
+    );
+    if (texto == null || texto.isEmpty || !mounted) return;
+    setState(() => _nombreFormula = texto);
+  }
+
+  // --- guardar y abrir --------------------------------------------------------------
+
+  Future<void> _guardarFormula() async {
+    if (_documento.estaVacio) {
+      _aviso('La fórmula está vacía: arrastra al menos una condición.');
+      return;
+    }
+    final texto = await _pedirTexto(
+      titulo: 'Guardar fórmula VTP',
+      etiqueta: 'Nombre de la fórmula',
+      inicial: _nombreFormula == 'Nueva fórmula' ? '' : _nombreFormula,
+      campo: const ValueKey('nombre-formula-input'),
+      confirmar: const ValueKey('confirmar-guardar-formula'),
+    );
+    if (texto == null || texto.isEmpty || !mounted) return;
+    try {
+      await _repositorio.guardar(nombre: texto, contenido: _documento.aJson());
+      if (!mounted) return;
+      setState(() => _nombreFormula = texto);
+      _aviso('Fórmula «$texto» guardada.');
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $error')),
-      );
+      _aviso('No se pudo guardar: $error');
     }
   }
 
@@ -259,9 +1358,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       final formulas = await _repositorio.listar();
       if (!mounted) return;
       if (formulas.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Todavía no hay fórmulas guardadas.')),
-        );
+        _aviso('Todavía no hay fórmulas guardadas.');
         return;
       }
       final elegida = await showDialog<VtpFormulaGuardada>(
@@ -272,19 +1369,21 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             width: double.maxFinite,
             child: ListView(
               shrinkWrap: true,
-              children: [
+              children: <Widget>[
                 for (final formula in formulas)
                   ListTile(
                     key: ValueKey('formula-guardada-${formula.nombre}'),
                     leading: const Icon(Icons.functions),
                     title: Text(formula.nombre),
-                    subtitle: Text('Actualizada: ${formula.actualizada.toLocal()}'),
+                    subtitle: Text(
+                      'Actualizada: ${formula.actualizada.toLocal()}',
+                    ),
                     onTap: () => Navigator.of(dialogContext).pop(formula),
                   ),
               ],
             ),
           ),
-          actions: [
+          actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Cancelar'),
@@ -293,436 +1392,147 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         ),
       );
       if (elegida == null || !mounted) return;
-      final contenido = elegida.contenido;
-      final filas = contenido['cantidadFilas'];
-      final seleccion = contenido['casillaSeleccionada'];
-      final bloques = contenido['bloques'];
-      if (filas is! int || filas < 1 || filas > 1000 ||
-          (seleccion != null && seleccion is! String) || bloques is! List) {
-        throw const FormatException('La fórmula guardada contiene una estructura no válida.');
-      }
-      if (bloques.length > 1000) {
-        throw const FormatException('La fórmula supera el límite de bloques guardados.');
-      }
-      final restaurados = bloques.map((item) {
-        if (item is! Map) throw const FormatException('Bloque guardado no válido.');
-        return _BloqueEditor.fromJson(Map<String, dynamic>.from(item));
-      }).toList(growable: true);
-      final ids = <String>{};
-      void validarIds(List<_BloqueEditor> lista) {
-        for (final bloque in lista) {
-          if (!ids.add(bloque.id)) {
-            throw FormatException('Identidad de bloque duplicada: ${bloque.id}.');
-          }
-          validarIds(bloque.condicion);
-          validarIds(bloque.siVerdadero);
-          validarIds(bloque.siFalso);
-          validarIds(bloque.expresion);
-        }
-      }
-      validarIds(restaurados);
+      final contenido = Map<String, dynamic>.from(elegida.contenido);
+      final esVersion2 = contenido['version'] == 2;
+      final documento = esVersion2
+          ? VtpDocumentoFormula.desdeJson(contenido)
+          : VtpDocumentoFormula.desdeLegado(contenido);
       setState(() {
-        _cantidadFilas = filas;
-        _casillaSeleccionada = seleccion as String?;
-        _bloques
-          ..clear()
-          ..addAll(restaurados);
-        _siguienteId = _maximoId(_bloques) + 1;
+        _documento = documento;
         _nombreFormula = elegida.nombre;
         _estadoValidacion = null;
         _formulaCompilada = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fórmula "${elegida.nombre}" cargada.')),
-      );
+      if (!esVersion2) {
+        _aviso('Fórmula convertida al nuevo editor de bloques.');
+      }
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir la fórmula: $error')),
-      );
+      _aviso('No se pudo abrir la fórmula: $error');
     }
   }
 
-  int _maximoId(List<_BloqueEditor> bloques) {
-    var maximo = 0;
-    for (final bloque in bloques) {
-      final numero = int.tryParse(bloque.id.substring(1)) ?? 0;
-      if (numero > maximo) maximo = numero;
-      for (final rama in [bloque.condicion, bloque.siVerdadero, bloque.siFalso, bloque.expresion]) {
-        final maximoRama = _maximoId(rama);
-        if (maximoRama > maximo) maximo = maximoRama;
-      }
-    }
-    return maximo;
-  }
+  // --- validación -------------------------------------------------------------------
 
   void _validarFormula() {
     try {
-      final expresion = _ParserBloquesVtp(_bloques).parse();
-      final acciones = <VtpBloqueAccion>[];
-      for (final bloque in _bloques) {
-        if (bloque.tipo == 'marcar') {
-          acciones.add(VtpBloqueAccionMarcar(bloque.id, bloque.parametro));
-        } else if (bloque.tipo == 'calcular') {
-          final calculo = _ParserBloquesVtp(
-            _bloques,
-            sufijoId: '-calc-${bloque.id}',
-          ).parse();
-          acciones.add(VtpBloqueAccionCalcular(
-            bloque.id,
-            bloque.parametro,
-            calculo,
-          ));
-        }
+      final hallazgos = _documento.analizar();
+      final errores = hallazgos
+          .where((hallazgo) => hallazgo.esError)
+          .toList(growable: false);
+      if (errores.isNotEmpty) {
+        setState(() {
+          _formulaCompilada = false;
+          _estadoValidacion = errores
+              .map((hallazgo) => hallazgo.mensaje)
+              .join(' ');
+        });
+        return;
       }
+
+      final compilada = _documento.compilar();
       if (widget.ejecutar == null) {
         const VtpCompiladorVisual().compilarRegla(
-          condicion: expresion,
-          acciones: acciones,
+          condicion: compilada.condicion,
+          acciones: compilada.acciones,
         );
+        setState(() {
+          _formulaCompilada = true;
+          _estadoValidacion =
+              'Bloques compilados correctamente. La fórmula no se ejecutó.';
+        });
+        return;
       }
-      final ejecucion = widget.ejecutar?.call(expresion, acciones);
-      final estadisticas = ejecucion?.estadisticas;
-      final detalleEstadisticas = estadisticas == null
-          ? ''
-          : estadisticas.calculos.values.map((dato) =>
-              '${dato.clave}: suma ${dato.suma}, mín. ${dato.minimo}, '
-              'máx. ${dato.maximo}, prom. ${dato.promedio}'
-            ).join(' · ');
-      final detalleSeries = estadisticas == null
-          ? ''
-          : estadisticas.porSerie.values.map((serie) =>
-              '${serie.estado} ${serie.turno}: ${serie.aceptadas}/${serie.total} aceptadas'
-            ).join(' · ');
+
+      final ejecucion = widget.ejecutar!.call(
+        compilada.condicion,
+        compilada.acciones,
+      );
+      final estadisticas = ejecucion.estadisticas;
+      final detalleCalculos = estadisticas.calculos.values
+          .map(
+            (dato) =>
+                '${dato.clave}: suma ${dato.suma}, mín. ${dato.minimo}, '
+                'máx. ${dato.maximo}, prom. ${dato.promedio}',
+          )
+          .join(' · ');
+      final detalleSeries = estadisticas.porSerie.values
+          .map(
+            (serie) =>
+                '${serie.estado} ${serie.turno}: ${serie.aceptadas}/${serie.total} '
+                'aceptadas',
+          )
+          .join(' · ');
       setState(() {
         _formulaCompilada = true;
-        _estadoValidacion = ejecucion == null
-            ? 'Bloques compilados correctamente. La fórmula no se ejecutó.'
-            : 'Ejecución completada: '
-                '${ejecucion.resultados.aceptadas} aceptadas, '
-                '${ejecucion.resultados.rechazadas} rechazadas y '
-                '${ejecucion.resultados.errores} con error.'
-                '${detalleEstadisticas.isEmpty ? '' : ' Estadísticas: $detalleEstadisticas.'}'
-                '${detalleSeries.isEmpty ? '' : ' Por serie: $detalleSeries.'}';
+        _estadoValidacion =
+            'Ejecución completada: '
+            '${ejecucion.resultados.aceptadas} aceptadas, '
+            '${ejecucion.resultados.rechazadas} rechazadas y '
+            '${ejecucion.resultados.errores} con error.'
+            '${detalleCalculos.isEmpty ? '' : ' Estadísticas: $detalleCalculos.'}'
+            '${detalleSeries.isEmpty ? '' : ' Por serie: $detalleSeries.'}';
       });
     } on Object catch (error) {
       setState(() {
         _formulaCompilada = false;
-        _estadoValidacion = error.toString().replaceFirst('FormatException: ', '');
+        _estadoValidacion = error.toString().replaceFirst(
+          'FormatException: ',
+          '',
+        );
       });
     }
   }
 
-  void _seleccionarCasilla(String referencia) {
-    setState(() => _casillaSeleccionada = referencia);
+  void _aviso(String texto) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texto), duration: const Duration(seconds: 2)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(14),
+    return Column(
       children: <Widget>[
-        const Text(
-          'Diseña una fórmula con bloques tipados. No se ejecuta código escrito por el usuario.',
-          style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('guardar-formula'),
-                onPressed: _bloques.isEmpty ? null : _guardarFormula,
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Guardar fórmula'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('cargar-formula'),
-                onPressed: _cargarFormula,
-                icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('Abrir guardada'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _seccion('Rejilla del patrón', Icons.grid_on, child: Column(
-          children: [
-            Row(children: [
-              const SizedBox(width: 28),
-              for (final columna in 'ABCDEFG'.split(''))
-                Expanded(child: Center(child: Text(
-                  columna,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ))),
-            ]),
-            for (var fila = 1; fila <= _cantidadFilas; fila++)
-              Row(children: [
-                SizedBox(
-                  width: 28,
-                  child: Text('$fila', style: const TextStyle(color: Color(0xFF64748B))),
-                ),
-                for (final columna in 'ABCDEFG'.split(''))
-                  Expanded(child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: InkWell(
-                      key: ValueKey('celda-$columna$fila'),
-                      borderRadius: BorderRadius.circular(7),
-                      onTap: () => _seleccionarCasilla('$columna$fila'),
-                      child: Container(
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _casillaSeleccionada == '$columna$fila'
-                              ? const Color(0xFFDBEAFE)
-                              : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: _casillaSeleccionada == '$columna$fila'
-                                ? const Color(0xFF2563EB)
-                                : const Color(0xFFE2E8F0),
-                            width: _casillaSeleccionada == '$columna$fila' ? 1.5 : 1,
-                          ),
-                        ),
-                        child: Text(
-                          _casillaSeleccionada == '$columna$fila' ? '$columna$fila' : '·',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _casillaSeleccionada == '$columna$fila'
-                                ? FontWeight.bold : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    ),
-                  )),
-              ]),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _cantidadFilas++),
-                icon: const Icon(Icons.add, size: 17),
-                label: const Text('Añadir fila'),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _casillaSeleccionada == null
-                    ? 'Toca una casilla para seleccionarla.'
-                    : 'Casilla seleccionada: $_casillaSeleccionada',
-                key: const ValueKey('casilla-seleccionada'),
-                style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        )),
-        const SizedBox(height: 12),
-        _seccion('Mesa de bloques', Icons.extension_outlined, child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Toca un bloque para insertarlo. Mantén pulsado para reordenar la fórmula.',
-              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 8),
-            Wrap(spacing: 7, runSpacing: 7, children: [
-              for (final item in _paleta)
-                ActionChip(
-                  avatar: Icon(item.$2, size: 17),
-                  label: Text(item.$1),
-                  onPressed: () => _agregar(item.$3, item.$1),
-                ),
-            ]),
-            const Divider(height: 22),
-            if (_bloques.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 18),
-                child: Center(child: Text(
-                  'La fórmula está vacía',
-                  style: TextStyle(color: Color(0xFF94A3B8)),
-                )),
-              )
-            else
-              ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _bloques.length,
-                onReorder: (oldIndex, newIndex) => setState(() {
-                  if (newIndex > oldIndex) newIndex--;
-                  final bloque = _bloques.removeAt(oldIndex);
-                  _bloques.insert(newIndex, bloque);
-                }),
-                itemBuilder: (context, index) {
-                  final bloque = _bloques[index];
-                  return Column(
-                    key: ValueKey(bloque.id),
-                    children: [
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.drag_handle),
-                        title: Text(
-                          bloque.nombre,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          '${bloque.tipo} · ${bloque.parametro}',
-                          key: ValueKey('parametro-${bloque.id}'),
-                          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Editar parámetros',
-                              icon: const Icon(Icons.edit_outlined, size: 18),
-                              onPressed: () => _editarBloque(bloque),
-                            ),
-                            IconButton(
-                              tooltip: 'Eliminar bloque',
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () => setState(() => _bloques.removeAt(index)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (bloque.tipo == 'condicion' || bloque.tipo == 'repetir') ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Column(
-                            children: bloque.tipo == 'condicion'
-                                ? [
-                                    _editorRama(bloque, 'condicion', 'CONDICIÓN (debe ser lógica)'),
-                                    _editorRama(bloque, 'siVerdadero', 'SI ES VERDADERO'),
-                                    _editorRama(bloque, 'siFalso', 'SI ES FALSO'),
-                                  ]
-                                : [
-                                    _editorRama(bloque, 'expresion', 'EXPRESIÓN A REPETIR'),
-                                  ],
-                          ),
-                        ),
-                        const Divider(height: 16),
-                      ],
-                    ],
-                  );
-                },
-              ),
-          ],
-        )),
-        const SizedBox(height: 12),
-
-        _seccion('Validación VTP', Icons.fact_check_outlined, child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const ValueKey('validar-formula'),
-                onPressed: _bloques.isEmpty ? null : _validarFormula,
-                icon: const Icon(Icons.check_circle_outline),
-                label: Text(widget.ejecutar == null ? 'Validar fórmula' : 'Validar y ejecutar'),
-              ),
-            ),
-            if (_estadoValidacion != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    _formulaCompilada == true ? Icons.check_circle : Icons.error_outline,
-                    size: 18,
-                    color: _formulaCompilada == true
-                        ? const Color(0xFF15803D)
-                        : const Color(0xFFB91C1C),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      _estadoValidacion!,
-                      key: const ValueKey('estado-validacion-formula'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _formulaCompilada == true
-                            ? const Color(0xFF166534)
-                            : const Color(0xFF991B1B),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        )),
-        const SizedBox(height: 12),
-        _seccion('Vista previa', Icons.visibility_outlined, child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _bloques.isEmpty
-                  ? 'Añade bloques para construir la fórmula.'
-                  : _bloques.map((bloque) => '${bloque.nombre}(${bloque.parametro})').join('  →  '),
-              style: const TextStyle(fontSize: 12, height: 1.5),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${_bloques.length} bloques · $_cantidadFilas filas de patrón',
-              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-          ],
-        )),
+        _barraSuperior(),
+        _panelRejilla(),
+        Expanded(child: _mesa()),
+        _paleta(),
       ],
     );
   }
-
-  Widget _seccion(String titulo, IconData icono, {required Widget child}) => Card(
-    elevation: 0,
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(13),
-      side: const BorderSide(color: Color(0xFFE2E8F0)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(icono, size: 18, color: const Color(0xFF475569)),
-            const SizedBox(width: 8),
-            Text(titulo, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          ]),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
-    ),
-  );
 }
 
-class _DialogoParametro extends StatefulWidget {
-  const _DialogoParametro({
+/// Ficha de casilla seleccionada: se arrastra igual que la casilla de la
+/// rejilla, para tener a mano el patrón ya dibujado.
+class _DialogoTexto extends StatefulWidget {
+  const _DialogoTexto({
     required this.titulo,
     required this.etiqueta,
-    required this.valorInicial,
+    required this.inicial,
+    this.teclado,
+    this.campo,
+    this.confirmar,
   });
 
   final String titulo;
   final String etiqueta;
-  final String valorInicial;
+  final String inicial;
+  final TextInputType? teclado;
+  final ValueKey<String>? campo;
+  final ValueKey<String>? confirmar;
 
   @override
-  State<_DialogoParametro> createState() => _DialogoParametroState();
+  State<_DialogoTexto> createState() => _DialogoTextoState();
 }
 
-class _DialogoParametroState extends State<_DialogoParametro> {
+class _DialogoTextoState extends State<_DialogoTexto> {
   late final TextEditingController _controlador;
 
   @override
   void initState() {
     super.initState();
-    _controlador = TextEditingController(text: widget.valorInicial);
+    _controlador = TextEditingController(text: widget.inicial);
   }
 
   @override
@@ -732,296 +1542,86 @@ class _DialogoParametroState extends State<_DialogoParametro> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.titulo),
-    content: TextField(
-      key: const ValueKey('parametro-bloque'),
-      controller: _controlador,
-      autofocus: true,
-      decoration: InputDecoration(
-        labelText: widget.etiqueta,
-        hintText: 'Escribe el parámetro',
-        border: const OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.titulo),
+      content: TextField(
+        key: widget.campo ?? const ValueKey('parametro-bloque'),
+        controller: _controlador,
+        autofocus: true,
+        keyboardType: widget.teclado,
+        decoration: InputDecoration(labelText: widget.etiqueta),
+        onSubmitted: (valor) => Navigator.of(context).pop(valor.trim()),
       ),
-      onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.of(context).pop(_controlador.text.trim()),
-        child: const Text('Guardar'),
-      ),
-    ],
-  );
-}
-
-class _BloqueEditor {
-  _BloqueEditor(this.id, this.tipo, this.nombre, {required this.parametro})
-      : condicion = <_BloqueEditor>[],
-        siVerdadero = <_BloqueEditor>[],
-        siFalso = <_BloqueEditor>[],
-        expresion = <_BloqueEditor>[];
-
-  factory _BloqueEditor.fromJson(Map<String, dynamic> json, {int profundidad = 0}) {
-    if (profundidad > 64) {
-      throw const FormatException('La fórmula guardada supera la profundidad permitida.');
-    }
-    final id = json['id'];
-    final tipo = json['tipo'];
-    final nombre = json['nombre'];
-    final parametro = json['parametro'];
-    final numeroId = id is String && id.startsWith('b')
-        ? int.tryParse(id.substring(1))
-        : null;
-    const tiposPermitidos = {
-      'referencia', 'numero', 'operacion', 'comparacion', 'funcion',
-      'campo', 'condicion', 'marcar', 'calcular', 'repetir', 'indice',
-    };
-    if (id is! String || numeroId == null || numeroId < 1 ||
-        tipo is! String || !tiposPermitidos.contains(tipo) ||
-        nombre is! String || parametro is! String) {
-      throw const FormatException('Un bloque guardado contiene campos no válidos.');
-    }
-    final bloque = _BloqueEditor(id, tipo, nombre, parametro: parametro);
-    List<_BloqueEditor> leerRama(String clave) {
-      final rama = json[clave] ?? const [];
-      if (rama is! List) {
-        throw const FormatException('Una rama guardada no es válida.');
-      }
-      return rama.map((item) {
-        if (item is! Map) {
-          throw const FormatException('Bloque anidado no válido.');
-        }
-        return _BloqueEditor.fromJson(
-          Map<String, dynamic>.from(item),
-          profundidad: profundidad + 1,
-        );
-      }).toList();
-    }
-    bloque.condicion.addAll(leerRama('condicion'));
-    bloque.siVerdadero.addAll(leerRama('siVerdadero'));
-    bloque.siFalso.addAll(leerRama('siFalso'));
-    bloque.expresion.addAll(leerRama('expresion'));
-    return bloque;
-  }
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'tipo': tipo,
-    'nombre': nombre,
-    'parametro': parametro,
-    'condicion': condicion.map((bloque) => bloque.toJson()).toList(growable: false),
-    'siVerdadero': siVerdadero.map((bloque) => bloque.toJson()).toList(growable: false),
-    'siFalso': siFalso.map((bloque) => bloque.toJson()).toList(growable: false),
-    'expresion': expresion.map((bloque) => bloque.toJson()).toList(growable: false),
-  };
-
-  final String id;
-  final String tipo;
-  final String nombre;
-  String parametro;
-  final List<_BloqueEditor> condicion;
-  final List<_BloqueEditor> siVerdadero;
-  final List<_BloqueEditor> siFalso;
-  final List<_BloqueEditor> expresion;
-}
-
-
-/// Analizador de la secuencia visual. Convierte operandos y operadores
-/// infijos en un árbol VTP respetando precedencia y asociatividad.
-class _ParserBloquesVtp {
-  _ParserBloquesVtp(
-    List<_BloqueEditor> bloques, {
-    this.sufijoId = '',
-  }) : _tokens = bloques
-      .where((bloque) => bloque.tipo != 'marcar' && bloque.tipo != 'calcular')
-      .toList();
-
-  final List<_BloqueEditor> _tokens;
-  final String sufijoId;
-  int _indice = 0;
-
-  VtpBloqueVisual parse() {
-    if (_tokens.isEmpty) {
-      throw const FormatException('Añade una referencia o un número.');
-    }
-    final resultado = _expresion(0);
-    if (_indice != _tokens.length) {
-      throw FormatException(
-        'Bloque inesperado: ${_tokens[_indice].nombre}. Revisa el orden.',
-      );
-    }
-    return resultado;
-  }
-
-  VtpBloqueVisual _expresion(int precedenciaMinima) {
-    var izquierda = _primario();
-    while (_indice < _tokens.length) {
-      final operador = _tokens[_indice];
-      if (operador.tipo != 'operacion' && operador.tipo != 'comparacion') {
-        break;
-      }
-      final info = _leerOperador(operador.parametro);
-      if (info.$2 < precedenciaMinima) break;
-      _indice++;
-      if (_indice >= _tokens.length) {
-        throw FormatException('Falta un valor después de "${operador.parametro}".');
-      }
-      final derecha = _expresion(info.$2 + 1);
-      izquierda = VtpBloqueBinario(
-        '${operador.id}$sufijoId',
-        izquierda: izquierda,
-        operador: info.$1,
-        derecha: derecha,
-      );
-    }
-    return izquierda;
-  }
-
-  VtpBloqueVisual _primario() {
-    if (_indice >= _tokens.length) {
-      throw const FormatException('Falta un valor en la fórmula.');
-    }
-    final bloque = _tokens[_indice++];
-    final id = '${bloque.id}$sufijoId';
-    if (bloque.tipo == 'funcion') {
-      final funcion = _leerFuncion(bloque.parametro);
-      if (_indice >= _tokens.length) {
-        throw FormatException('La función "${bloque.parametro}" necesita un argumento.');
-      }
-      return VtpBloqueFuncion(id, funcion, _primario());
-    }
-    if (bloque.tipo == 'indice') {
-      return VtpBloqueIndice(id);
-    }
-    if (bloque.tipo == 'repetir') {
-      final veces = int.tryParse(bloque.parametro.trim());
-      if (veces == null || veces < 0 || veces > 1000) {
-        throw const FormatException('Repetir admite entre 0 y 1000 iteraciones.');
-      }
-      if (bloque.expresion.isEmpty) {
-        throw const FormatException('El bloque Repetir necesita una expresión.');
-      }
-      return VtpBloqueRepetir(
-        id,
-        veces: veces,
-        expresion: _ParserBloquesVtp(
-          bloque.expresion,
-          sufijoId: sufijoId,
-        ).parse(),
-      );
-    }
-    if (bloque.tipo == 'condicion') {
-      if (bloque.condicion.isEmpty ||
-          bloque.siVerdadero.isEmpty ||
-          bloque.siFalso.isEmpty) {
-        throw const FormatException(
-          'El bloque SI necesita una condición, una rama SI y una rama SI NO.',
-        );
-      }
-      return VtpBloqueCondicional(
-        id,
-        condicion: _ParserBloquesVtp(
-          bloque.condicion,
-          sufijoId: sufijoId,
-        ).parse(),
-        siVerdadero: _ParserBloquesVtp(
-          bloque.siVerdadero,
-          sufijoId: sufijoId,
-        ).parse(),
-        siFalso: _ParserBloquesVtp(
-          bloque.siFalso,
-          sufijoId: sufijoId,
-        ).parse(),
-      );
-    }
-    if (bloque.tipo == 'referencia') {
-      return VtpBloqueReferencia(id, bloque.parametro);
-    }
-    if (bloque.tipo == 'campo') {
-      final campo = switch (bloque.parametro.trim().toLowerCase()) {
-        'fecha' => VtpCampoContexto.fecha,
-        'turno' => VtpCampoContexto.turno,
-        'posicion' || 'posición' => VtpCampoContexto.posicion,
-        _ => throw FormatException(
-          'Dato de contexto no reconocido: "${bloque.parametro}".',
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
         ),
-      };
-      return VtpBloqueCampo(id, campo);
-    }
-    if (bloque.tipo == 'numero') {
-      final numero = num.tryParse(bloque.parametro);
-      if (numero == null || !numero.isFinite) {
-        throw FormatException('" ${bloque.parametro} " no es un número válido.');
-      }
-      final valor = numero is int
-          ? VtpValor.entero(numero)
-          : VtpValor.decimal(numero);
-      return VtpBloqueConstante(id, valor);
-    }
-    throw FormatException(
-      'El bloque "${bloque.nombre}" no puede usarse como operando.',
+        FilledButton(
+          key: widget.confirmar,
+          onPressed: () => Navigator.of(context).pop(_controlador.text.trim()),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
+}
 
-  (VtpOperador, int) _leerOperador(String texto) {
-    switch (texto.trim().toLowerCase()) {
-      case '+': return (VtpOperador.sumar, 4);
-      case '-': return (VtpOperador.restar, 4);
-      case '*':
-      case 'x':
-      case '×': return (VtpOperador.multiplicar, 5);
-      case '/':
-      case '÷': return (VtpOperador.dividir, 5);
-      case '%': return (VtpOperador.modulo, 5);
-      case '>': return (VtpOperador.mayor, 3);
-      case '<': return (VtpOperador.menor, 3);
-      case '>=': return (VtpOperador.mayorIgual, 3);
-      case '<=': return (VtpOperador.menorIgual, 3);
-      case '=':
-      case '==': return (VtpOperador.igual, 3);
-      case '!=':
-      case '<>': return (VtpOperador.distinto, 3);
-      case 'y':
-      case '&&': return (VtpOperador.y, 2);
-      case 'o':
-      case '||': return (VtpOperador.o, 1);
-      default:
-        throw FormatException('Operador no reconocido: "$texto".');
-    }
-  }
+class _ChipCasillaArrastrable extends StatelessWidget {
+  const _ChipCasillaArrastrable({super.key, required this.casilla});
 
-  VtpFuncion _leerFuncion(String texto) {
-    switch (texto.trim().toLowerCase()) {
-      case 'decena': return VtpFuncion.decena;
-      case 'terminal': return VtpFuncion.terminal;
-      case 'esdigito':
-      case 'es dígito': return VtpFuncion.esDigito;
-      case 'espareja':
-      case 'es pareja': return VtpFuncion.esPareja;
-      case 'espar':
-      case 'es par': return VtpFuncion.esPar;
-      case 'esimpar':
-      case 'es impar': return VtpFuncion.esImpar;
-      case 'sumacifras':
-      case 'suma cifras': return VtpFuncion.sumaCifras;
-      case 'diasemana':
-      case 'día semana':
-      case 'dia semana': return VtpFuncion.diaSemana;
-      case 'diames':
-      case 'día mes':
-      case 'dia mes': return VtpFuncion.diaMes;
-      case 'mes': return VtpFuncion.mes;
-      case 'semanaanio':
-      case 'semana año':
-      case 'semana ano': return VtpFuncion.semanaAnio;
-      case 'contarverdaderos':
-      case 'contar verdaderos': return VtpFuncion.contarVerdaderos;
-      default:
-        throw FormatException('Función VTP no reconocida: "$texto".');
-    }
+  final String casilla;
+
+  static const Color _azul = Color(0xFF2563EB);
+
+  @override
+  Widget build(BuildContext context) {
+    final cuerpo = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: _azul.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _azul.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.grid_view, size: 12, color: _azul),
+          const SizedBox(width: 4),
+          Text(
+            casilla,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1D4ED8),
+            ),
+          ),
+        ],
+      ),
+    );
+    return LongPressDraggable<VtpArrastre>(
+      data: VtpArrastreCasilla(casilla),
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: _azul,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: const Color(0xFF1D4ED8)),
+          ),
+          child: Text(
+            casilla,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+      child: cuerpo,
+    );
   }
 }
