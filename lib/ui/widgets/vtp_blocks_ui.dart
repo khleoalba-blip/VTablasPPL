@@ -27,6 +27,8 @@ const List<VtpCategoriaBloque> kCategoriasVtp = <VtpCategoriaBloque>[
   VtpCategoriaBloque('logica', 'Lógica', Color(0xFF7C4DFF)),
   VtpCategoriaBloque('funciones', 'Funciones', Color(0xFFC2185B)),
   VtpCategoriaBloque('control', 'Control', Color(0xFFEF6C00)),
+  VtpCategoriaBloque('declaraciones', 'Declarar', Color(0xFF3F51B5)),
+  VtpCategoriaBloque('variables', 'Variables', Color(0xFF795548)),
   VtpCategoriaBloque('acciones', 'Acciones', Color(0xFF00897B)),
 ];
 
@@ -37,7 +39,9 @@ VtpCategoriaBloque get kCategoriaOperadores => kCategoriasVtp[3];
 VtpCategoriaBloque get kCategoriaLogica => kCategoriasVtp[4];
 VtpCategoriaBloque get kCategoriaFunciones => kCategoriasVtp[5];
 VtpCategoriaBloque get kCategoriaControl => kCategoriasVtp[6];
-VtpCategoriaBloque get kCategoriaAcciones => kCategoriasVtp[7];
+VtpCategoriaBloque get kCategoriaDeclaraciones => kCategoriasVtp[7];
+VtpCategoriaBloque get kCategoriaVariables => kCategoriasVtp[8];
+VtpCategoriaBloque get kCategoriaAcciones => kCategoriasVtp[9];
 
 /// Oscurece un color de la paleta para el borde del bloque.
 Color vtpOscurecer(Color color, {double factor = 0.68}) {
@@ -49,6 +53,7 @@ VtpCategoriaBloque vtpCategoriaDeNodo(VtpNodoFormula nodo) {
   return switch (nodo) {
     VtpNodoNumero() || VtpNodoIndice() => kCategoriaValores,
     VtpNodoReferencia() => kCategoriaCasillas,
+    VtpNodoVariable() => kCategoriaVariables,
     VtpNodoCampo() => kCategoriaDatos,
     VtpNodoOperador() => switch (nodo.operador.familia) {
       VtpFamiliaOperador.aritmetica => kCategoriaOperadores,
@@ -96,6 +101,13 @@ class VtpArrastreAccion extends VtpArrastre {
   final VtpAccionFormula accion;
 }
 
+/// Una declaración que está en la pila de declaraciones.
+class VtpArrastreDeclaracion extends VtpArrastre {
+  const VtpArrastreDeclaracion(this.declaracion);
+
+  final VtpDeclaracionFormula declaracion;
+}
+
 // --- plantillas de la paleta -------------------------------------------------
 
 sealed class VtpPlantilla {
@@ -117,6 +129,12 @@ class VtpPlantillaAccion extends VtpPlantilla {
   final VtpAccionFormula Function(String id) crear;
 }
 
+class VtpPlantillaDeclaracion extends VtpPlantilla {
+  const VtpPlantillaDeclaracion(super.etiqueta, super.categoriaId, this.crear);
+
+  final VtpDeclaracionFormula Function(String id) crear;
+}
+
 VtpNodoFormula _crearNumero(String id) => VtpNodoNumero(id, 1);
 VtpNodoFormula _crearIndice(String id) => VtpNodoIndice(id);
 VtpNodoFormula _crearFecha(String id) =>
@@ -132,6 +150,8 @@ VtpNodoFormula _crearRepetir(String id) =>
 VtpAccionFormula _crearMarcar(String id) => VtpAccionMarcarFormula(id, 'A1');
 VtpAccionFormula _crearCalcular(String id) =>
     VtpAccionCalcularFormula(id, 'resultado', null);
+VtpDeclaracionFormula _crearDefinir(String id) =>
+    VtpDeclaracionFormula(id, 'x', null);
 
 VtpNodoFormula Function(String id) _operador(VtpOperador operador) =>
     (String id) => VtpNodoOperador(id, operador: operador);
@@ -229,6 +249,11 @@ const List<VtpPlantillaAccion> kPlantillasAcciones = <VtpPlantillaAccion>[
   VtpPlantillaAccion('Calcular valor', 'acciones', _crearCalcular),
 ];
 
+const List<VtpPlantillaDeclaracion> kPlantillasDeclaraciones =
+    <VtpPlantillaDeclaracion>[
+      VtpPlantillaDeclaracion('Definir variable', 'declaraciones', _crearDefinir),
+    ];
+
 /// Plantillas de una categoría de la paleta.
 List<VtpPlantilla> vtpPlantillasDe(String categoriaId) {
   return switch (categoriaId) {
@@ -238,6 +263,7 @@ List<VtpPlantilla> vtpPlantillasDe(String categoriaId) {
     'logica' => kPlantillasLogica,
     'funciones' => kPlantillasFunciones,
     'control' => kPlantillasControl,
+    'declaraciones' => kPlantillasDeclaraciones,
     'acciones' => kPlantillasAcciones,
     _ => const <VtpPlantilla>[],
   };
@@ -520,6 +546,12 @@ class BloqueExpr extends StatelessWidget {
           child: _texto(bloque.referencia),
         ),
       ]),
+      VtpNodoVariable() => _pildora([
+        GestureDetector(
+          onTap: estatico ? null : () => editor.alPulsarBloque?.call(nodo),
+          child: _texto(bloque.nombre),
+        ),
+      ]),
       VtpNodoCampo() => _pildora([
         GestureDetector(
           onTap: estatico ? null : () => editor.alPulsarBloque?.call(nodo),
@@ -583,16 +615,16 @@ class BloqueExpr extends StatelessWidget {
   }
 
   Widget _texto(String texto, {double tamano = 11.5}) => Text(
-    texto,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      fontSize: tamano,
-      fontWeight: FontWeight.w700,
-      color: Colors.white,
-      height: 1.1,
-    ),
-  );
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: tamano,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          height: 1.1,
+        ),
+      );
 
   Widget _pildora(List<Widget> contenido, {Color? color}) {
     final categoria = color == null ? vtpCategoriaDeNodo(nodo) : null;
@@ -833,14 +865,14 @@ class BloqueAccionEditor extends StatelessWidget {
   }
 
   Widget _texto(String texto) => Text(
-    texto,
-    style: const TextStyle(
-      fontSize: 11.5,
-      fontWeight: FontWeight.w700,
-      color: Colors.white,
-      height: 1.1,
-    ),
-  );
+        texto,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          height: 1.1,
+        ),
+      );
 
   Widget _apilable(Color color, List<Widget> contenido) {
     return Container(
@@ -901,6 +933,97 @@ class BloqueAccionEditor extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Bloque de declaración: define una variable que las condiciones pueden
+/// leer. Se apila igual que las acciones, con muesca y saliente.
+class BloqueDeclaracionEditor extends StatelessWidget {
+  const BloqueDeclaracionEditor({
+    super.key,
+    required this.declaracion,
+    required this.editor,
+    required this.alPulsar,
+    this.estatico = false,
+  });
+
+  final VtpDeclaracionFormula declaracion;
+  final VtpAccionesEditor editor;
+  final VoidCallback alPulsar;
+  final bool estatico;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = kCategoriaDeclaraciones.color;
+    final cuerpo = _apilable(color, <Widget>[
+      _texto('definir'),
+      GestureDetector(
+        onTap: estatico ? null : alPulsar,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: vtpOscurecer(color)),
+          ),
+          child: Text(
+            declaracion.nombre.isEmpty ? 'nombre' : declaracion.nombre,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+        ),
+      ),
+      _texto('='),
+      EnchufeVtp(
+        contenido: declaracion.expresion,
+        escribir: (nuevo) => declaracion.expresion = nuevo,
+        editor: editor,
+        pista: 'expresión',
+        estatico: estatico,
+      ),
+    ]);
+    if (estatico) return cuerpo;
+    return LongPressDraggable<VtpArrastre>(
+      data: VtpArrastreDeclaracion(declaracion),
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: MediaQuery.withNoTextScaling(child: cuerpo),
+      ),
+      childWhenDragging: Opacity(opacity: 0.35, child: cuerpo),
+      child: cuerpo,
+    );
+  }
+
+  Widget _texto(String texto) => Text(
+        texto,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          height: 1.1,
+        ),
+      );
+
+  Widget _apilable(Color color, List<Widget> contenido) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      decoration: ShapeDecoration(
+        color: color,
+        shape: FormaBloqueApilable(
+          side: BorderSide(color: vtpOscurecer(color)),
+        ),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: contenido,
+      ),
     );
   }
 }
@@ -1108,7 +1231,8 @@ class PapeleraBloques extends StatelessWidget {
     return DragTarget<VtpArrastre>(
       onWillAcceptWithDetails: (detalles) =>
           detalles.data is VtpArrastreNodo ||
-          detalles.data is VtpArrastreAccion,
+          detalles.data is VtpArrastreAccion ||
+          detalles.data is VtpArrastreDeclaracion,
       onAcceptWithDetails: (detalles) => alEliminar(detalles.data),
       builder: (context, candidatos, _) {
         final activa = candidatos.isNotEmpty;

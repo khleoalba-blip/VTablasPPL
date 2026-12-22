@@ -1,7 +1,8 @@
-﻿name: vtablasppl
-description: "VTablasPPL - tablas estadísticas de lotería (Pick 3, Cash 3, Numbers)."
+name: vtablasppl
+
+description: "VTablasPPL - tablas estadsticas de lotera (Pick 3, Cash 3, Numbers)."
 publish_to: 'none'
-version: 1.20.0-beta.2+41
+version: 1.21.0-beta.1+42
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -22,10 +23,10 @@ dev_dependencies:
   flutter_lints: ^3.0.1
   flutter_launcher_icons: ^0.14.2
 
-# 2.3.x usa JNI y obliga a descargar el NDK en cada compilación (en GitHub
-# Actions esa descarga ya falló por un zip corrupto). La 2.2.23 usa canales de
-# plataforma y compila sin NDK. En iOS se fija la última versión sin
-# objective_c, que también agrega build hooks nativos.
+# 2.3.x usa JNI y obliga a descargar el NDK en cada compilacin (en GitHub
+# Actions esa descarga ya fall por un zip corrupto). La 2.2.23 usa canales de
+# plataforma y compila sin NDK. En iOS se fija la ltima versin sin
+# objective_c, que tambin agrega build hooks nativos.
 dependency_overrides:
   path_provider_android: 2.2.23
   path_provider_foundation: 2.5.1

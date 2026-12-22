@@ -67,14 +67,16 @@ class _RepoFalso extends Repositorio {
 }
 
 void main() {
-  Finder enchufeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
+  Finder enchupeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
 
   Future<void> arrastrar(
     WidgetTester tester,
     Finder desde,
-    Finder hasta, {
+    Finder hasta,
+    {
     Offset ajuste = Offset.zero,
-  }) async {
+  }
+  ) async {
     final origen = tester.getCenter(desde);
     final gesto = await tester.startGesture(origen);
     await tester.pump(const Duration(milliseconds: 700));
@@ -112,13 +114,13 @@ void main() {
     await tester.pump();
 
     // Condición: A1.1 ≥ 5. Se arma con la hoja rápida sobre el enchufe.
-    await tester.tap(enchufeFiltro());
+    await tester.tap(enchupeFiltro());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ficha-rapida-≥')));
     await tester.pumpAndSettle();
 
     final huecos = find.descendant(
-      of: enchufeFiltro(),
+      of: enchupeFiltro(),
       matching: find.byType(EnchufeVtp),
     );
     // Hueco izquierdo: la casilla A1 desde la rejilla.
@@ -155,6 +157,15 @@ void main() {
     // Abre la hoja de búsqueda y lanza.
     await tester.tap(find.byKey(const ValueKey('ejecutar-busqueda')));
     await tester.pumpAndSettle();
+    // Con la lotería activa de Florida la hoja solo ofrece Día y Tarde:
+    // Florida y New York no tienen Noche.
+    expect(find.text('Noche'), findsNothing);
+    expect(
+      find.textContaining('Florida y New York no tienen Noche'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Condición:'), findsOneWidget);
+    expect(find.text('Mantener aspecto'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('buscar-formula')));
     await tester.pumpAndSettle();
 

@@ -127,7 +127,7 @@ class VtpBinaria extends VtpExpresion {
 }
 
 enum VtpFuncion {
-  decena, terminal, esDigito, esPareja, esPar, esImpar, sumaCifras,
+  decena, terminal, inverso, esDigito, esPareja, esPar, esImpar, sumaCifras,
   diaSemana, diaMes, mes, semanaAnio, contarVerdaderos,
 }
 
@@ -142,6 +142,15 @@ class VtpRepetir extends VtpExpresion {
   const VtpRepetir({required this.veces, required this.expresion});
   final int veces;
   final VtpExpresion expresion;
+}
+
+/// Referencia a una variable declarada en la sección Declaraciones.
+///
+/// La declaración corre antes de la condición y deja el valor de la
+/// variable en el contexto; leerla antes de declararla es un error.
+class VtpReferenciaVariable extends VtpExpresion {
+  const VtpReferenciaVariable(this.nombre);
+  final String nombre;
 }
 
 class VtpIndiceRepeticion extends VtpExpresion {
@@ -170,6 +179,7 @@ class VtpContexto {
   VtpContexto({
     required Map<String, VtpValor> casillas,
     Map<String, String> referenciasRelativas = const {},
+    Map<String, VtpValor> variables = const {},
     String? estado,
     DateTime? fecha,
     String? turno,
@@ -178,6 +188,7 @@ class VtpContexto {
   })  : casillas = Map<String, VtpValor>.unmodifiable(casillas),
         referenciasRelativas =
             Map<String, String>.unmodifiable(referenciasRelativas),
+        variables = Map<String, VtpValor>.unmodifiable(variables),
         estado = estado?.trim().toUpperCase(),
         fecha = fecha == null ? null : VtpValor.fecha(fecha),
         turno = turno == null ? null : VtpValor.turno(turno),
@@ -201,6 +212,9 @@ class VtpContexto {
   /// Relaciona la coordenada del patrón con la casilla equivalente de la
   /// rejilla coincidente. Se usa una entrada por casilla base (p. ej. A2→D4).
   final Map<String, String> referenciasRelativas;
+
+  /// Valores que dejaron las declaraciones de la fórmula en esta aparición.
+  final Map<String, VtpValor> variables;
   final String? estado;
   final VtpValor? fecha;
   final VtpValor? turno;
@@ -210,12 +224,38 @@ class VtpContexto {
   VtpContexto conIndiceRepeticion(int indice) => VtpContexto(
         casillas: casillas,
         referenciasRelativas: referenciasRelativas,
+        variables: variables,
         estado: estado,
         fecha: fecha?.valor as DateTime?,
         turno: turno?.valor as String?,
         posicion: posicion?.valor as int?,
         indiceRepeticion: indice,
       );
+
+  /// Copia del contexto con otras variables: la usan las declaraciones para
+  /// acumular sus valores sin tocar el original.
+  VtpContexto conVariables(Map<String, VtpValor> nuevas) => VtpContexto(
+        casillas: casillas,
+        referenciasRelativas: referenciasRelativas,
+        variables: nuevas,
+        estado: estado,
+        fecha: fecha?.valor as DateTime?,
+        turno: turno?.valor as String?,
+        posicion: posicion?.valor as int?,
+        indiceRepeticion: indiceRepeticion?.valor as int?,
+      );
+
+  VtpValor resolverVariable(String nombre) {
+    final normalizado = nombre.trim();
+    if (normalizado.isEmpty) {
+      throw const VtpError('El nombre de la variable está vacío.');
+    }
+    final valor = variables[normalizado];
+    if (valor == null) {
+      throw VtpError('La variable «$normalizado» no está declarada.');
+    }
+    return valor;
+  }
 
   VtpValor resolverCampo(VtpCampoContexto campo) {
     final valor = switch (campo) {
@@ -262,8 +302,15 @@ class VtpInterprete {
 
   VtpValor evaluar(VtpExpresion expresion, VtpContexto contexto) {
     if (expresion is VtpConstante) return expresion.valor;
-    if (expresion is VtpReferencia) return contexto.resolver(expresion.referencia);
-    if (expresion is VtpReferenciaCampo) return contexto.resolverCampo(expresion.campo);
+    if (expresion is VtpReferencia) {
+      return contexto.resolver(expresion.referencia);
+    }
+    if (expresion is VtpReferenciaVariable) {
+      return contexto.resolverVariable(expresion.nombre);
+    }
+    if (expresion is VtpReferenciaCampo) {
+      return contexto.resolverCampo(expresion.campo);
+    }
     if (expresion is VtpIndiceRepeticion) {
       final indice = contexto.indiceRepeticion;
       if (indice == null) throw const VtpError('El índice solo existe dentro de repetir.');
@@ -301,6 +348,11 @@ class VtpInterprete {
       final fijo = _comoFijo(argumento);
       final indice = funcion == VtpFuncion.decena ? 0 : 1;
       return VtpValor.digito(fijo[indice]);
+    }
+    if (funcion == VtpFuncion.inverso) {
+      // El inverso del fijo: 34 → 43 y 05 → 50. Las cifras se voltean.
+      final fijo = _comoFijo(argumento);
+      return VtpValor.fijo(String.fromCharCodes(fijo.codeUnits.reversed));
     }
     if (funcion == VtpFuncion.esDigito) {
       final valido = argumento.tipo == VtpTipoDato.digito ||
@@ -351,6 +403,7 @@ class VtpInterprete {
         );
       case VtpFuncion.decena:
       case VtpFuncion.terminal:
+      case VtpFuncion.inverso:
       case VtpFuncion.esDigito:
       case VtpFuncion.esPareja:
       case VtpFuncion.esPar:
