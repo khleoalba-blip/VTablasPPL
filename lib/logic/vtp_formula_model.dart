@@ -56,6 +56,7 @@ extension VtpEtiquetasFuncion on VtpFuncion {
   String get etiqueta => switch (this) {
     VtpFuncion.decena => 'decena',
     VtpFuncion.terminal => 'terminal',
+    VtpFuncion.inverso => 'inverso',
     VtpFuncion.esDigito => 'es dígito',
     VtpFuncion.esPareja => 'es pareja',
     VtpFuncion.esPar => 'es par',
@@ -71,6 +72,7 @@ extension VtpEtiquetasFuncion on VtpFuncion {
   String get descripcion => switch (this) {
     VtpFuncion.decena => 'primer dígito del fijo',
     VtpFuncion.terminal => 'segundo dígito del fijo',
+    VtpFuncion.inverso => 'el fijo al revés (34 → 43)',
     VtpFuncion.esDigito => '¿el valor es un dígito?',
     VtpFuncion.esPareja => '¿los dos dígitos del fijo son iguales?',
     VtpFuncion.esPar => '¿el número es par?',
@@ -146,6 +148,22 @@ class VtpNodoReferencia extends VtpNodoFormula {
 
   @override
   String get resumen => referencia;
+}
+
+/// Lectura de una variable declarada en la sección Declaraciones.
+class VtpNodoVariable extends VtpNodoFormula {
+  VtpNodoVariable(super.id, this.nombre);
+
+  String nombre;
+
+  @override
+  Iterable<VtpNodoFormula> get hijos => const <VtpNodoFormula>[];
+
+  @override
+  void anularHijo(VtpNodoFormula hijo) {}
+
+  @override
+  String get resumen => nombre;
 }
 
 class VtpNodoCampo extends VtpNodoFormula {
@@ -323,20 +341,49 @@ class VtpAccionCalcularFormula extends VtpAccionFormula {
   String get resumen => 'calcular $clave';
 }
 
+/// Declaración: define una variable con un nombre y una expresión. Corre
+/// antes que las condiciones, de arriba abajo, en cada aparición; las filas
+/// y las acciones pueden leer las variables ya declaradas.
+class VtpDeclaracionFormula {
+  VtpDeclaracionFormula(this.id, this.nombre, this.expresion);
+
+  final String id;
+  String nombre;
+  VtpNodoFormula? expresion;
+
+  String get resumen => 'definir $nombre';
+}
+
 /// Fórmula compilada y lista para el motor VTP.
 class VtpFormulaCompilada {
-  const VtpFormulaCompilada({required this.condicion, required this.acciones});
+  const VtpFormulaCompilada({
+    this.declaraciones = const <VtpBloqueDeclaracion>[],
+    required this.condicion,
+    required this.acciones,
+  });
 
+  final List<VtpBloqueDeclaracion> declaraciones;
   final VtpBloqueVisual condicion;
   final List<VtpBloqueAccion> acciones;
 }
 
-/// Documento completo del laboratorio: condición del filtro, acciones,
-/// bandeja de borradores y estado de la rejilla de referencia.
+/// Documento completo del laboratorio: declaraciones de variables, filas de
+/// condiciones del filtro, acciones, bandeja de borradores y estado de la
+/// rejilla de referencia.
 class VtpDocumentoFormula {
   VtpDocumentoFormula() : _contador = 0;
 
-  VtpNodoFormula? condicion;
+  /// Filas de condiciones: se combinan con los conectores (y/o) para formar
+  /// la condición del filtro. La primera fila es la principal.
+  final List<VtpNodoFormula> condiciones = <VtpNodoFormula>[];
+
+  /// Conector entre filas: `conectores[i]` une la fila `i` con la `i + 1`.
+  /// Solo admite `y` y `o`; su largo es `condiciones.length - 1`.
+  final List<VtpOperador> conectores = <VtpOperador>[];
+
+  /// Variables que se calculan antes de las condiciones.
+  final List<VtpDeclaracionFormula> declaraciones = <VtpDeclaracionFormula>[];
+
   final List<VtpAccionFormula> acciones = <VtpAccionFormula>[];
   final List<VtpNodoFormula> borradores = <VtpNodoFormula>[];
 
@@ -348,15 +395,33 @@ class VtpDocumentoFormula {
   /// Identidad nueva y única dentro del documento.
   String crearId() => 'n${_contador++}';
 
+  /// Compatibilidad con el editor de una sola condición: la primera fila
+  /// cuando hay una; con varias, el árbol combinado con los conectores.
+  VtpNodoFormula? get condicion {
+    if (condiciones.isEmpty) return null;
+    if (condiciones.length == 1) return condiciones.first;
+    return arbolCondiciones();
+  }
+
+  set condicion(VtpNodoFormula? nodo) {
+    condiciones.clear();
+    conectores.clear();
+    if (nodo != null) condiciones.add(nodo);
+  }
+
   bool get estaVacio =>
-      condicion == null && acciones.isEmpty && borradores.isEmpty;
+      condiciones.isEmpty &&
+      declaraciones.isEmpty &&
+      acciones.isEmpty &&
+      borradores.isEmpty;
 
   // --- operaciones de edición ------------------------------------------------
 
   /// Busca un nodo por identidad en todo el documento.
   VtpNodoFormula? buscarNodo(String idBuscado) {
     final enArboles = <VtpNodoFormula?>[
-      condicion,
+      ...condiciones,
+      for (final declaracion in declaraciones) declaracion.expresion,
       for (final accion in acciones)
         if (accion is VtpAccionCalcularFormula) accion.expresion,
       ...borradores,
@@ -372,10 +437,21 @@ class VtpDocumentoFormula {
   ///
   /// Se usa al arrastrar un bloque existente hacia otro enchufe.
   VtpNodoFormula? extraerPorId(String idBuscado) {
-    if (condicion?.id == idBuscado) {
-      final nodo = condicion;
-      condicion = null;
-      return nodo;
+    for (var i = 0; i < condiciones.length; i++) {
+      if (condiciones[i].id == idBuscado) {
+        final nodo = condiciones.removeAt(i);
+        if (conectores.isNotEmpty) {
+          conectores.removeAt(i > 0 ? i - 1 : 0);
+        }
+        return nodo;
+      }
+    }
+    for (var i = 0; i < declaraciones.length; i++) {
+      if (declaraciones[i].expresion?.id == idBuscado) {
+        final nodo = declaraciones[i].expresion;
+        declaraciones[i].expresion = null;
+        return nodo;
+      }
     }
     for (final accion in acciones) {
       if (accion is VtpAccionCalcularFormula &&
@@ -390,11 +466,22 @@ class VtpDocumentoFormula {
         return borradores.removeAt(i);
       }
     }
-    final extraido =
-        condicion?.extraerDescendiente(idBuscado) ??
+    for (final fila in condiciones) {
+      final extraido = fila.extraerDescendiente(idBuscado);
+      if (extraido != null) return extraido;
+    }
+    final extraido = _extraerDescendienteDeclaraciones(idBuscado) ??
         _extraerDescendienteAcciones(idBuscado) ??
         _extraerDescendienteBorradores(idBuscado);
     return extraido;
+  }
+
+  VtpNodoFormula? _extraerDescendienteDeclaraciones(String idBuscado) {
+    for (final declaracion in declaraciones) {
+      final extraido = declaracion.expresion?.extraerDescendiente(idBuscado);
+      if (extraido != null) return extraido;
+    }
+    return null;
   }
 
   VtpNodoFormula? _extraerDescendienteAcciones(String idBuscado) {
@@ -425,9 +512,25 @@ class VtpDocumentoFormula {
     return null;
   }
 
-  /// Cantidad total de nodos vivos (árbol, acciones y bandeja).
+  /// Saca una declaración de la lista y la devuelve.
+  VtpDeclaracionFormula? extraerDeclaracion(String idBuscado) {
+    for (var i = 0; i < declaraciones.length; i++) {
+      if (declaraciones[i].id == idBuscado) {
+        return declaraciones.removeAt(i);
+      }
+    }
+    return null;
+  }
+
+  /// Cantidad total de nodos vivos (filas, declaraciones, acciones y bandeja).
   int get cantidadNodos {
-    var total = vtpContarNodos(condicion);
+    var total = 0;
+    for (final fila in condiciones) {
+      total += vtpContarNodos(fila);
+    }
+    for (final declaracion in declaraciones) {
+      total += 1 + vtpContarNodos(declaracion.expresion);
+    }
     for (final accion in acciones) {
       if (accion is VtpAccionCalcularFormula) {
         total += vtpContarNodos(accion.expresion);
@@ -440,21 +543,157 @@ class VtpDocumentoFormula {
     return total;
   }
 
+  /// Casillas que la fórmula usa, en orden de aparición: declaraciones,
+  /// filas y acciones. Es el patrón que el buscador dibuja en el histórico;
+  /// la primera es el ancla del dibujo.
+  List<String> celdasUsadas() {
+    final salida = <String>[];
+    final vistas = <String>{};
+    void recolectar(VtpNodoFormula? raiz) {
+      if (raiz == null) return;
+      if (raiz is VtpNodoReferencia) {
+        final separador = raiz.referencia.indexOf('.');
+        final base = separador < 0
+            ? raiz.referencia
+            : raiz.referencia.substring(0, separador);
+        if (_referenciaValida.hasMatch(base) && vistas.add(base)) {
+          salida.add(base);
+        }
+      }
+      for (final hijo in raiz.hijos) {
+        recolectar(hijo);
+      }
+    }
+
+    for (final declaracion in declaraciones) {
+      recolectar(declaracion.expresion);
+    }
+    for (final fila in condiciones) {
+      recolectar(fila);
+    }
+    for (final accion in acciones) {
+      if (accion is VtpAccionMarcarFormula) {
+        final separador = accion.referencia.indexOf('.');
+        final base = separador < 0
+            ? accion.referencia
+            : accion.referencia.substring(0, separador);
+        if (_referenciaValida.hasMatch(base) && vistas.add(base)) {
+          salida.add(base);
+        }
+      } else if (accion is VtpAccionCalcularFormula) {
+        recolectar(accion.expresion);
+      }
+    }
+    return salida;
+  }
+
+  /// Arbol único de la condición: las filas unidas por sus conectores.
+  /// Los operadores de unión son nodos sintéticos que no se guardan.
+  VtpNodoFormula arbolCondiciones() {
+    var acumulado = condiciones.first;
+    for (var i = 1; i < condiciones.length; i++) {
+      acumulado = VtpNodoOperador(
+        'c$i',
+        operador: conectores[i - 1],
+        izquierda: acumulado,
+        derecha: condiciones[i],
+      );
+    }
+    return acumulado;
+  }
+
+  // --- resumen legible ------------------------------------------------------
+
+  /// Las declaraciones en una línea: `x = A1 + C1`.
+  String get resumenDeclaraciones {
+    final partes = <String>[
+      for (final declaracion in declaraciones)
+        '${declaracion.nombre} = ${vtpTextoFormula(declaracion.expresion)}',
+    ];
+    return partes.join(' · ');
+  }
+
+  /// Las condiciones en una línea, unidas por sus conectores.
+  String get resumen {
+    if (condiciones.isEmpty) return '';
+    var texto = vtpTextoFormula(condiciones.first);
+    for (var i = 1; i < condiciones.length; i++) {
+      texto += ' ${conectores[i - 1].simbolo} ${vtpTextoFormula(condiciones[i])}';
+    }
+    return texto;
+  }
+
   // --- análisis estático -----------------------------------------------------
 
   /// Revisa el documento sin ejecutarlo: condición presente, huecos sin
-  /// llenar, referencias válidas, índice fuera de un Repetir, etc.
+  /// llenar, referencias válidas, índice fuera de un Repetir, variables sin
+  /// declarar, etc.
   List<VtpHallazgo> analizar() {
     final hallazgos = <VtpHallazgo>[];
-    if (condicion == null) {
+    if (condiciones.isEmpty) {
       hallazgos.add(
         const VtpHallazgo.error(
           'Falta la condición del filtro: arrastra una comparación o una lógica '
           'al enchufe grande de la mesa.',
         ),
       );
-    } else {
-      _revisarNodo(condicion!, hallazgos, dentroDeRepetir: false);
+    }
+
+    final variablesDeclaradas = <String>{};
+    for (final declaracion in declaraciones) {
+      final nombre = declaracion.nombre.trim();
+      if (nombre.isEmpty) {
+        hallazgos.add(
+          const VtpHallazgo.error(
+            'Una declaración necesita un nombre de variable.',
+          ),
+        );
+      } else if (nombre.length > 30) {
+        hallazgos.add(
+          VtpHallazgo.error(
+            'El nombre «$nombre» supera los 30 caracteres.',
+          ),
+        );
+      } else if (!variablesDeclaradas.add(nombre)) {
+        hallazgos.add(
+          VtpHallazgo.error(
+            'La variable «$nombre» se declara dos veces.',
+          ),
+        );
+      }
+      if (declaracion.expresion == null) {
+        hallazgos.add(
+          VtpHallazgo.error(
+            'La declaración «${declaracion.nombre}» tiene la expresión vacía.',
+          ),
+        );
+      } else {
+        _revisarNodo(
+          declaracion.expresion!,
+          hallazgos,
+          dentroDeRepetir: false,
+          variables: variablesDeclaradas,
+        );
+      }
+    }
+
+    for (var i = 0; i < condiciones.length; i++) {
+      final fila = condiciones[i];
+      _revisarNodo(
+        fila,
+        hallazgos,
+        dentroDeRepetir: false,
+        variables: variablesDeclaradas,
+      );
+      if (fila is VtpNodoOperador &&
+          fila.operador.familia == VtpFamiliaOperador.aritmetica) {
+        hallazgos.add(
+          VtpHallazgo.aviso(
+            'La condición ${i + 1} es solo aritmética: para aceptar o rechazar '
+            'tiene que terminar en una comparación o una lógica.',
+          ),
+        );
+      }
     }
 
     final claves = <String>{};
@@ -490,7 +729,34 @@ class VtpDocumentoFormula {
             ),
           );
         } else {
-          _revisarNodo(accion.expresion!, hallazgos, dentroDeRepetir: false);
+          _revisarNodo(
+            accion.expresion!,
+            hallazgos,
+            dentroDeRepetir: false,
+            variables: variablesDeclaradas,
+          );
+        }
+      }
+    }
+
+    // Variables declaradas que nadie usa: aviso, no error.
+    if (variablesDeclaradas.isNotEmpty) {
+      final usadas = <String>{
+        for (final nodo in <VtpNodoFormula?>[
+          ...condiciones,
+          for (final declaracion in declaraciones) declaracion.expresion,
+          for (final accion in acciones)
+            if (accion is VtpAccionCalcularFormula) accion.expresion,
+        ])
+          if (nodo != null) ..._variablesDe(nodo),
+      };
+      for (final nombre in variablesDeclaradas) {
+        if (!usadas.contains(nombre)) {
+          hallazgos.add(
+            VtpHallazgo.aviso(
+              'La variable «$nombre» está declarada pero nadie la usa.',
+            ),
+          );
         }
       }
     }
@@ -507,10 +773,21 @@ class VtpDocumentoFormula {
     return hallazgos;
   }
 
+  /// Nombres de variables que usa un árbol (con repetidos).
+  static Iterable<String> _variablesDe(VtpNodoFormula raiz) sync* {
+    if (raiz is VtpNodoVariable) {
+      yield raiz.nombre.trim();
+    }
+    for (final hijo in raiz.hijos) {
+      yield* _variablesDe(hijo);
+    }
+  }
+
   void _revisarNodo(
     VtpNodoFormula nodo,
     List<VtpHallazgo> hallazgos, {
     required bool dentroDeRepetir,
+    Set<String> variables = const <String>{},
   }) {
     switch (nodo) {
       case VtpNodoNumero():
@@ -525,6 +802,21 @@ class VtpDocumentoFormula {
             VtpHallazgo.error(
               'La referencia «${nodo.referencia}» no es válida (forma '
               'A1…G99, con .1 o .2 opcional).',
+            ),
+          );
+        }
+      case VtpNodoVariable():
+        final nombre = nodo.nombre.trim();
+        if (nombre.isEmpty) {
+          hallazgos.add(
+            const VtpHallazgo.error(
+              'Un bloque de variable necesita un nombre.',
+            ),
+          );
+        } else if (!variables.contains(nombre)) {
+          hallazgos.add(
+            VtpHallazgo.error(
+              'La variable «$nombre» no está declarada en Declaraciones.',
             ),
           );
         }
@@ -552,11 +844,13 @@ class VtpDocumentoFormula {
             nodo.izquierda!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
           _revisarNodo(
             nodo.derecha!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
         }
       case VtpNodoNegacion():
@@ -571,6 +865,7 @@ class VtpDocumentoFormula {
             nodo.expresion!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
         }
       case VtpNodoFuncion():
@@ -585,6 +880,7 @@ class VtpDocumentoFormula {
             nodo.argumento!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
         }
       case VtpNodoSi():
@@ -599,13 +895,20 @@ class VtpDocumentoFormula {
             nodo.condicion!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
           _revisarNodo(
             nodo.entonces!,
             hallazgos,
             dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
           );
-          _revisarNodo(nodo.siNo!, hallazgos, dentroDeRepetir: dentroDeRepetir);
+          _revisarNodo(
+            nodo.siNo!,
+            hallazgos,
+            dentroDeRepetir: dentroDeRepetir,
+            variables: variables,
+          );
         }
       case VtpNodoRepetir():
         if (nodo.veces < 0 || nodo.veces > 1000) {
@@ -620,7 +923,12 @@ class VtpDocumentoFormula {
             const VtpHallazgo.error('El bloque Repetir tiene el cuerpo vacío.'),
           );
         } else {
-          _revisarNodo(nodo.cuerpo!, hallazgos, dentroDeRepetir: true);
+          _revisarNodo(
+            nodo.cuerpo!,
+            hallazgos,
+            dentroDeRepetir: true,
+            variables: variables,
+          );
         }
     }
   }
@@ -631,12 +939,43 @@ class VtpDocumentoFormula {
   ///
   /// Lanza [FormatException] si falta la condición o algún hueco obligatorio.
   VtpFormulaCompilada compilar() {
-    if (condicion == null) {
+    if (condiciones.isEmpty) {
       throw const FormatException(
         'Falta la condición del filtro: arrastra una comparación o una lógica '
         'al enchufe grande de la mesa.',
       );
     }
+
+    final declaracionesVisual = <VtpBloqueDeclaracion>[];
+    final nombres = <String>{};
+    for (final declaracion in declaraciones) {
+      final nombre = declaracion.nombre.trim();
+      final expresion = declaracion.expresion;
+      if (nombre.isEmpty) {
+        throw const FormatException(
+          'Una declaración necesita un nombre de variable.',
+        );
+      }
+      if (nombre.length > 30) {
+        throw FormatException(
+          'El nombre «$nombre» supera los 30 caracteres.',
+        );
+      }
+      if (!nombres.add(nombre)) {
+        throw FormatException(
+          'La variable «$nombre» se declara dos veces.',
+        );
+      }
+      if (expresion == null) {
+        throw FormatException(
+          'La declaración «$nombre» tiene la expresión vacía.',
+        );
+      }
+      declaracionesVisual.add(
+        VtpBloqueDeclaracion(declaracion.id, nombre, _compilarNodo(expresion)),
+      );
+    }
+
     final accionesVisual = <VtpBloqueAccion>[];
     for (final accion in acciones) {
       switch (accion) {
@@ -660,8 +999,10 @@ class VtpDocumentoFormula {
           );
       }
     }
+
     return VtpFormulaCompilada(
-      condicion: _compilarNodo(condicion!),
+      declaraciones: declaracionesVisual,
+      condicion: _compilarNodo(arbolCondiciones()),
       acciones: accionesVisual,
     );
   }
@@ -682,6 +1023,14 @@ class VtpDocumentoFormula {
           );
         }
         return VtpBloqueReferencia(nodo.id, referencia);
+      case VtpNodoVariable():
+        final nombre = nodo.nombre.trim();
+        if (nombre.isEmpty) {
+          throw const FormatException(
+            'Un bloque de variable necesita un nombre.',
+          );
+        }
+        return VtpBloqueVariable(nodo.id, nombre);
       case VtpNodoCampo():
         return VtpBloqueCampo(nodo.id, nodo.campo);
       case VtpNodoIndice():
@@ -759,7 +1108,15 @@ class VtpDocumentoFormula {
     'version': 2,
     'filas': filasRejilla,
     'seleccion': seleccionRejilla.toList(growable: false),
-    'condicion': condicion?.aJson(),
+    'declaraciones': declaraciones
+        .map((declaracion) => declaracion.aJson())
+        .toList(growable: false),
+    'condiciones': condiciones
+        .map((fila) => fila.aJson())
+        .toList(growable: false),
+    'conectores': <String>[
+      for (final conector in conectores) conector.name,
+    ],
     'acciones': acciones
         .map((accion) => accion.aJson())
         .toList(growable: false),
@@ -769,18 +1126,27 @@ class VtpDocumentoFormula {
   };
 
   /// Reconstruye un documento guardado con el formato 2.
+  ///
+  /// Acepta las fórmulas guardadas antes de las declaraciones y las filas
+  /// múltiples: la clave antigua `condicion` se lee como una única fila.
   factory VtpDocumentoFormula.desdeJson(Map<String, dynamic> json) {
     if (json['version'] != 2) {
       throw const FormatException('La fórmula guardada no tiene el formato 2.');
     }
     final filas = json['filas'];
     final seleccion = json['seleccion'];
+    final declaracionesJson = json['declaraciones'];
+    final condicionesJson = json['condiciones'];
+    final conectoresJson = json['conectores'];
     final accionesJson = json['acciones'];
     final borradoresJson = json['borradores'];
     if (filas is! int ||
         filas < 1 ||
         filas > kVtpFilasRejillaMaximo ||
         (seleccion != null && seleccion is! List) ||
+        (declaracionesJson != null && declaracionesJson is! List) ||
+        (condicionesJson != null && condicionesJson is! List) ||
+        (conectoresJson != null && conectoresJson is! List) ||
         accionesJson is! List ||
         (borradoresJson != null && borradoresJson is! List)) {
       throw const FormatException(
@@ -817,10 +1183,77 @@ class VtpDocumentoFormula {
       return nodo;
     }
 
-    final condicionJson = json['condicion'];
-    documento.condicion = condicionJson == null
-        ? null
-        : leerNodo(condicionJson, 0);
+    if (declaracionesJson != null) {
+      for (final declaracionJson in declaracionesJson) {
+        if (declaracionJson is! Map) {
+          throw const FormatException(
+            'Una declaración guardada no es válida.',
+          );
+        }
+        final id = declaracionJson['id'];
+        final nombre = declaracionJson['nombre'];
+        if (id is! String || !RegExp(r'^n\d+$').hasMatch(id)) {
+          throw const FormatException(
+            'Una declaración guardada tiene identidad no válida.',
+          );
+        }
+        if (nombre is! String || nombre.trim().isEmpty || nombre.length > 30) {
+          throw const FormatException(
+            'El nombre de una declaración guardada no es válido.',
+          );
+        }
+        if (!ids.add(id)) {
+          throw FormatException('La identidad de bloque «$id» está duplicada.');
+        }
+        final expresionJson = declaracionJson['expresion'];
+        documento.declaraciones.add(
+          VtpDeclaracionFormula(
+            id,
+            nombre,
+            expresionJson == null ? null : leerNodo(expresionJson, 0),
+          ),
+        );
+      }
+    }
+
+    if (condicionesJson != null) {
+      for (final filaJson in condicionesJson) {
+        documento.condiciones.add(leerNodo(filaJson, 0));
+      }
+      if (conectoresJson != null) {
+        if (conectoresJson.length != documento.condiciones.length - 1) {
+          throw const FormatException(
+            'Los conectores guardados no corresponden a las filas.',
+          );
+        }
+        for (final conector in conectoresJson) {
+          if (conector == 'y') {
+            documento.conectores.add(VtpOperador.y);
+          } else if (conector == 'o') {
+            documento.conectores.add(VtpOperador.o);
+          } else {
+            throw const FormatException(
+              'Un conector guardado no es válido (solo y/o).',
+            );
+          }
+        }
+      }
+      if (documento.condiciones.length > 1 &&
+          documento.conectores.length != documento.condiciones.length - 1) {
+        throw const FormatException(
+          'Los conectores guardados no corresponden a las filas.',
+        );
+      }
+    } else {
+      // Formato anterior: la condición única en la clave `condicion`.
+      final condicionJson = json['condicion'];
+      final condicion = condicionJson == null
+          ? null
+          : leerNodo(condicionJson, 0);
+      if (condicion != null) {
+        documento.condiciones.add(condicion);
+      }
+    }
 
     for (final accionJson in accionesJson) {
       if (accionJson is! Map) {
@@ -956,6 +1389,27 @@ VtpNodoFormula? vtpBuscarNodo(VtpNodoFormula? raiz, String idBuscado) {
   return null;
 }
 
+/// Texto infijo legible de un árbol: `(A1.1 + 5) = x`.
+/// Los huecos vacíos se muestran como `□`.
+String vtpTextoFormula(VtpNodoFormula? raiz) {
+  if (raiz == null) return '□';
+  return switch (raiz) {
+    VtpNodoNumero(:final valor) => valor.toString(),
+    VtpNodoReferencia(:final referencia) => referencia,
+    VtpNodoVariable(:final nombre) => nombre,
+    VtpNodoCampo(:final campo) => campo.etiqueta,
+    VtpNodoIndice() => 'índice',
+    VtpNodoNegacion(:final expresion) => 'no ${vtpTextoFormula(expresion)}',
+    VtpNodoFuncion(:final funcion, :final argumento) =>
+      '${funcion.etiqueta}(${vtpTextoFormula(argumento)})',
+    VtpNodoOperador(:final operador, :final izquierda, :final derecha) =>
+      '(${vtpTextoFormula(izquierda)} ${operador.simbolo} '
+      '${vtpTextoFormula(derecha)})',
+    VtpNodoSi() => 'si(…)',
+    VtpNodoRepetir(:final veces) => 'repetir($veces)',
+  };
+}
+
 int vtpContarNodos(VtpNodoFormula? raiz) {
   if (raiz == null) return 0;
   var total = 1;
@@ -1004,6 +1458,11 @@ extension VtpNodoJson on VtpNodoFormula {
         'tipo': 'referencia',
         'id': id,
         'referencia': referencia,
+      },
+      VtpNodoVariable(:final nombre) => <String, dynamic>{
+        'tipo': 'variable',
+        'id': id,
+        'nombre': nombre,
       },
       VtpNodoCampo(:final campo) => <String, dynamic>{
         'tipo': 'campo',
@@ -1067,6 +1526,15 @@ extension VtpAccionJson on VtpAccionFormula {
   }
 }
 
+extension VtpDeclaracionJson on VtpDeclaracionFormula {
+  Map<String, dynamic> aJson() => <String, dynamic>{
+    'tipo': 'definir',
+    'id': id,
+    'nombre': nombre,
+    'expresion': expresion?.aJson(),
+  };
+}
+
 /// Reconstruye un nodo a partir de su JSON. [reservarId] se llama una vez por
 /// nodo creado para contabilizar el límite de bloques guardados.
 VtpNodoFormula _nodoDesdeJson(
@@ -1108,6 +1576,14 @@ VtpNodoFormula _nodoDesdeJson(
         throw const FormatException('Una referencia guardada no es válida.');
       }
       return VtpNodoReferencia(id, referencia);
+    case 'variable':
+      final nombre = json['nombre'];
+      if (nombre is! String || nombre.trim().isEmpty || nombre.length > 30) {
+        throw const FormatException(
+          'El nombre de una variable guardada no es válido.',
+        );
+      }
+      return VtpNodoVariable(id, nombre);
     case 'campo':
       final campo = _campoDesdeNombre(json['campo']);
       return VtpNodoCampo(id, campo);
@@ -1351,6 +1827,7 @@ class _LectorLegado {
     return switch (texto.trim().toLowerCase()) {
       'decena' => VtpFuncion.decena,
       'terminal' => VtpFuncion.terminal,
+      'inverso' => VtpFuncion.inverso,
       'esdigito' || 'es dígito' => VtpFuncion.esDigito,
       'espareja' || 'es pareja' => VtpFuncion.esPareja,
       'espar' || 'es par' => VtpFuncion.esPar,
