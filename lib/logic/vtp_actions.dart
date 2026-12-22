@@ -21,6 +21,14 @@ class VtpAccionCalcular extends VtpAccionResultado {
   final VtpExpresion expresion;
 }
 
+/// Declaración de variable: se evalúa antes de la condición y su valor queda
+/// disponible para la condición y las acciones de esa misma aparición.
+class VtpDeclaracion extends VtpAccionResultado {
+  const VtpDeclaracion(this.nombre, this.expresion);
+  final String nombre;
+  final VtpExpresion expresion;
+}
+
 enum VtpEstadoAparicion { aceptada, rechazada, error }
 
 class VtpMarca {
@@ -44,16 +52,21 @@ class VtpResultadoRegla {
     required this.estado,
     List<VtpMarca> marcas = const [],
     List<VtpCalculo> calculos = const [],
+    List<VtpCalculo> variables = const [],
     this.estadoSorteo,
     this.turnoSorteo,
     this.error,
   })  : marcas = List.unmodifiable(marcas),
-        calculos = List.unmodifiable(calculos);
+        calculos = List.unmodifiable(calculos),
+        variables = List.unmodifiable(variables);
 
   final int indice;
   final VtpEstadoAparicion estado;
   final List<VtpMarca> marcas;
   final List<VtpCalculo> calculos;
+
+  /// Valores que dejaron las declaraciones en esta aparición.
+  final List<VtpCalculo> variables;
   final String? estadoSorteo;
   final String? turnoSorteo;
   final String? error;
@@ -74,16 +87,30 @@ class VtpLoteRegla {
       resultados.where((r) => r.estado == VtpEstadoAparicion.error).length;
 }
 
-/// Regla VTP: si la condición es verdadera ejecuta las acciones declaradas;
-/// si es falsa rechaza la aparición. Los errores quedan aislados.
+/// Regla VTP: primero corre las declaraciones (de arriba abajo), luego la
+/// condición —que ya puede leer las variables— y si es verdadera ejecuta las
+/// acciones; si es falsa rechaza la aparición. Los errores quedan aislados.
 ///
-/// Las salidas son transaccionales por aparición: si una acción falla, no se
-/// publican marcas ni cálculos parciales de esa misma aparición.
+/// Las salidas son transaccionales por aparición: si una declaración, la
+/// condición o una acción falla, no se publican marcas, cálculos ni variables
+/// parciales de esa misma aparición.
 class VtpReglaResultado {
   VtpReglaResultado({
     required this.condicion,
+    List<VtpDeclaracion> declaraciones = const [],
     Iterable<VtpAccionResultado> acciones = const [],
-  }) : acciones = List.unmodifiable(acciones) {
+  })  : declaraciones = List.unmodifiable(declaraciones),
+        acciones = List.unmodifiable(acciones) {
+    final nombres = <String>{};
+    for (final declaracion in this.declaraciones) {
+      final nombre = declaracion.nombre.trim();
+      if (nombre.isEmpty) {
+        throw const VtpError('Una declaración necesita un nombre de variable.');
+      }
+      if (!nombres.add(nombre)) {
+        throw VtpError('La variable «$nombre» se declara dos veces.');
+      }
+    }
     final claves = <String>{};
     for (final accion in this.acciones) {
       if (accion is VtpAccionCalcular) {
@@ -99,6 +126,7 @@ class VtpReglaResultado {
   }
 
   final VtpExpresion condicion;
+  final List<VtpDeclaracion> declaraciones;
   final List<VtpAccionResultado> acciones;
 
   VtpLoteRegla evaluar(
@@ -111,7 +139,20 @@ class VtpReglaResultado {
     for (final contexto in apariciones) {
       indice++;
       try {
-        final valorCondicion = interprete.evaluar(condicion, contexto);
+        // Declaraciones: de arriba abajo, cada una puede leer las anteriores.
+        var contextoDeclarado = contexto;
+        final variables = <VtpCalculo>[];
+        if (this.declaraciones.isNotEmpty) {
+          final valores = <String, VtpValor>{};
+          for (final declaracion in this.declaraciones) {
+            final valor = interprete.evaluar(declaracion.expresion, contextoDeclarado);
+            valores[declaracion.nombre] = valor;
+            variables.add(VtpCalculo(clave: declaracion.nombre, valor: valor));
+            contextoDeclarado = contexto.conVariables(valores);
+          }
+        }
+
+        final valorCondicion = interprete.evaluar(condicion, contextoDeclarado);
         if (valorCondicion.tipo != VtpTipoDato.logico) {
           throw const VtpError(
             'La condición de la regla debe producir verdadero o falso.',
@@ -139,7 +180,7 @@ class VtpReglaResultado {
           } else if (accion is VtpAccionCalcular) {
             calculos.add(VtpCalculo(
               clave: accion.clave,
-              valor: interprete.evaluar(accion.expresion, contexto),
+              valor: interprete.evaluar(accion.expresion, contextoDeclarado),
             ));
           } else {
             throw const VtpError('Acción VTP no reconocida.');
@@ -153,6 +194,7 @@ class VtpReglaResultado {
           turnoSorteo: contexto.turno?.valor as String?,
           marcas: marcas,
           calculos: calculos,
+          variables: variables,
         ));
       } on VtpError catch (error) {
         resultados.add(VtpResultadoRegla._(

@@ -19,6 +19,12 @@ class VtpBloqueReferencia extends VtpBloqueVisual {
   final String referencia;
 }
 
+/// Lectura de una variable declarada en la sección Declaraciones.
+class VtpBloqueVariable extends VtpBloqueVisual {
+  const VtpBloqueVariable(super.id, this.nombre);
+  final String nombre;
+}
+
 class VtpBloqueCampo extends VtpBloqueVisual {
   const VtpBloqueCampo(super.id, this.campo);
   final VtpCampoContexto campo;
@@ -85,6 +91,16 @@ class VtpBloqueAccionCalcular extends VtpBloqueAccion {
   final VtpBloqueVisual expresion;
 }
 
+/// Declaración visual: define una variable que la condición puede leer.
+/// Corre antes que la condición, de arriba abajo, en cada aparición.
+class VtpBloqueDeclaracion {
+  const VtpBloqueDeclaracion(this.id, this.nombre, this.expresion);
+
+  final String id;
+  final String nombre;
+  final VtpBloqueVisual expresion;
+}
+
 /// Convierte el árbol que dibuja el editor en el AST ejecutable de VTP.
 /// Valida identidades, profundidad y parámetros estructurales antes de crear
 /// la regla. El intérprete sigue siendo el único que evalúa los resultados.
@@ -95,10 +111,29 @@ class VtpCompiladorVisual {
 
   VtpReglaResultado compilarRegla({
     required VtpBloqueVisual condicion,
+    Iterable<VtpBloqueDeclaracion> declaraciones = const [],
     Iterable<VtpBloqueAccion> acciones = const [],
   }) {
     final ids = <String>{};
     final condicionAst = _compilar(condicion, ids, 0);
+
+    final declaracionesAst = <VtpDeclaracion>[];
+    final nombres = <String>{};
+    for (final declaracion in declaraciones) {
+      _registrarId(declaracion.id, ids);
+      final nombre = declaracion.nombre.trim();
+      if (nombre.isEmpty) {
+        throw const VtpError('Una declaración necesita un nombre de variable.');
+      }
+      if (nombre.length > 30) {
+        throw const VtpError('El nombre «$nombre» supera los 30 caracteres.');
+      }
+      if (!nombres.add(nombre)) {
+        throw VtpError('La variable «$nombre» se declara dos veces.');
+      }
+      declaracionesAst.add(VtpDeclaracion(nombre, _compilar(declaracion.expresion, ids, 0)));
+    }
+
     final accionesAst = <VtpAccionResultado>[];
 
     for (final accion in acciones) {
@@ -118,7 +153,11 @@ class VtpCompiladorVisual {
       }
     }
 
-    return VtpReglaResultado(condicion: condicionAst, acciones: accionesAst);
+    return VtpReglaResultado(
+      condicion: condicionAst,
+      declaraciones: declaracionesAst,
+      acciones: accionesAst,
+    );
   }
 
   VtpExpresion _compilar(
@@ -139,6 +178,13 @@ class VtpCompiladorVisual {
         throw const VtpError('La referencia de casilla no puede estar vacía.');
       }
       return VtpReferencia(bloque.referencia);
+    }
+    if (bloque is VtpBloqueVariable) {
+      final nombre = bloque.nombre.trim();
+      if (nombre.isEmpty) {
+        throw const VtpError('El nombre de la variable está vacío.');
+      }
+      return VtpReferenciaVariable(nombre);
     }
     if (bloque is VtpBloqueCampo) return VtpReferenciaCampo(bloque.campo);
     if (bloque is VtpBloqueIndice) return const VtpIndiceRepeticion();
