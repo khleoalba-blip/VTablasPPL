@@ -20,13 +20,14 @@ import 'widgets/vtp_blocks_ui.dart';
 ///
 /// * una **rejilla de referencia** arriba, compacta y plegable, donde se dibuja
 ///   el patrón y de la que se arrastran las casillas como bloques;
-/// * la **mesa de trabajo** en el centro, con el enchufe grande del filtro,
-///   la pila de acciones y una bandeja para bloques sueltos;
+/// * la **mesa de trabajo** en el centro, con la pila de declaraciones, las
+///   filas de condiciones, la pila de acciones y una bandeja para bloques
+///   sueltos;
 /// * la **paleta de categorías** al costado derecho, siempre visible, con
 ///   bloques listos para arrastrar;
 /// * un **buscador propio**: la fórmula se ejecuta sobre el histórico con
-///   filtros de lotería, turno y día, y abre una ventana con los resultados
-///   por rejilla.
+///   filtros de lotería, turno, día y aspecto, y abre una ventana con los
+///   resultados por rejilla.
 ///
 /// La fórmula es el árbol que se ve: no hay texto libre ni precedencia
 /// escondida. Compilar recorre el árbol y entrega bloques del motor VTP.
@@ -78,6 +79,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   final Set<String> _turnosBusqueda = <String>{};
   bool _semana = false;
   bool _diaMes = false;
+  bool _mantenerAspecto = false;
 
   late final VtpRepositorioFormulas _repositorio =
       widget.repositorio ?? VtpRepositorioFormulas();
@@ -92,7 +94,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
 
   bool _hayCupo() {
     if (_documento.cantidadNodos >= kVtpNodosMaximo ||
-        _documento.acciones.length >= 100) {
+        _documento.acciones.length >= 100 ||
+        _documento.declaraciones.length >= 100) {
       _aviso('Se alcanzó el máximo de bloques de la fórmula.');
       return false;
     }
@@ -134,8 +137,15 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   }
 
   /// El bloque que vivía en el enchufe se aparta a la bandeja.
+  ///
+  /// Las filas de condiciones no: su árbol viejo lo aparta la escritura de
+  /// la propia fila, sin sacar la fila de la pila.
   void _desplazarABandeja(VtpNodoFormula? ocupante) {
     if (ocupante == null) return;
+    final esFila = _documento.condiciones.any(
+      (fila) => fila.id == ocupante.id,
+    );
+    if (esFila) return;
     final extraido = _documento.extraerPorId(ocupante.id);
     if (extraido != null) {
       _documento.borradores.add(extraido);
@@ -212,6 +222,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         _documento.extraerPorId(nodo.id);
       case VtpArrastreAccion(:final accion):
         _documento.extraerAccion(accion.id);
+      case VtpArrastreDeclaracion(:final declaracion):
+        _documento.extraerDeclaracion(declaracion.id);
       default:
         return;
     }
@@ -250,8 +262,25 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                     ),
                 ]),
               ],
+              if (_documento.declaraciones.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                _seccionHoja('Variables declaradas', kCategoriaVariables.color, [
+                  for (final declaracion in _documento.declaraciones)
+                    _fichaHoja(
+                      declaracion.nombre,
+                      kCategoriaVariables.color,
+                      VtpNodoVariable(_documento.crearId(), declaracion.nombre),
+                    ),
+                ]),
+              ],
               for (final categoria in kCategoriasVtp.where(
-                (c) => c.id != 'casillas' && c.id != 'acciones',
+                (c) => const <String>{
+                      'casillas',
+                      'acciones',
+                      'declaraciones',
+                      'variables',
+                    }.contains(c.id) ==
+                    false,
               ))
                 _seccionHoja(categoria.nombre, categoria.color, [
                   for (final plantilla in vtpPlantillasDe(
@@ -410,6 +439,19 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           return;
         }
         nodo.veces = veces;
+      case VtpNodoVariable():
+        final texto = await _pedirTexto(
+          titulo: 'Editar variable',
+          etiqueta: 'Nombre (debe estar en Declaraciones)',
+          inicial: nodo.nombre,
+        );
+        if (texto == null) return;
+        final nombre = texto.trim();
+        if (nombre.isEmpty || nombre.length > 30) {
+          _aviso('El nombre debe tener entre 1 y 30 caracteres.');
+          return;
+        }
+        nodo.nombre = nombre;
       case VtpNodoSi() || VtpNodoIndice() || VtpNodoNegacion():
         return;
     }
@@ -431,6 +473,31 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         accion.clave = texto.trim();
     }
     setState(() {});
+  }
+
+  /// Renombra la variable de una declaración; comprueba que no exista otra
+  /// con el mismo nombre.
+  Future<void> _editarDeclaracion(VtpDeclaracionFormula declaracion) async {
+    final texto = await _pedirTexto(
+      titulo: 'Nombre de la variable',
+      etiqueta: 'Nombre (se lee en condiciones y acciones)',
+      inicial: declaracion.nombre,
+      campo: const ValueKey('nombre-variable-input'),
+    );
+    if (texto == null) return;
+    final nombre = texto.trim();
+    if (nombre.isEmpty || nombre.length > 30) {
+      _aviso('El nombre debe tener entre 1 y 30 caracteres.');
+      return;
+    }
+    final repetida = _documento.declaraciones.any(
+      (d) => d.id != declaracion.id && d.nombre.trim() == nombre,
+    );
+    if (repetida) {
+      _aviso('Ya hay una variable llamada «$nombre».');
+      return;
+    }
+    setState(() => declaracion.nombre = nombre);
   }
 
   Future<String?> _elegirSufijoReferencia(String referencia) {
@@ -762,7 +829,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _tarjetaFiltro(),
+              _tarjetaDeclaraciones(),
+              const SizedBox(height: 10),
+              _tarjetaCondiciones(),
               const SizedBox(height: 10),
               _tarjetaAcciones(),
               const SizedBox(height: 10),
@@ -833,30 +902,306 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     );
   }
 
-  Widget _tarjetaFiltro() {
+  Widget _tarjetaCondiciones() {
+    final condiciones = _documento.condiciones;
     return _tarjeta(
       kCategoriaCasillas.color,
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _encabezadoTarjeta(
-            'Filtro de búsqueda',
+            'Condiciones',
             Icons.filter_alt_outlined,
-            'La condición que decide si cada aparición de la vista por '
-                'turnos pasa o queda rechazada.',
+            'La o las condiciones que deciden si cada aparición de la vista '
+                'por turnos pasa o queda rechazada. Varias filas se unen con '
+                'y / o.',
           ),
           const SizedBox(height: 10),
-          EnchufeVtp(
-            key: const ValueKey('enchufe-filtro'),
-            contenido: _documento.condicion,
-            escribir: (nuevo) => _documento.condicion = nuevo,
-            editor: _editor,
-            pista: 'comparación o lógica',
-            amplio: true,
-          ),
+          if (condiciones.isEmpty)
+            EnchufeVtp(
+              key: const ValueKey('enchufe-filtro'),
+              contenido: null,
+              escribir: _agregarFila,
+              editor: _editor,
+              pista: 'comparación o lógica',
+              amplio: true,
+            )
+          else ...<Widget>[
+            for (var i = 0; i < condiciones.length; i++) ...<Widget>[
+              if (i > 0) ...<Widget>[
+                const SizedBox(height: 6),
+                _chipConector(i - 1),
+                const SizedBox(height: 6),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: EnchufeVtp(
+                  key: ValueKey(i == 0 ? 'enchupe-filtro' : 'enchufe-condicion-$i'),
+                  contenido: condiciones[i],
+                  escribir: (nuevo) => _escribirFila(i, nuevo),
+                  editor: _editor,
+                  pista: 'comparación o lógica',
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            _enchufeAgregarCondicion(),
+          ],
         ],
       ),
     );
+  }
+
+  /// El enchufe de agregar otra condición al final de la pila.
+  Widget _enchufeAgregarCondicion() {
+    return EnchufeVtp(
+      key: const ValueKey('enchufe-agregar-condicion'),
+      contenido: null,
+      escribir: _agregarFila,
+      editor: _editor,
+      pista: '+ otra condición',
+    );
+  }
+
+  /// Escribe en la fila `i`: el árbol anterior se aparta a la bandeja y la
+  /// fila queda en su sitio con el nuevo.
+  void _escribirFila(int i, VtpNodoFormula? nuevo) {
+    if (nuevo == null) {
+      _quitarFila(i);
+      return;
+    }
+    if (i < _documento.condiciones.length) {
+      final anterior = _documento.condiciones[i];
+      if (anterior.id == nuevo.id) return;
+      // El árbol viejo se aparta sin sacar la fila de la pila.
+      _documento.borradores.add(anterior);
+      _documento.condiciones[i] = nuevo;
+    } else {
+      _documento.condiciones.add(nuevo);
+    }
+  }
+
+  void _agregarFila(VtpNodoFormula? nuevo) {
+    if (nuevo == null) return;
+    _documento.condiciones.add(nuevo);
+    if (_documento.condiciones.length > 1 &&
+        _documento.conectores.length < _documento.condiciones.length - 1) {
+      _documento.conectores.add(VtpOperador.y);
+    }
+  }
+
+  void _quitarFila(int i) {
+    _documento.condiciones.removeAt(i);
+    if (_documento.conectores.isNotEmpty) {
+      _documento.conectores.removeAt(i > 0 ? i - 1 : 0);
+    }
+  }
+
+  /// El conector entre dos filas: y / o, se alterna al tocarlo.
+  Widget _chipConector(int indice) {
+    final conector = _documento.conectores[indice];
+    final esY = conector == VtpOperador.y;
+    return Align(
+      alignment: Alignment.center,
+      child: InkWell(
+        key: ValueKey('conector-$indice'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() {
+          _documento.conectores[indice] =
+              esY ? VtpOperador.o : VtpOperador.y;
+        }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: esY
+                ? const Color(0xFFEDE7F6)
+                : const Color(0xFFFFF3E0),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: esY ? const Color(0xFF7C4DFF) : const Color(0xFFEF6C00),
+            ),
+          ),
+          child: Text(
+            conector.simbolo == 'y' ? 'y (todas)' : 'o (alguna)',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: esY
+                  ? const Color(0xFF5E35B1)
+                  : const Color(0xFFE65100),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// La pila de declaraciones: variables que corren antes de las
+  /// condiciones, de arriba abajo.
+  Widget _tarjetaDeclaraciones() {
+    final declaraciones = _documento.declaraciones;
+    return _tarjeta(
+      kCategoriaDeclaraciones.color,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _encabezadoTarjeta(
+            'Declaraciones',
+            Icons.numbers_outlined,
+            'Variables que se calculan primero, en cada aparición, y que '
+                'las condiciones y acciones pueden leer por su nombre.',
+          ),
+          const SizedBox(height: 8),
+          if (declaraciones.isEmpty)
+            _huecoDeclaracionesVacio()
+          else
+            DragTarget<VtpArrastre>(
+              key: const ValueKey('pila-declaraciones'),
+              onWillAcceptWithDetails: (detalles) =>
+                  _aceptaEnDeclaraciones(detalles.data),
+              onAcceptWithDetails: (detalles) => _insertarEnDeclaraciones(
+                declaraciones.length,
+                detalles.data,
+              ),
+              builder: (context, candidatos, _) {
+                final resaltado =
+                    candidatos.isNotEmpty &&
+                    _aceptaEnDeclaraciones(candidatos.first);
+                return Container(
+                  decoration: resaltado
+                      ? BoxDecoration(
+                          color: kCategoriaDeclaraciones.color.withValues(
+                            alpha: 0.08,
+                          ),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: kCategoriaDeclaraciones.color,
+                            width: 1.2,
+                          ),
+                        )
+                      : null,
+                  child: Column(
+                    children: <Widget>[
+                      for (var i = 0; i <= declaraciones.length; i++) ...<Widget>[
+                        _huecoInsertarDeclaracion(i),
+                        if (i < declaraciones.length)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: BloqueDeclaracionEditor(
+                              declaracion: declaraciones[i],
+                              editor: _editor,
+                              alPulsar: () =>
+                                  _editarDeclaracion(declaraciones[i]),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _huecoDeclaracionesVacio() {
+    return DragTarget<VtpArrastre>(
+      key: const ValueKey('zona-declaraciones'),
+      onWillAcceptWithDetails: (detalles) =>
+          _aceptaEnDeclaraciones(detalles.data),
+      onAcceptWithDetails: (detalles) => _insertarEnDeclaraciones(
+        _documento.declaraciones.length,
+        detalles.data,
+      ),
+      builder: (context, candidatos, _) {
+        final resaltado = candidatos.isNotEmpty;
+        return Container(
+          height: 62,
+          width: double.infinity,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: resaltado
+                ? kCategoriaDeclaraciones.color.withValues(alpha: 0.08)
+                : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: resaltado
+                  ? kCategoriaDeclaraciones.color
+                  : _borde,
+              width: resaltado ? 1.3 : 1,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'Arrastra Definir variable de la paleta\n'
+              'para crear variables y operaciones',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: resaltado
+                    ? kCategoriaDeclaraciones.color
+                    : _suave,
+                height: 1.3,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _huecoInsertarDeclaracion(int indice) {
+    return DragTarget<VtpArrastre>(
+      key: ValueKey('hueco-declaraciones-$indice'),
+      onWillAcceptWithDetails: (detalles) =>
+          _aceptaEnDeclaraciones(detalles.data),
+      onAcceptWithDetails: (detalles) =>
+          _insertarEnDeclaraciones(indice, detalles.data),
+      builder: (context, candidatos, _) {
+        final resaltado = candidatos.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: resaltado ? 10 : 4,
+          margin: const EdgeInsets.symmetric(vertical: 1),
+          decoration: BoxDecoration(
+            color: resaltado
+                ? kCategoriaDeclaraciones.color.withValues(alpha: 0.45)
+                : null,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        );
+      },
+    );
+  }
+
+  static bool _aceptaEnDeclaraciones(VtpArrastre? datos) {
+    if (datos == null) return false;
+    if (datos is VtpArrastreDeclaracion) return true;
+    return datos is VtpArrastrePlantilla &&
+        datos.plantilla is VtpPlantillaDeclaracion;
+  }
+
+  void _insertarEnDeclaraciones(int indice, VtpArrastre datos) {
+    switch (datos) {
+      case VtpArrastreDeclaracion(:final declaracion):
+        _documento.extraerDeclaracion(declaracion.id);
+        _documento.declaraciones.insert(
+          indice.clamp(0, _documento.declaraciones.length),
+          declaracion,
+        );
+      case VtpArrastrePlantilla(:final plantilla):
+        if (plantilla is! VtpPlantillaDeclaracion) return;
+        if (!_hayCupo()) return;
+        _documento.declaraciones.insert(
+          indice.clamp(0, _documento.declaraciones.length),
+          plantilla.crear(_documento.crearId()),
+        );
+      default:
+        return;
+    }
+    setState(() {});
   }
 
   Widget _tarjetaAcciones() {
@@ -1140,6 +1485,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                       children: <Widget>[
                         if (_categoriaActiva == 'casillas')
                           _contenidoCategoriaCasillas()
+                        else if (_categoriaActiva == 'variables')
+                          _contenidoCategoriaVariables()
                         else
                           for (final plantilla in vtpPlantillasDe(
                             _categoriaActiva,
@@ -1222,6 +1569,31 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     );
   }
 
+  Widget _contenidoCategoriaVariables() {
+    if (_documento.declaraciones.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Text(
+          'Define variables en la pila de Declaraciones\n'
+          'y aparecerán acá para arrastrarlas.',
+          style: TextStyle(fontSize: 9.5, color: _suave, height: 1.3),
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        for (final declaracion in _documento.declaraciones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _chipVariableArrastrable(declaracion.nombre),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _vistaPlantilla(VtpPlantilla plantilla) {
     final Widget vista;
     switch (plantilla) {
@@ -1249,6 +1621,29 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             ),
             BloqueAccionEditor(
               accion: plantilla.crear('v0'),
+              editor: VtpAccionesEditor.vacia,
+              alPulsar: () {},
+              estatico: true,
+            ),
+          ],
+        );
+      case VtpPlantillaDeclaracion():
+        vista = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              plantilla.etiqueta,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: _suave,
+              ),
+            ),
+            BloqueDeclaracionEditor(
+              declaracion: plantilla.crear('v0'),
               editor: VtpAccionesEditor.vacia,
               alPulsar: () {},
               estatico: true,
@@ -1512,7 +1907,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       _aviso('El buscador necesita la base de datos de la app.');
       return;
     }
-    if (_documento.condicion == null) {
+    if (_documento.condiciones.isEmpty) {
       _aviso('Primero arma la condición del filtro.');
       return;
     }
@@ -1521,6 +1916,16 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     var turnos = <String>{..._turnosBusqueda};
     var semana = _semana;
     var diaMes = _diaMes;
+    var mantenerAspecto = _mantenerAspecto;
+
+    // Solo se ofrecen los turnos que existen en las loterías elegidas:
+    // Florida y New York no tienen Noche.
+    final loterias = estados.isEmpty ? <String>[state.estado] : estados.toList();
+    final turnosDisponibles = <String>[
+      for (final loteria in loterias)
+        ...? kTurnosPorState[loteria] ?? const <String>['M'],
+    ].toSet().toList()
+      ..sort((a, b) => a.compareTo(b));
 
     final lanzar = await showModalBottomSheet<bool>(
       context: context,
@@ -1546,10 +1951,32 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'La fórmula se evalúa sobre cada sorteo del histórico '
-                      'que pase estos filtros, mirando su rejilla de turnos.',
-                      style: TextStyle(
+                    if (_documento.resumenDeclaraciones.isNotEmpty) ...<Widget>[
+                      Text(
+                        'Declaraciones: ${_documento.resumenDeclaraciones}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Text(
+                      'Condición: ${_documento.resumen}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'El patrón que se busca es el que forman las casillas que '
+                          'usa la fórmula; cada sorteo del histórico que pase '
+                          'estos filtros recibe su rejilla y se evalúa la '
+                          'condición.',
+                      style: const TextStyle(
                         fontSize: 11.5,
                         height: 1.35,
                         color: Color(0xFF64748B),
@@ -1584,7 +2011,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                               spacing: 6,
                               runSpacing: 6,
                               children: <Widget>[
-                                for (final turno in const <String>['M', 'E', 'N'])
+                                for (final turno in turnosDisponibles)
                                   _chipFiltro(
                                     nombreTurno(turno),
                                     turnos.contains(turno),
@@ -1595,6 +2022,18 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                                     ),
                                   ),
                               ],
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Cada lotería se busca en sus propios turnos: '
+                                'Florida y New York no tienen Noche.',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  height: 1.3,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
                             ),
                             _tituloFiltro('Día del ancla'),
                             _opcionFiltro(
@@ -1610,6 +2049,16 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                                   'sorteo activo de la tabla.',
                               diaMes,
                               (v) => refrescar(() => diaMes = v),
+                            ),
+                            _tituloFiltro('Forma del patrón'),
+                            _opcionFiltro(
+                              'Mantener aspecto',
+                              'Solo cuentan las apariciones donde ninguna '
+                                  'casilla del patrón cruza el borde de la '
+                                  'semana y la figura se ve tal como se '
+                                  'dibujó.',
+                              mantenerAspecto,
+                              (v) => refrescar(() => mantenerAspecto = v),
                             ),
                           ],
                         ),
@@ -1668,6 +2117,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       ..addAll(turnos);
     _semana = semana;
     _diaMes = diaMes;
+    _mantenerAspecto = mantenerAspecto;
 
     try {
       final compilada = _documento.compilar();
@@ -1682,13 +2132,14 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         turnos: turnos,
         semana: semana,
         diaMes: diaMes,
+        mantenerAspecto: mantenerAspecto,
       );
       final busqueda = VtpBuscadorFormula().buscar(
         formula: compilada,
         indices: indices,
         datos: state.datos,
         referencia: activo,
-        patron: _documento.seleccionRejilla,
+        patron: _documento.celdasUsadas(),
         filtros: filtros,
       );
       if (!mounted) return;
@@ -1698,6 +2149,13 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             busqueda: busqueda,
             nombre: _nombreFormula,
             filtros: filtros,
+            resumen: _documento.resumen,
+            resumenDeclaraciones: _documento.resumenDeclaraciones,
+            patronDibujo: _documento.celdasUsadas(),
+            filasDibujo: _documento.filasRejilla,
+            indices: indices,
+            referencia: activo,
+            colorDe: state.colorDe,
           ),
         ),
       );
@@ -1825,8 +2283,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   }
 }
 
-/// Ficha de casilla seleccionada: se arrastra igual que la casilla de la
-/// rejilla, para tener a mano el patrón ya dibujado.
+/// Diálogo de texto para editar parámetros de bloques.
 class _DialogoTexto extends StatefulWidget {
   const _DialogoTexto({
     required this.titulo,
@@ -1935,6 +2392,71 @@ class _ChipCasillaArrastrable extends StatelessWidget {
           ),
           child: Text(
             casilla,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+      child: cuerpo,
+    );
+  }
+}
+
+/// Ficha de variable declarada: se arrastra a cualquier hueco de expresión.
+class _ChipVariableArrastrable extends StatelessWidget {
+  const _ChipVariableArrastrable({super.key, required this.nombre});
+
+  final String nombre;
+
+  static const Color _cafe = Color(0xFF795548);
+
+  @override
+  Widget build(BuildContext context) {
+    final cuerpo = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: _cafe.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _cafe.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.tag, size: 12, color: _cafe),
+          const SizedBox(width: 4),
+          Text(
+            nombre,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF5D4037),
+            ),
+          ),
+        ],
+      ),
+    );
+    return LongPressDraggable<VtpArrastre>(
+      data: VtpArrastrePlantilla(
+        VtpPlantillaNodo(
+          nombre,
+          'variables',
+          (id) => VtpNodoVariable(id, nombre),
+        ),
+      ),
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: _cafe,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: const Color(0xFF5D4037)),
+          ),
+          child: Text(
+            nombre,
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
