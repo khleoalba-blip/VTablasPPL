@@ -20,14 +20,13 @@ import 'widgets/vtp_blocks_ui.dart';
 ///
 /// * una **rejilla de referencia** arriba, compacta y plegable, donde se dibuja
 ///   el patrón y de la que se arrastran las casillas como bloques;
-/// * la **mesa de trabajo** en el centro, con la pila de declaraciones, las
-///   filas de condiciones, la pila de acciones y una bandeja para bloques
-///   sueltos;
+/// * la **mesa de trabajo** en el centro, con el enchufe grande del filtro,
+///   la pila de acciones y una bandeja para bloques sueltos;
 /// * la **paleta de categorías** al costado derecho, siempre visible, con
 ///   bloques listos para arrastrar;
 /// * un **buscador propio**: la fórmula se ejecuta sobre el histórico con
-///   filtros de lotería, turno, día y aspecto, y abre una ventana con los
-///   resultados por rejilla.
+///   filtros de lotería, turno y día, y abre una ventana con los resultados
+///   por rejilla.
 ///
 /// La fórmula es el árbol que se ve: no hay texto libre ni precedencia
 /// escondida. Compilar recorre el árbol y entrega bloques del motor VTP.
@@ -132,6 +131,10 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         escribir(nodo);
       case VtpArrastreAccion():
         return;
+      case VtpArrastreDeclaracion():
+        // La declaración entera solo se reordena en su pila; en un enchufe de
+        // expresión se usa la ficha de la variable, no el bloque que la define.
+        return;
     }
     setState(() {});
   }
@@ -177,6 +180,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         _marcarCasilla(casilla);
       case VtpArrastreNodo():
         return;
+      case VtpArrastreDeclaracion():
+        // Las declaraciones viven en su propia pila, no entre las acciones.
+        return;
     }
     setState(() {});
   }
@@ -211,6 +217,10 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
         if (!_hayCupo()) return;
         _documento.borradores.add(plantilla.crear(_documento.crearId()));
       case VtpArrastreAccion():
+        return;
+      case VtpArrastreDeclaracion():
+        // La bandeja de expresiones no recibe declaraciones: cada una sigue
+        // en su pila hasta que se elimina o se reordena allá mismo.
         return;
     }
     setState(() {});
@@ -936,7 +946,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: EnchufeVtp(
-                  key: ValueKey(i == 0 ? 'enchupe-filtro' : 'enchufe-condicion-$i'),
+                  key: ValueKey(i == 0 ? 'enchufe-filtro' : 'enchufe-condicion-$i'),
                   contenido: condiciones[i],
                   escribir: (nuevo) => _escribirFila(i, nuevo),
                   editor: _editor,
@@ -1587,7 +1597,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             padding: const EdgeInsets.only(bottom: 4),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: _chipVariableArrastrable(declaracion.nombre),
+              child: _ChipVariableArrastrable(nombre: declaracion.nombre),
             ),
           ),
       ],
@@ -2164,6 +2174,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     }
   }
 
+
   /// El sorteo más reciente de la lotería activa: fija el día de referencia
   /// de los filtros de semana y día del mes.
   Sorteo? _sorteoActivo(AppState state) {
@@ -2283,7 +2294,8 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   }
 }
 
-/// Diálogo de texto para editar parámetros de bloques.
+/// Ficha de casilla seleccionada: se arrastra igual que la casilla de la
+/// rejilla, para tener a mano el patrón ya dibujado.
 class _DialogoTexto extends StatefulWidget {
   const _DialogoTexto({
     required this.titulo,

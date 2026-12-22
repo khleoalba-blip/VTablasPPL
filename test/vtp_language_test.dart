@@ -135,7 +135,7 @@ void main() {
         VtpConstante(VtpValor.entero(0)),
       );
       final sumaInvalida = VtpBinaria(
-        const VtpReferencia('A2'),
+        VtpConstante(VtpValor.logico(true)),
         VtpOperador.sumar,
         const VtpReferencia('B2'),
       );
@@ -143,6 +143,13 @@ void main() {
           throwsA(isA<VtpError>()));
       expect(() => interprete.evaluar(sumaInvalida, contexto),
           throwsA(isA<VtpError>()));
+      // Los fijos de las casillas sí son numéricos: es lo que usa «c1 + c3 = c5».
+      final sumaFijos = VtpBinaria(
+        const VtpReferencia('A2'),
+        VtpOperador.sumar,
+        const VtpReferencia('B2'),
+      );
+      expect(interprete.evaluar(sumaFijos, contexto).valor, 30);
     });
   });
   group('Funciones numéricas y de calendario VTP', () {

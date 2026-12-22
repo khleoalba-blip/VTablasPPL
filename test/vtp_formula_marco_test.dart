@@ -7,6 +7,7 @@ import 'package:vtablasppl/logic/patron_tabla.dart';
 import 'package:vtablasppl/logic/vtp_actions.dart';
 import 'package:vtablasppl/logic/vtp_formula_model.dart';
 import 'package:vtablasppl/logic/vtp_formula_search.dart';
+import 'package:vtablasppl/logic/vtp_language.dart';
 import 'package:vtablasppl/models/sorteo.dart';
 
 String _f(DateTime fecha) =>
@@ -243,7 +244,9 @@ void main() {
       );
       final fechas = busqueda.apariciones.map((a) => a.fecha).toList();
       for (var i = 1; i < fechas.length; i++) {
-        expect(fechas[i].isBefore(fechas[i - 1]), isTrue);
+        // Del más nuevo al más viejo: nunca crece (el mismo día puede tener
+        // varias apariciones, una por turno).
+        expect(fechas[i].isAfter(fechas[i - 1]), isFalse);
       }
     });
   });

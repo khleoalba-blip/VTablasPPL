@@ -63,10 +63,14 @@ class VtpValor {
   factory VtpValor.fecha(DateTime valor) => VtpValor._(
         VtpTipoDato.fecha, DateTime(valor.year, valor.month, valor.day));
 
+  /// Un fijo también es numérico: las fórmulas comparan y suman los fijos
+  /// de las casillas (p. ej. «c1 + c3 = c5») sin perder los ceros iniciales
+  /// al mostrarse.
   bool get esNumerico =>
       tipo == VtpTipoDato.entero ||
       tipo == VtpTipoDato.decimal ||
-      tipo == VtpTipoDato.digito;
+      tipo == VtpTipoDato.digito ||
+      tipo == VtpTipoDato.fijo;
 
   num get numero {
     if (!esNumerico) throw VtpError('Se esperaba un número y se recibió $tipo.');
@@ -74,6 +78,7 @@ class VtpValor {
       VtpTipoDato.entero => valor as int,
       VtpTipoDato.decimal => valor as double,
       VtpTipoDato.digito => int.parse(valor as String),
+      VtpTipoDato.fijo => int.parse(valor as String),
       _ => throw const VtpError('Tipo numérico no válido.'),
     };
   }

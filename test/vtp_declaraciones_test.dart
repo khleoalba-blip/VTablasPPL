@@ -104,7 +104,7 @@ void main() {
         condicion: VtpBinaria(
           const VtpReferenciaVariable('x'),
           VtpOperador.igual,
-          const VtpConstante(VtpValor.entero(3)),
+          VtpConstante(VtpValor.entero(3)),
         ),
         declaraciones: <VtpDeclaracion>[
           VtpDeclaracion(
@@ -124,7 +124,7 @@ void main() {
       );
       // La variable quedó publicada con su valor.
       expect(aceptada.variables.single.clave, 'x');
-      expect(aceptada.variables.single.valor.valor, 3);
+      expect(aceptada.variables.single.valor.numero, 3);
     });
 
     test('una declaración que falla aísla la aparición entera', () {
@@ -132,7 +132,7 @@ void main() {
         condicion: VtpBinaria(
           const VtpReferenciaVariable('x'),
           VtpOperador.igual,
-          const VtpConstante(VtpValor.entero(1)),
+          VtpConstante(VtpValor.entero(1)),
         ),
         declaraciones: <VtpDeclaracion>[
           VtpDeclaracion(
@@ -161,11 +161,16 @@ void main() {
   });
 
   group('condiciones múltiples del documento', () {
-    VtpNodoFormula comparacion(String ref, int valor) => VtpNodoOperador(
-          'id-$ref',
+    VtpNodoFormula comparacion(
+      VtpDocumentoFormula documento,
+      String ref,
+      int valor,
+    ) =>
+        VtpNodoOperador(
+          documento.crearId(),
           operador: VtpOperador.igual,
-          izquierda: VtpNodoReferencia('id-r$ref', ref),
-          derecha: VtpNodoNumero('id-n$ref', valor),
+          izquierda: VtpNodoReferencia(documento.crearId(), ref),
+          derecha: VtpNodoNumero(documento.crearId(), valor),
         );
 
     test('el análisis avisa sin condiciones y acepta varias', () {
@@ -174,14 +179,16 @@ void main() {
         documento.analizar().single.mensaje,
         contains('Falta la condición del filtro'),
       );
-      documento.condiciones..add(comparacion('A1', 3))..add(comparacion('C1', 5));
+      documento.condiciones
+        ..add(comparacion(documento, 'A1', 3))
+        ..add(comparacion(documento, 'C1', 5));
       documento.conectores.add(VtpOperador.y);
       expect(documento.analizar(), isEmpty);
     });
 
     test('la condición única se sigue leyendo como compatibilidad', () {
       final documento = VtpDocumentoFormula();
-      final nodo = comparacion('A1', 3);
+      final nodo = comparacion(documento, 'A1', 3);
       documento.condicion = nodo;
       expect(documento.condicion, same(nodo));
       expect(documento.condiciones, hasLength(1));
@@ -191,8 +198,8 @@ void main() {
 
     test('varias filas se combinan con los conectores al compilar', () {
       final documento = VtpDocumentoFormula();
-      final fila1 = comparacion('A1', 3);
-      final fila2 = comparacion('C1', 5);
+      final fila1 = comparacion(documento, 'A1', 3);
+      final fila2 = comparacion(documento, 'C1', 5);
       documento.condiciones..add(fila1)..add(fila2);
       documento.conectores.add(VtpOperador.o);
       final compilada = documento.compilar();
@@ -213,7 +220,9 @@ void main() {
           VtpNodoReferencia(documento.crearId(), 'A1.1'),
         ),
       );
-      documento.condiciones..add(comparacion('A1', 3))..add(comparacion('C1', 5));
+      documento.condiciones
+        ..add(comparacion(documento, 'A1', 3))
+        ..add(comparacion(documento, 'C1', 5));
       documento.conectores.add(VtpOperador.y);
       final json = documento.aJson();
       final leido = VtpDocumentoFormula.desdeJson(
@@ -227,7 +236,7 @@ void main() {
 
     test('el formato anterior con condición única se sigue abriendo', () {
       final documento = VtpDocumentoFormula();
-      final nodo = comparacion('A1', 3);
+      final nodo = comparacion(documento, 'A1', 3);
       documento.condicion = nodo;
       final jsonAntiguo = <String, dynamic>{
         'version': 2,
@@ -269,7 +278,7 @@ void main() {
           VtpNodoNumero(documento.crearId(), 1),
         ),
       );
-      documento.condiciones.add(comparacion('A1', 3));
+      documento.condiciones.add(comparacion(documento, 'A1', 3));
       final avisos = documento
           .analizar()
           .where((h) => !h.esError)

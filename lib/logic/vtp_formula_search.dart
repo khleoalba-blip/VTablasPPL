@@ -172,8 +172,14 @@ class VtpBuscadorFormula {
     int limite = 500,
   }) {
     final semanas = semanasRejilla;
+    // Sin loterías elegidas se buscan todas las que hay en los datos: cada
+    // una con sus propios turnos. La referencia solo fija el marco con el que
+    // se dibujó el patrón (y el día de la semana o del mes si se pide).
     final estados = filtros.estados.isEmpty
-        ? <String>[referencia.state]
+        ? <String>[
+            for (final estado in kEstados)
+              if (indices.containsKey(estado)) estado,
+          ]
         : filtros.estados.toList();
     final turnosReferencia =
         kTurnosPorState[referencia.state] ?? const <String>['M'];
@@ -413,7 +419,10 @@ class VtpBuscadorFormula {
       final turnoDestino = turnoAncla + deltaTurno;
       if (turnoDestino < 0 || turnoDestino >= turnos.length) {
         // Este turno no existe en la lotería donde se busca (Florida y New
-        // York no tienen Noche): la casilla queda sin valor.
+        // York no tienen Noche): la casilla queda apuntando a una coordenada
+        // imposible, así leerla produce el error aislado de «sin valor» en
+        // vez de leer otra casilla que no es la del dibujo.
+        referencias[casilla] = _casillaSinValor;
         continue;
       }
       final cruce = _piso(columnaAncla + deltaColumna, 7);
@@ -450,6 +459,11 @@ class VtpBuscadorFormula {
       sumarDias(domingoAncla, (bloqueMinimo - semanaAnclaDibujo) * 7),
     );
   }
+
+  /// Casilla imposible: las rejillas reales tienen a lo sumo unas decenas de
+  /// filas, así que esta coordenada nunca existe. Apuntan acá las casillas
+  /// del dibujo cuyo turno no existe en la lotería donde se busca.
+  static const String _casillaSinValor = 'G999';
 
   /// `A1` → (0, 1): columna como número y fila tal cual.
   static (int, int) _coordenada(String casilla) {
