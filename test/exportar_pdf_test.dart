@@ -1,7 +1,6 @@
 // La exportación: PNG cuando entra en una imagen y PDF cuando es muy alta.
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtablasppl/core/constants.dart';
 import 'package:vtablasppl/export/imagen_tabla.dart';
@@ -90,7 +89,7 @@ void main() {
       ],
     )!;
     final coincidencias = <CoincidenciaPatron>[
-      for (var i = 0; i < 6; i++)
+      for (var i = 0; i < 12; i++)
         CoincidenciaPatron(
           estado: 'GA',
           turno: 'M',

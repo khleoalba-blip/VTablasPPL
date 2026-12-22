@@ -58,17 +58,26 @@ List<CuadranteMedido> medirCuadrantes(
     var aciertos = 0;
     var cortes = 0;
 
+    // Inicializa una vez la ventana y la desliza: O(cortes), no
+    // O(cortes × ventana). Se conserva el desempate original a favor del
+    // cuadrante de menor número.
+    final conteo = List<int>.filled(4, 0);
+    for (var j = desde - ventana; j < desde; j++) {
+      conteo[MotorPrediccion.cuadranteDe(fijos[j]) - 1]++;
+    }
     for (var t = desde; t < fijos.length; t++) {
-      final conteo = List<int>.filled(4, 0);
-      for (var j = t - ventana; j < t; j++) {
-        conteo[MotorPrediccion.cuadranteDe(fijos[j]) - 1]++;
-      }
       var dominante = 1;
       for (var q = 2; q <= 4; q++) {
         if (conteo[q - 1] > conteo[dominante - 1]) dominante = q;
       }
       cortes++;
       if (MotorPrediccion.cuadranteDe(fijos[t]) == dominante) aciertos++;
+
+      // Para el siguiente corte sale el más antiguo y entra el actual.
+      if (t + 1 < fijos.length) {
+        conteo[MotorPrediccion.cuadranteDe(fijos[t - ventana]) - 1]--;
+        conteo[MotorPrediccion.cuadranteDe(fijos[t]) - 1]++;
+      }
     }
 
     if (cortes == 0) continue;

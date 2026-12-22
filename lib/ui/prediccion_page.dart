@@ -13,6 +13,7 @@ import 'widgets/panel_alertas.dart';
 import '../models/prediccion_guardada.dart';
 import '../state/app_state.dart';
 import 'colores_page.dart';
+import 'widgets/asesor_ia_card.dart';
 
 const Map<int, Color> _colorPorDigito = <int, Color>{
   0: Color(0xFFEAB308),
@@ -47,8 +48,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
   JugadaAsesorada _asesor = JugadaAsesorada.vacia;
   String _firmaAsesor = '';
 
-  /// La charada por número que cargó la app: de cada número, sus palabras.
-  /// La primera es la del número; el resto se muestra a mano.
+  /// Charada por número: la primera palabra representa al número.
   Map<String, List<String>>? get _charada => Charadas.porNumero;
 
   EficienciaViva _viva = EficienciaViva.vacia;
@@ -160,6 +160,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
           _resumen(resultado),
           const SizedBox(height: 10),
           _jugadaRecomendada(resultado),
+          const SizedBox(height: 10),
+          AsesorIaCard(asesor: _asesor, estado: _estado, turno: _turno),
           if (resultado.alertas.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
             _bannerAlertas(resultado),
@@ -913,7 +915,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             'los dígitos en cuatro ventanas (3 meses, año, 3 a 5 años y todo '
             'el historial), el mismo mes y la misma semana de años anteriores, '
             'y la charada del último fijo con sus sucesores medidos. Después '
-            'cuenta cuántas fuentes coinciden en cada fijo.',
+            'agrupa los aportes por familias de señales. No son fuentes estadísticamente independientes ni probabilidades de acierto.',
             style: TextStyle(fontSize: 10.5, height: 1.35),
           ),
           const SizedBox(height: 10),
@@ -926,9 +928,9 @@ class _PrediccionPageState extends State<PrediccionPage> {
               spacing: 6,
               runSpacing: 6,
               children: <Widget>[
-                _sello('${asesor.fuentes} fuentes'),
-                _sello('consenso ${asesor.consenso}/${asesor.fuentes}'),
-                _sello('confianza ${asesor.fuerza}'),
+                _sello('${asesor.fuentes} familias'),
+                _sello('consenso ${asesor.consenso}/${asesor.fuentes} familias'),
+                _sello('consenso ${asesor.fuerza}'),
                 _sello('corte ${asesor.corte} fijos'),
               ],
             ),
@@ -946,7 +948,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Fuentes: ${asesor.detalleFuentes.join(' · ')}.',
+              'Aportes: ${asesor.detalleFuentes.join(' · ')}.',
               style: const TextStyle(
                 fontSize: 9.5,
                 height: 1.4,
@@ -954,8 +956,8 @@ class _PrediccionPageState extends State<PrediccionPage> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Fijos con más coincidencias',
+            Text(
+              'Fijos incluidos en el corte (${asesor.recomendados.length})',
               style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 6),
@@ -963,7 +965,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
               spacing: 6,
               runSpacing: 6,
               children: <Widget>[
-                for (final f in asesor.top)
+                for (final f in asesor.recomendados)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1048,13 +1050,12 @@ class _PrediccionPageState extends State<PrediccionPage> {
     );
   }
 
-  /// La charada con la que el bolitero lee la jugada: qué representa el
-  /// último fijo y qué salió después de él, con la palabra de cada número.
+  /// Muestra la charada por número y las transiciones medidas en el historial.
   Widget _charadaDelUltimo(JugadaAsesorada asesor) =>
       _TarjetaCharada(asesor: asesor, palabras: Charadas.porNumero);
 
   /// La jugada concreta que deja el asesor: los fijos que entran, cuánto va
-  /// en cada uno y cuántos de ellos tienen tres fuentes o más.
+  /// en cada uno y cuántos de ellos tienen tres familias o más.
   Widget _planDelAsesor(
     JugadaAsesorada asesor, {
     required double capital,
@@ -1118,7 +1119,7 @@ class _PrediccionPageState extends State<PrediccionPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${plan.fuertes} de ${plan.cantidad} fijos con tres fuentes o '
+            '${plan.fuertes} de ${plan.cantidad} fijos con tres familias o '
             'más. Si pega uno: ${dinero(plan.premio)}. '
             '${plan.probabilidad.toStringAsFixed(1)} % de llegar a la meta '
             '(cota ${plan.cota.toStringAsFixed(1)} %).',
