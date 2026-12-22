@@ -335,7 +335,7 @@ class FormulaResultadosPage extends StatelessWidget {
       if (contexto != null) {
         valores = <String, String>{
           for (final entrada in contexto.casillas.entries)
-            entrada.key: entrada.valor.valor.toString(),
+            entrada.key: entrada.value.valor.toString(),
         };
         mapeo = contexto.referenciasRelativas;
       }

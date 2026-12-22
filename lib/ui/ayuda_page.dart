@@ -436,8 +436,8 @@ class AyudaPage extends StatelessWidget {
           SizedBox(height: 8),
           Text(
             'La ventana de resultados sale como la de patrones '
-            'encontrados: arriba el dibujo con los fijos de hoy y el conteo; '
-            'debajo, de la más nueva a la más vieja, una rejilla por '
+            'encontrados: arriba el dibujo con los fijos de hoy y el '
+            'conteo; debajo, de la más nueva a la más vieja, una rejilla por '
             'aparición con las casillas usadas en color, las marcas en '
             'ámbar y el veredicto (cumplida en verde, no cumplida en gris, '
             'error en rojo). Cada lotería se busca en sus propios turnos: '

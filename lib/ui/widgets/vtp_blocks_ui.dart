@@ -615,16 +615,16 @@ class BloqueExpr extends StatelessWidget {
   }
 
   Widget _texto(String texto, {double tamano = 11.5}) => Text(
-        texto,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: tamano,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          height: 1.1,
-        ),
-      );
+    texto,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontSize: tamano,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+      height: 1.1,
+    ),
+  );
 
   Widget _pildora(List<Widget> contenido, {Color? color}) {
     final categoria = color == null ? vtpCategoriaDeNodo(nodo) : null;
@@ -865,14 +865,14 @@ class BloqueAccionEditor extends StatelessWidget {
   }
 
   Widget _texto(String texto) => Text(
-        texto,
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          height: 1.1,
-        ),
-      );
+    texto,
+    style: const TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+      height: 1.1,
+    ),
+  );
 
   Widget _apilable(Color color, List<Widget> contenido) {
     return Container(

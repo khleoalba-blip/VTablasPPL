@@ -74,7 +74,7 @@ Future<void> _montar(WidgetTester tester) async {
 
 void main() {
   Finder enchufeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
-  Finder enchupeAgregar() =>
+  Finder enchufeAgregar() =>
       find.byKey(const ValueKey('enchufe-agregar-condicion'));
 
   testWidgets('declara una variable y la usa desde la paleta', (tester) async {
@@ -92,10 +92,17 @@ void main() {
       find.byKey(const ValueKey('zona-declaraciones')),
     );
     expect(find.byKey(const ValueKey('pila-declaraciones')), findsOneWidget);
-    expect(find.text('definir'), findsOneWidget);
+    // «definir» aparece dos veces: el bloque en la pila y la vista previa de
+    // la plantilla en la paleta (pestaña Declarar abierta).
+    expect(find.text('definir'), findsWidgets);
 
-    // Renombrar la variable: tocar su ficha de nombre.
-    await tester.tap(find.text('x'));
+    // Renombrar la variable: tocar su ficha de nombre dentro de la pila.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('pila-declaraciones')),
+        matching: find.text('x'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('nombre-variable-input')),
@@ -116,13 +123,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ficha-rapida-≥')));
     await tester.pumpAndSettle();
     final huecos =
-        find.descendant(of: enchupeFiltro(), matching: find.byType(EnchufeVtp));
+        find.descendant(of: enchufeFiltro(), matching: find.byType(EnchufeVtp));
     await tester.tap(huecos.first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ficha-rapida-suma')));
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: enchupeFiltro(), matching: find.text('suma')),
+      find.descendant(of: enchufeFiltro(), matching: find.text('suma')),
       findsOneWidget,
     );
   });
@@ -137,7 +144,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Segunda condición: el enchufe de agregar abre la hoja rápida.
-    await tester.tap(enchupeAgregar());
+    await tester.tap(enchufeAgregar());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ficha-rapida-≥')));
     await tester.pumpAndSettle();

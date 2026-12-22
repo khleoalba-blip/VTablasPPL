@@ -67,16 +67,14 @@ class _RepoFalso extends Repositorio {
 }
 
 void main() {
-  Finder enchupeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
+  Finder enchufeFiltro() => find.byKey(const ValueKey('enchufe-filtro'));
 
   Future<void> arrastrar(
     WidgetTester tester,
     Finder desde,
-    Finder hasta,
-    {
+    Finder hasta, {
     Offset ajuste = Offset.zero,
-  }
-  ) async {
+  }) async {
     final origen = tester.getCenter(desde);
     final gesto = await tester.startGesture(origen);
     await tester.pump(const Duration(milliseconds: 700));
@@ -114,13 +112,13 @@ void main() {
     await tester.pump();
 
     // Condición: A1.1 ≥ 5. Se arma con la hoja rápida sobre el enchufe.
-    await tester.tap(enchupeFiltro());
+    await tester.tap(enchufeFiltro());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ficha-rapida-≥')));
     await tester.pumpAndSettle();
 
     final huecos = find.descendant(
-      of: enchupeFiltro(),
+      of: enchufeFiltro(),
       matching: find.byType(EnchufeVtp),
     );
     // Hueco izquierdo: la casilla A1 desde la rejilla.

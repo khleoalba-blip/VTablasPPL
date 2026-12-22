@@ -126,7 +126,7 @@ class VtpCompiladorVisual {
         throw const VtpError('Una declaración necesita un nombre de variable.');
       }
       if (nombre.length > 30) {
-        throw const VtpError('El nombre «$nombre» supera los 30 caracteres.');
+        throw VtpError('El nombre «$nombre» supera los 30 caracteres.');
       }
       if (!nombres.add(nombre)) {
         throw VtpError('La variable «$nombre» se declara dos veces.');
