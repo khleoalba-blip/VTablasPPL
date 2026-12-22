@@ -1,30 +1,42 @@
 import 'package:flutter/material.dart';
 
+import '../core/constants.dart';
+import '../logic/patron_tabla.dart';
 import '../logic/vtp_blocks.dart';
 import '../logic/vtp_formula_model.dart';
 import '../logic/vtp_formula_repository.dart';
+import '../logic/vtp_formula_search.dart';
 import '../logic/vtp_language.dart';
 import '../logic/vtp_service.dart';
+import '../models/sorteo.dart';
+import '../state/app_state.dart';
+import 'formula_resultados_page.dart';
 import 'widgets/vtp_blocks_ui.dart';
 
 /// Laboratorio de fórmulas VTP: un editor por bloques para construir los
 /// filtros que aceptan o rechazan las apariciones de la vista por turnos.
 ///
-/// El diseño sigue la pauta de los editores por bloques clásicos:
+/// El diseño sigue la pauta de los editores por bloques clásicos (Sketchware):
 ///
-/// * una **rejilla de referencia** arriba, donde se dibuja el patrón y de
-///   donde se arrastran las casillas como bloques;
+/// * una **rejilla de referencia** arriba, compacta y plegable, donde se dibuja
+///   el patrón y de la que se arrastran las casillas como bloques;
 /// * la **mesa de trabajo** en el centro, con el enchufe grande del filtro,
 ///   la pila de acciones y una bandeja para bloques sueltos;
-/// * la **paleta de categorías** abajo, con bloques listos para arrastrar.
+/// * la **paleta de categorías** al costado derecho, siempre visible, con
+///   bloques listos para arrastrar;
+/// * un **buscador propio**: la fórmula se ejecuta sobre el histórico con
+///   filtros de lotería, turno y día, y abre una ventana con los resultados
+///   por rejilla.
 ///
 /// La fórmula es el árbol que se ve: no hay texto libre ni precedencia
 /// escondida. Compilar recorre el árbol y entrega bloques del motor VTP.
 class LaboratorioFormulasPage extends StatefulWidget {
-  const LaboratorioFormulasPage({super.key, this.ejecutar, this.repositorio});
+  const LaboratorioFormulasPage({super.key, this.ejecutar, this.repositorio, this.state});
 
   /// Ejecuta la fórmula compilada sobre apariciones reales, si se proporciona.
   final VtpRepositorioFormulas? repositorio;
+
+  final AppState? state;
 
   final VtpEjecucionVisual Function(
     VtpBloqueVisual condicion,
@@ -33,8 +45,7 @@ class LaboratorioFormulasPage extends StatefulWidget {
   ejecutar;
 
   @override
-  State<LaboratorioFormulasPage> createState() =>
-      _LaboratorioFormulasPageState();
+  State<LaboratorioFormulasPage> createState() => _LaboratorioFormulasPageState();
 }
 
 class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
@@ -59,7 +70,14 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   String? _estadoValidacion;
   bool? _formulaCompilada;
   bool _rejillaAbierta = true;
+  bool _paletaAbierta = true;
   String _categoriaActiva = 'logica';
+
+  /// Filtros del buscador de la fórmula.
+  final Set<String> _estadosBusqueda = <String>{};
+  final Set<String> _turnosBusqueda = <String>{};
+  bool _semana = false;
+  bool _diaMes = false;
 
   late final VtpRepositorioFormulas _repositorio =
       widget.repositorio ?? VtpRepositorioFormulas();
@@ -578,162 +596,158 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     _documento.seleccionRejilla.add(referencia);
   }
 
+  /// La rejilla compacta: plegable, dos filas visibles y el resto con scroll
+  /// interno. No le roba el sitio a la mesa de trabajo.
   Widget _panelRejilla() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Column(
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.grid_on, size: 17, color: _suave),
-              const SizedBox(width: 7),
-              const Expanded(
-                child: Text(
-                  'Rejilla de referencia',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.grid_on, size: 15, color: _suave),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _documento.seleccionRejilla.isEmpty
+                        ? 'Rejilla'
+                        : 'Patrón: ${_documento.seleccionRejilla.join(', ')}',
+                    key: const ValueKey('casilla-seleccionada'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (_documento.seleccionRejilla.isNotEmpty)
+                  Text(
+                    '${_documento.seleccionRejilla.length} casillas',
+                    style: const TextStyle(fontSize: 10, color: _suave),
+                  ),
+                const SizedBox(width: 4),
+                _botonFilas(-1),
+                _botonFilas(1),
+                IconButton(
+                  key: const ValueKey('alternar-rejilla'),
+                  tooltip: _rejillaAbierta
+                      ? 'Esconder la rejilla'
+                      : 'Mostrar la rejilla',
+                  onPressed: () =>
+                      setState(() => _rejillaAbierta = !_rejillaAbierta),
+                  icon: Icon(
+                    _rejillaAbierta ? Icons.expand_less : Icons.expand_more,
+                    size: 19,
+                  ),
+                ),
+              ],
+            ),
+            if (_rejillaAbierta)
+              SizedBox(
+                height: 34.0 * 3 + 14, // encabezado de columnas + 2 filas
+                child: SingleChildScrollView(
+                  child: _cuerpoRejilla(),
                 ),
               ),
-              Text(
-                '${_documento.filasRejilla} filas',
-                style: const TextStyle(fontSize: 10.5, color: _suave),
-              ),
-              IconButton(
-                key: const ValueKey('alternar-rejilla'),
-                tooltip: _rejillaAbierta
-                    ? 'Esconder la rejilla'
-                    : 'Mostrar la rejilla',
-                onPressed: () =>
-                    setState(() => _rejillaAbierta = !_rejillaAbierta),
-                icon: Icon(
-                  _rejillaAbierta ? Icons.expand_less : Icons.expand_more,
-                  size: 20,
-                ),
-              ),
-            ],
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: _rejillaAbierta
-                ? _cuerpoRejilla()
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Botón compacto de filas: suma o resta una fila de la rejilla.
+  Widget _botonFilas(int delta) {
+    final operable = delta > 0
+        ? _documento.filasRejilla < kVtpFilasRejillaMaximo
+        : _documento.filasRejilla > 1;
+    return SizedBox(
+      width: 24,
+      height: 24,
+      child: IconButton(
+        key: ValueKey(
+          delta > 0 ? 'agregar-fila' : 'quitar-fila',
+        ),
+        padding: EdgeInsets.zero,
+        onPressed: operable
+            ? () => setState(() => _documento.filasRejilla += delta)
+            : null,
+        icon: Icon(delta > 0 ? Icons.add : Icons.remove, size: 16),
       ),
     );
   }
 
   Widget _cuerpoRejilla() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Column(
-        children: <Widget>[
+    return Column(
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const SizedBox(width: 20),
+            for (final columna in _columnas)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    columna,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: _suave,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        for (var fila = 1; fila <= _documento.filasRejilla; fila++)
           Row(
             children: <Widget>[
-              const SizedBox(width: 24),
+              SizedBox(
+                width: 20,
+                child: Text(
+                  '$fila',
+                  style: const TextStyle(fontSize: 9, color: _suave),
+                ),
+              ),
               for (final columna in _columnas)
                 Expanded(
-                  child: Center(
-                    child: Text(
-                      columna,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _suave,
+                  child: Padding(
+                    padding: const EdgeInsets.all(1),
+                    child: CasillaRejilla(
+                      casilla: '$columna$fila',
+                      seleccionada: _documento.seleccionRejilla.contains(
+                        '$columna$fila',
                       ),
+                      alPulsar: () => _alternarCasilla('$columna$fila'),
                     ),
                   ),
                 ),
             ],
           ),
-          for (var fila = 1; fila <= _documento.filasRejilla; fila++)
-            Row(
+        const SizedBox(height: 2),
+        if (_documento.seleccionRejilla.isNotEmpty)
+          SizedBox(
+            height: 28,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
               children: <Widget>[
-                SizedBox(
-                  width: 24,
-                  child: Text(
-                    '$fila',
-                    style: const TextStyle(fontSize: 10, color: _suave),
-                  ),
-                ),
-                for (final columna in _columnas)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(1.5),
-                      child: CasillaRejilla(
-                        casilla: '$columna$fila',
-                        seleccionada: _documento.seleccionRejilla.contains(
-                          '$columna$fila',
-                        ),
-                        alPulsar: () => _alternarCasilla('$columna$fila'),
-                      ),
+                for (final casilla in _documento.seleccionRejilla)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _ChipCasillaArrastrable(
+                      key: ValueKey('chip-casilla-$casilla'),
+                      casilla: casilla,
                     ),
                   ),
               ],
             ),
-          Row(
-            children: <Widget>[
-              TextButton.icon(
-                key: const ValueKey('agregar-fila'),
-                onPressed: _documento.filasRejilla >= kVtpFilasRejillaMaximo
-                    ? null
-                    : () => setState(() => _documento.filasRejilla++),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text(
-                  'Añadir fila',
-                  style: TextStyle(fontSize: 11),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: _documento.filasRejilla <= 1
-                    ? null
-                    : () => setState(() => _documento.filasRejilla--),
-                icon: const Icon(Icons.remove, size: 16),
-                label: const Text(
-                  'Quitar fila',
-                  style: TextStyle(fontSize: 11),
-                ),
-              ),
-              const Spacer(),
-              Expanded(
-                child: Text(
-                  _documento.seleccionRejilla.isEmpty
-                      ? 'Toca casillas para dibujar el patrón'
-                      : 'Patrón: ${_documento.seleccionRejilla.join(', ')}',
-                  key: const ValueKey('casilla-seleccionada'),
-                  style: const TextStyle(fontSize: 10.5, color: _suave),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                ),
-              ),
-            ],
           ),
-          if (_documento.seleccionRejilla.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: SizedBox(
-                height: 30,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: <Widget>[
-                    for (final casilla in _documento.seleccionRejilla)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: _ChipCasillaArrastrable(
-                          key: ValueKey('chip-casilla-$casilla'),
-                          casilla: casilla,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+        const SizedBox(height: 2),
+      ],
     );
   }
 
@@ -758,6 +772,15 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                 _tarjetaResultado(),
               ],
             ],
+          ),
+        ),
+        // La papelera vive en la mesa: cerca de los bloques, fuera del flujo.
+        Positioned(
+          top: 8,
+          right: 8,
+          child: PapeleraBloques(
+            key: const ValueKey('papelera'),
+            alEliminar: _eliminarArrastre,
           ),
         ),
       ],
@@ -1065,68 +1088,75 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     );
   }
 
-  // --- paleta inferior -----------------------------------------------------------
+  // --- paleta lateral -----------------------------------------------------------
 
+  /// La paleta de Sketchware: al costado derecho, estrecha, con las categorías
+  /// en vertical y los bloques de la categoría activa apilados con scroll.
   Widget _paleta() {
-    final plantillas = vtpPlantillasDe(_categoriaActiva);
-    return Material(
-      color: Colors.white,
-      child: SafeArea(
-        top: false,
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: _borde)),
-          ),
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Row(
+    return Container(
+      width: 92,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(left: BorderSide(color: _borde)),
+      ),
+      child: Column(
+        children: <Widget>[
+          // Encabezado plegable.
+          InkWell(
+            key: const ValueKey('alternar-paleta'),
+            onTap: () => setState(() => _paletaAbierta = !_paletaAbierta),
+            child: SizedBox(
+              height: 30,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  PapeleraBloques(
-                    key: const ValueKey('papelera'),
-                    alEliminar: _eliminarArrastre,
+                  Icon(
+                    _paletaAbierta
+                        ? Icons.chevron_right
+                        : Icons.chevron_left,
+                    size: 17,
+                    color: _suave,
                   ),
-                  const SizedBox(width: 6),
+                ],
+              ),
+            ),
+          ),
+          if (_paletaAbierta)
+            Expanded(
+              child: Column(
+                children: <Widget>[
+                  // Las categorías apiladas en vertical, todas visibles.
+                  Column(
+                    children: <Widget>[
+                      for (final categoria in kCategoriasVtp)
+                        _pestanaCategoria(categoria),
+                    ],
+                  ),
+                  const Divider(height: 1, color: _borde),
+                  // Los bloques de la categoría activa.
                   Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: <Widget>[
-                          for (final categoria in kCategoriasVtp)
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                      children: <Widget>[
+                        if (_categoriaActiva == 'casillas')
+                          _contenidoCategoriaCasillas()
+                        else
+                          for (final plantilla in vtpPlantillasDe(
+                            _categoriaActiva,
+                          ))
                             Padding(
-                              padding: const EdgeInsets.only(right: 5),
-                              child: _pestanaCategoria(categoria),
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: _vistaPlantilla(plantilla),
                             ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 78,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      if (_categoriaActiva == 'casillas')
-                        _contenidoCategoriaCasillas()
-                      else
-                        for (final plantilla in plantillas)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 7),
-                            child: _vistaPlantilla(plantilla),
-                          ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+            )
+          else
+            Expanded(child: Container()),
+        ],
       ),
     );
   }
@@ -1135,41 +1165,34 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     final activa = categoria.id == _categoriaActiva;
     return InkWell(
       key: ValueKey('paleta-tab-${categoria.id}'),
-      borderRadius: BorderRadius.circular(16),
       onTap: () => setState(() => _categoriaActiva = categoria.id),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
           color: activa
-              ? categoria.color
-              : categoria.color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: categoria.color),
+              ? categoria.color.withValues(alpha: 0.16)
+              : Colors.white,
+          border: Border(
+            left: BorderSide(
+              color: activa ? categoria.color : Colors.transparent,
+              width: 3,
+            ),
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: activa ? Colors.white : categoria.color,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              categoria.nombre,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: activa
-                    ? Colors.white
-                    : vtpOscurecer(categoria.color, factor: 0.9),
-              ),
-            ),
-          ],
+        child: Text(
+          categoria.nombre,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: activa
+                ? vtpOscurecer(categoria.color, factor: 0.85)
+                : _suave,
+          ),
         ),
       ),
     );
@@ -1178,19 +1201,22 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
   Widget _contenidoCategoriaCasillas() {
     if (_documento.seleccionRejilla.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10),
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         child: Text(
-          'Toca casillas en la rejilla de referencia y arrástralas aquí o a la mesa.',
-          style: TextStyle(fontSize: 11, color: _suave),
+          'Toca casillas en la rejilla y arrástralas a la mesa.',
+          style: TextStyle(fontSize: 9.5, color: _suave, height: 1.3),
         ),
       );
     }
-    return Row(
+    return Column(
       children: <Widget>[
         for (final casilla in _documento.seleccionRejilla)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: _ChipCasillaArrastrable(casilla: casilla),
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _ChipCasillaArrastrable(casilla: casilla),
+            ),
           ),
       ],
     );
@@ -1206,11 +1232,28 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           estatico: true,
         );
       case VtpPlantillaAccion():
-        vista = BloqueAccionEditor(
-          accion: plantilla.crear('v0'),
-          editor: VtpAccionesEditor.vacia,
-          alPulsar: () {},
-          estatico: true,
+        // En la paleta estrecha la etiqueta dice más que el bloque entero.
+        vista = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              plantilla.etiqueta,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: _suave,
+              ),
+            ),
+            BloqueAccionEditor(
+              accion: plantilla.crear('v0'),
+              editor: VtpAccionesEditor.vacia,
+              alPulsar: () {},
+              estatico: true,
+            ),
+          ],
         );
     }
     return LongPressDraggable<VtpArrastre>(
@@ -1221,31 +1264,9 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       ),
       childWhenDragging: Opacity(
         opacity: 0.35,
-        child: _conTitulo(plantilla.etiqueta, vista),
+        child: vista,
       ),
-      child: _conTitulo(plantilla.etiqueta, vista),
-    );
-  }
-
-  /// La plantilla lleva su nombre debajo, como en la paleta de los editores
-  /// por bloques de escritorio.
-  Widget _conTitulo(String etiqueta, Widget vista) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        vista,
-        const SizedBox(height: 2),
-        Text(
-          etiqueta,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            color: _suave,
-          ),
-        ),
-      ],
+      child: vista,
     );
   }
 
@@ -1310,7 +1331,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
             ),
             onPressed: _validarFormula,
             icon: const Icon(Icons.check_circle_outline, size: 18),
-            label: Text(widget.ejecutar == null ? 'Validar' : 'Ejecutar'),
+            label: const Text('Validar'),
           ),
         ],
       ),
@@ -1412,7 +1433,7 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     }
   }
 
-  // --- validación -------------------------------------------------------------------
+  // --- validación y búsqueda -------------------------------------------------------
 
   void _validarFormula() {
     try {
@@ -1484,6 +1505,277 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     }
   }
 
+  /// Hoja de filtros del buscador y ejecución de la búsqueda.
+  Future<void> _abrirBusqueda() async {
+    final state = widget.state;
+    if (state == null) {
+      _aviso('El buscador necesita la base de datos de la app.');
+      return;
+    }
+    if (_documento.condicion == null) {
+      _aviso('Primero arma la condición del filtro.');
+      return;
+    }
+
+    var estados = <String>{..._estadosBusqueda};
+    var turnos = <String>{..._turnosBusqueda};
+    var semana = _semana;
+    var diaMes = _diaMes;
+
+    final lanzar = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (hoja) => StatefulBuilder(
+        builder: (context, refrescar) {
+          final alto = MediaQuery.of(context).size.height;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: alto * 0.85),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Text(
+                      'Buscar con la fórmula',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'La fórmula se evalúa sobre cada sorteo del histórico '
+                      'que pase estos filtros, mirando su rejilla de turnos.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            _tituloFiltro('Loterías'),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: <Widget>[
+                                for (final estado in kEstados)
+                                  _chipFiltro(
+                                    nombreEstado(estado),
+                                    estados.contains(estado),
+                                    () => refrescar(
+                                      () => estados.contains(estado)
+                                          ? estados.remove(estado)
+                                          : estados.add(estado),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            _tituloFiltro('Turnos'),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: <Widget>[
+                                for (final turno in const <String>['M', 'E', 'N'])
+                                  _chipFiltro(
+                                    nombreTurno(turno),
+                                    turnos.contains(turno),
+                                    () => refrescar(
+                                      () => turnos.contains(turno)
+                                          ? turnos.remove(turno)
+                                          : turnos.add(turno),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            _tituloFiltro('Día del ancla'),
+                            _opcionFiltro(
+                              'Mismo día de la semana',
+                              'El sorteo ancla cae el mismo día de la semana '
+                                  'que el sorteo activo de la tabla.',
+                              semana,
+                              (v) => refrescar(() => semana = v),
+                            ),
+                            _opcionFiltro(
+                              'Mismo día del mes',
+                              'El sorteo ancla cae el mismo día del mes que el '
+                                  'sorteo activo de la tabla.',
+                              diaMes,
+                              (v) => refrescar(() => diaMes = v),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => Navigator.of(hoja).pop(false),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            icon: const Icon(Icons.close, size: 17),
+                            label: const Text(
+                              'Cancelar',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: const ValueKey('buscar-formula'),
+                            onPressed: () => Navigator.of(hoja).pop(true),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            icon: const Icon(Icons.search, size: 17),
+                            label: const Text(
+                              'Buscar',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (lanzar != true || !mounted) return;
+
+    // Guarda los filtros elegidos para la próxima.
+    _estadosBusqueda
+      ..clear()
+      ..addAll(estados);
+    _turnosBusqueda
+      ..clear()
+      ..addAll(turnos);
+    _semana = semana;
+    _diaMes = diaMes;
+
+    try {
+      final compilada = _documento.compilar();
+      final indices = indicesDe(state.datos);
+      final activo = _sorteoActivo(state);
+      if (activo == null) {
+        _aviso('No hay un sorteo activo para fijar la referencia del día.');
+        return;
+      }
+      final filtros = FiltrosFormula(
+        estados: estados,
+        turnos: turnos,
+        semana: semana,
+        diaMes: diaMes,
+      );
+      final busqueda = VtpBuscadorFormula().buscar(
+        formula: compilada,
+        indices: indices,
+        datos: state.datos,
+        referencia: activo,
+        patron: _documento.seleccionRejilla,
+        filtros: filtros,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FormulaResultadosPage(
+            busqueda: busqueda,
+            nombre: _nombreFormula,
+            filtros: filtros,
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      _aviso('No se pudo buscar: $error');
+    }
+  }
+
+  /// El sorteo más reciente de la lotería activa: fija el día de referencia
+  /// de los filtros de semana y día del mes.
+  Sorteo? _sorteoActivo(AppState state) {
+    final deLaLoteria = state.datos
+        .where((s) => s.state == state.estado)
+        .toList(growable: false);
+    if (deLaLoteria.isEmpty) return null;
+    deLaLoteria.sort((a, b) => b.orden.compareTo(a.orden));
+    return deLaLoteria.first;
+  }
+
+  Widget _tituloFiltro(String titulo) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Text(
+        titulo,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF0F172A),
+        ),
+      ),
+    );
+  }
+
+  Widget _chipFiltro(String texto, bool activo, VoidCallback alTocar) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: alTocar,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: activo ? const Color(0xFF1D4ED8) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF1D4ED8)),
+        ),
+        child: Text(
+          texto,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: activo ? Colors.white : const Color(0xFF1D4ED8),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _opcionFiltro(
+    String titulo,
+    String detalle,
+    bool valor,
+    void Function(bool) alCambiar,
+  ) {
+    return SwitchListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        titulo,
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        detalle,
+        style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+      ),
+      value: valor,
+      onChanged: alCambiar,
+    );
+  }
+
   void _aviso(String texto) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(texto), duration: const Duration(seconds: 2)),
@@ -1492,12 +1784,42 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
 
   @override
   Widget build(BuildContext context) {
+    final conBuscador = widget.state != null;
     return Column(
       children: <Widget>[
         _barraSuperior(),
         _panelRejilla(),
-        Expanded(child: _mesa()),
-        _paleta(),
+        Expanded(
+          child: Row(
+            children: <Widget>[
+              Expanded(child: _mesa()),
+              _paleta(),
+            ],
+          ),
+        ),
+        if (conBuscador)
+          SafeArea(
+            top: false,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: _borde)),
+              ),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const ValueKey('ejecutar-busqueda'),
+                      onPressed: _abrirBusqueda,
+                      icon: const Icon(Icons.search, size: 18),
+                      label: const Text('Buscar con la fórmula'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

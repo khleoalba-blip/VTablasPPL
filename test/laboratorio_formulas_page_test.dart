@@ -78,7 +78,7 @@ void main() {
     expect(find.byKey(const ValueKey('chip-casilla-A1')), findsOneWidget);
     expect(find.byKey(const ValueKey('chip-casilla-B2')), findsOneWidget);
 
-    await tester.tap(find.text('Añadir fila'));
+    await tester.tap(find.byKey(const ValueKey('agregar-fila')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('celda-A3')), findsOneWidget);
     expect(find.text('Patrón: A1, B2'), findsOneWidget);

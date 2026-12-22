@@ -34,6 +34,8 @@ class AyudaPage extends StatelessWidget {
         const SizedBox(height: 10),
         _laboratorio(),
         const SizedBox(height: 10),
+        _laboratorioFormulas(),
+        const SizedBox(height: 10),
         _jugada(),
         const SizedBox(height: 10),
         _rendimiento(),
@@ -270,8 +272,7 @@ class AyudaPage extends StatelessWidget {
 
   Widget _laboratorio() {
     return _tarjeta(
-      titulo: 'El laboratorio (icono del matraz)',
-      hijo: Column(
+      titulo: 'El laboratorio (icono del matraz)',      hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: const <Widget>[
           Text(
@@ -310,6 +311,92 @@ class AyudaPage extends StatelessWidget {
             'con tu capital; Jugada traduce eso a dinero. Si el buscador no '
             'encuentra nada —hoy no encuentra nada—, la jugada que queda es la '
             'que fija la cuenta, no la que promete un método.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Guía del laboratorio de fórmulas: cómo se arma la fórmula con bloques,
+  /// cómo se dibuja el patrón en la rejilla y cómo se ejecuta la búsqueda.
+  Widget _laboratorioFormulas() {
+    return _tarjeta(
+      titulo: 'El laboratorio de fórmulas (menú → Laboratorio de fórmulas)',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'Es un buscador independiente del de patrones: aquí la condición '
+            'se arma con bloques, como en los editores por bloques clásicos, '
+            'y la fórmula entera actúa de filtro sobre el histórico. La '
+            'pantalla tiene cuatro zonas: la rejilla arriba, la mesa de '
+            'trabajo al centro, la paleta de bloques al costado derecho y el '
+            'botón de búsqueda abajo.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La rejilla de referencia es una vista en miniatura de la vista '
+            'por turnos: cada fila es una semana y cada bloque de siete '
+            'columnas es un turno. Toca casillas para dibujar el patrón que '
+            'la fórmula mirará, mantén apretada una casilla para arrastrarla '
+            'a la mesa, y suma o quita filas con los botones + y −. La rejilla '
+            'se pliega con la flecha para dejarle todo el sitio a la mesa.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La mesa tiene el enchufe grande del filtro —la condición que '
+            'decide si una aparición pasa o queda rechazada—, la pila de '
+            'acciones que se ejecutan sobre las aceptadas y una bandeja para '
+            'apartar bloques sueltos. Los huecos punteados aceptan bloques: '
+            'arrástralos desde la paleta o toca el hueco para elegir uno de '
+            'una hoja rápida. Los bloques con parámetro se editan tocándolos '
+            'dos veces: un número, la referencia de una casilla, el '
+            'operador, la función o las veces de Repetir. La papelera de la '
+            'esquina borra lo que le arrastres.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La paleta del costado derecho organiza los bloques por '
+            'categoría, cada una con su color: Valores (número, índice), '
+            'Casillas (las del patrón dibujado), Datos (fecha, turno, '
+            'posición), Operadores (+ − × ÷), Lógica (comparaciones, y/o, '
+            'no), Funciones, Control (Si, Repetir) y Acciones (Marcar '
+            'casilla, Calcular valor). Toca la categoría y arrastra el bloque '
+            'a cualquier hueco de la mesa.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Un bloque de casilla se puede leer entero (el fijo de dos '
+            'dígitos) o por dígito: A1 es el fijo completo, A1.1 el primer '
+            'dígito y A1.2 el segundo. Al soltar la fórmula sobre otra '
+            'lotería u otro turno, las referencias se corren solas a la '
+            'rejilla de esa aparición.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Validar compila la fórmula sin ejecutarla y avisa de huecos '
+            'sin llenar o referencias inválidas. Buscar con la fórmula abre '
+            'la hoja de filtros —loterías, turnos, mismo día de la semana y '
+            'mismo día del mes— y ejecuta la fórmula sobre cada sorteo del '
+            'histórico que pasa los filtros, mirando su rejilla de turnos. '
+            'El resultado se abre en una ventana con una rejilla por '
+            'aparición, como la ventana de patrón encontrado: aceptadas en '
+            'verde, rechazadas en gris y errores con su motivo, con las '
+            'marcas y cálculos que dejaron las acciones.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Las fórmulas se guardan con el icono del disquete y se abren '
+            'con la carpeta; las creadas por el editor anterior se convierten '
+            'al formato de bloques al abrirlas. Como toda la app: son un '
+            'estudio del pasado, no una promesa de premio.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
         ],

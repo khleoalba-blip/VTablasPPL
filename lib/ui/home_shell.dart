@@ -104,7 +104,7 @@ class _HomeShellState extends State<HomeShell> {
                     case 'laboratorio':
                       _abrir(context, 'Laboratorio', (_) => LaboratorioPage(state: widget.state));
                     case 'formulas':
-                      _abrir(context, 'Laboratorio de fórmulas', (_) => const LaboratorioFormulasPage());
+                      _abrir(context, 'Laboratorio de fórmulas', (_) => LaboratorioFormulasPage(state: widget.state));
                     case 'ia':
                       _abrir(context, 'Inteligencia artificial', (_) => const IaSettingsPage());
                     case 'ayuda':

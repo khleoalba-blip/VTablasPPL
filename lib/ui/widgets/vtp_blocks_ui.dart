@@ -5,10 +5,11 @@ import '../../logic/vtp_language.dart';
 
 /// Categorías de la paleta y colores del lenguaje de bloques.
 ///
-/// La forma es la del editor clásico por bloques: una rejilla de referencia
-/// arriba, la mesa de trabajo en el centro y la paleta de categorías abajo.
-/// Cada categoría tiene un color propio para que el tipo de bloque se
-/// reconozca de lejos, como en los editores por bloques de escritorio.
+/// La forma es la del editor clásico por bloques (Sketchware): una rejilla de
+/// referencia arriba, la mesa de trabajo en el centro y la paleta de categorías
+/// al costado derecho. Cada categoría tiene un color propio para que el tipo
+/// de bloque se reconozca de lejos, como en los editores por bloques de
+/// escritorio.
 
 class VtpCategoriaBloque {
   const VtpCategoriaBloque(this.id, this.nombre, this.color);
@@ -345,8 +346,7 @@ class EnchufeVtp extends StatelessWidget {
           : () => editor.alPulsarEnchufeVacio?.call(contenido, escribir),
       child: HuecoEnchufe(pista: pista, resaltado: resaltado, amplio: amplio),
     );
-  }
-}
+  }}
 
 /// El hueco vacío dibujado con borde punteado.
 class HuecoEnchufe extends StatelessWidget {
@@ -368,6 +368,9 @@ class HuecoEnchufe extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = resaltado ? _azul : _gris;
     if (amplio) {
+      // El enchufe grande del filtro solo mantiene su tamaño de bienvenida
+      // cuando está vacío: es el primer hueco con el que se topa quien abre
+      // el editor. Al recibir un bloque se compacta igual que los demás.
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
