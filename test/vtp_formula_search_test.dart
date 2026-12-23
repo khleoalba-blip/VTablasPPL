@@ -53,6 +53,7 @@ VtpFormulaCompilada _formulaDigitos(int minimo) {
 }
 
 void main() {
+  _grupoRejillaGeorgia();
   group('rejilla del buscador', () {
     test('el ancla cae en la fila de su turno con su fijo', () {
       final datos = _serie();
@@ -193,6 +194,81 @@ void main() {
       );
       expect(busqueda.apariciones, isEmpty);
       expect(busqueda.serie, 0);
+    });
+  });
+}
+
+/// Serie de Georgia con sus tres turnos, fijos ascendentes por día.
+List<Sorteo> _serieGA({int dias = 14}) {
+  final salida = <Sorteo>[];
+  for (var d = 0; d < dias; d++) {
+    final fecha = DateTime(2026, 1, 5 + d); // lunes 5/1/2026
+    for (final turno in kTurnosPorState['GA']!) {
+      final valor = (d * 3 + turno.codeUnitAt(0)) % 100;
+      salida.add(
+        Sorteo(
+          date: _f(fecha),
+          state: 'GA',
+          draw: turno,
+          numbers: '0-0-0',
+          fijos: <String>[
+            valor.toString().padLeft(2, '0'),
+            valor.toString().padLeft(2, '0').split('').reversed.join(),
+          ],
+        ),
+      );
+    }
+  }
+  return salida;
+}
+
+void _grupoRejillaGeorgia() {
+  group('rejilla por fila de turno (Georgia)', () {
+    test('cada fila de la rejilla es un turno de una semana', () {
+      final datos = _serieGA();
+      final indices = indicesDe(datos);
+      final buscador = VtpBuscadorFormula();
+      // Dibujo: ancla A1 (Día) y vecina A2 (Tarde del mismo día).
+      final contexto = buscador.contextoDePrueba(
+        sorteo: datos.first, // lunes 5/1, turno M
+        turnos: kTurnosPorState['GA']!,
+        semanas: VtpBuscadorFormula.semanasRejilla,
+        indice: indices['GA']!,
+        patron: <String>{'A1', 'A2'},
+      );
+      expect(contexto, isNotNull);
+      // Lunes: columna B. El ancla A1 (Día) cae en B1 y su vecina A2 (Tarde
+      // del mismo día) cae en B2: la fila 2 es el turno Tarde de la semana 1,
+      // no otro bloque pegado al costado.
+      expect(contexto!.casillas['B1']?.valor, isNotNull);
+      expect(contexto.casillas['B2']?.valor, isNotNull);
+      // La referencia A2 (Tarde del dibujo) resuelve a la fila 2 (Tarde).
+      expect(
+        contexto.resolver('A2').valor,
+        contexto.casillas['B2']?.valor,
+      );
+      // La fila 3 es el turno Noche de la misma semana: existe en Georgia.
+      expect(contexto.casillas['B3']?.valor, isNotNull);
+    });
+
+    test('la fila 3 del dibujo en Georgia es la Noche, no otra semana', () {
+      final datos = _serieGA();
+      final indices = indicesDe(datos);
+      final buscador = VtpBuscadorFormula();
+      // Dibujo: ancla A1 (Día) y vecina A3 (Noche del mismo día).
+      final contexto = buscador.contextoDePrueba(
+        sorteo: datos.first, // lunes 5/1, turno M
+        turnos: kTurnosPorState['GA']!,
+        semanas: VtpBuscadorFormula.semanasRejilla,
+        indice: indices['GA']!,
+        patron: <String>{'A1', 'A3'},
+      );
+      expect(contexto, isNotNull);
+      // Lunes: columna B. A3 (Noche) cae en B3, el mismo día columna B.
+      expect(
+        contexto!.resolver('A3').valor,
+        contexto.casillas['B3']?.valor,
+      );
     });
   });
 }
