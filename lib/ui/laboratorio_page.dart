@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../logic/economia.dart';
 import '../logic/laboratorio_medido.dart';
 import '../logic/plan.dart';
+import 'widgets/backtest_asesor_card.dart';
 import '../state/app_state.dart';
 
 /// Laboratorio: las dos herramientas que sí pueden mejorar una jugada.
@@ -82,6 +83,8 @@ class _LaboratorioPageState extends State<LaboratorioPage> {
             _estrategia(),
             const SizedBox(height: 10),
             _comparacionCard(),
+            const SizedBox(height: 10),
+            BacktestAsesorCard(state: widget.state),
             const SizedBox(height: 10),
             _buscador(),
             const SizedBox(height: 10),

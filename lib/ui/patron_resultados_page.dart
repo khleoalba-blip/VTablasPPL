@@ -369,14 +369,8 @@ class _PatronResultadosPageState extends State<PatronResultadosPage> {
   }
 
   /// El entorno de una aparición: el mismo anillo, corrido a su ancla.
-  Set<String> _entornoDe(CoincidenciaPatron coincidencia) {
-    if (_anillo.isEmpty) return const <String>{};
-    final base = fechaDeOrden(coincidencia.ordenAncla);
-    return <String>{
-      for (final (dias, turno) in _anillo)
-        '${ordenDeFecha(sumarDias(base, dias))}|$turno',
-    };
-  }
+  Set<String> _entornoDe(CoincidenciaPatron coincidencia) =>
+      anilloDeCoincidencia(coincidencia);
 
   /// La rejilla que corresponde a la vista donde se dibujó.
   Widget _rejilla({

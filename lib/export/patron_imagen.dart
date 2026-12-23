@@ -112,12 +112,19 @@ Future<PatronExportado> exportarPatron({
   };
   final objetivoClave =
       objetivo == null ? null : '${objetivo.orden}|${objetivo.turno}';
-  final regionDibujo = _regionCubabingo(
-    estado: patron.estado,
-    claves: clavesDibujo,
-    objetivo: objetivoClave,
-  );
-  final altoDibujo = _padTarjeta * 2 + 18 + regionDibujo.alto;
+  final regionDibujo = vista == 0
+      ? _regionCubabingo(
+          estado: patron.estado,
+          claves: clavesDibujo,
+          objetivo: objetivoClave,
+        )
+      : null;
+  final ventanaDibujo = vista == 1 ? ventanaDePatron(patron) : null;
+  final turnosDibujo = patron.turnos;
+  final altoRegionDibujo = vista == 0
+      ? regionDibujo!.alto
+      : _RegionTurnos(ventanaDibujo!.$1, ventanaDibujo.$2, turnosDibujo).alto;
+  final altoDibujo = _padTarjeta * 2 + 18 + altoRegionDibujo;
   bloques.add(
     _Bloque(
       altoDibujo + 12,
@@ -142,16 +149,33 @@ Future<PatronExportado> exportarPatron({
           color: _azul,
           negrita: true,
         );
-        _dibujarRegion(
-          canvas,
-          regionDibujo,
-          indice: indices[patron.estado] ?? const <int, Map<String, String>>{},
-          claves: clavesDibujo,
-          objetivo: objetivoClave,
-          colorDe: colorDe,
-          x: _margen + _padTarjeta,
-          y: _padTarjeta + 18,
-        );
+        if (vista == 0) {
+          _dibujarRegion(
+            canvas,
+            regionDibujo!,
+            indice: indices[patron.estado] ?? const <int, Map<String, String>>{},
+            claves: clavesDibujo,
+            objetivo: objetivoClave,
+            colorDe: colorDe,
+            x: _margen + _padTarjeta,
+            y: _padTarjeta + 18,
+          );
+        } else {
+          _dibujarRegionTurnos(
+            canvas,
+            _RegionTurnos(ventanaDibujo!.$1, ventanaDibujo.$2, turnosDibujo),
+            indice: indices[patron.estado] ?? const <int, Map<String, String>>{},
+            claves: clavesDibujo,
+            objetivo: objetivoClave,
+            entorno: anilloDePatron(patron).map((e) {
+              final base = fechaDeOrden(patron.origen.first.orden);
+              return '${ordenDeFecha(sumarDias(base, e.$1))}|${e.$2}';
+            }).toSet(),
+            colorDe: colorDe,
+            x: _margen + _padTarjeta,
+            y: _padTarjeta + 18,
+          );
+        }
         canvas.restore();
       },
     ),
@@ -215,12 +239,21 @@ Future<PatronExportado> exportarPatron({
     final objetivoC = hayObjetivo
         ? '${coincidencia.ordenObjetivo}|${coincidencia.objetivoTurno}'
         : null;
-    final region = _regionCubabingo(
-      estado: coincidencia.estado,
-      claves: clavesC,
-      objetivo: objetivoC,
-    );
-    final altoCaja = region.alto;
+    final region = vista == 0
+        ? _regionCubabingo(
+            estado: coincidencia.estado,
+            claves: clavesC,
+            objetivo: objetivoC,
+          )
+        : null;
+    final ventana = vista == 1
+        ? ventanaDeCoincidencia(patron, coincidencia)
+        : null;
+    final regionTurnos = vista == 1
+        ? _RegionTurnos(ventana!.$1, ventana.$2, coincidencia.turnos)
+        : null;
+    final altoCaja = vista == 0 ? region!.alto : regionTurnos!.alto;
+    final entornoCoincidencia = anilloDeCoincidencia(coincidencia);
     final altoTarjeta =
         _padTarjeta * 2 + 18 + altoCaja + (hayObjetivo ? 18 : 0);
 
@@ -249,17 +282,32 @@ Future<PatronExportado> exportarPatron({
             color: _azul,
             negrita: true,
           );
-          _dibujarRegion(
-            canvas,
-            region,
-            indice: indices[coincidencia.estado] ??
-                const <int, Map<String, String>>{},
-            claves: clavesC,
-            objetivo: objetivoC,
-            colorDe: colorDe,
-            x: _margen + _padTarjeta,
-            y: _padTarjeta + 18,
-          );
+          if (vista == 0) {
+            _dibujarRegion(
+              canvas,
+              region!,
+              indice: indices[coincidencia.estado] ??
+                  const <int, Map<String, String>>{},
+              claves: clavesC,
+              objetivo: objetivoC,
+              colorDe: colorDe,
+              x: _margen + _padTarjeta,
+              y: _padTarjeta + 18,
+            );
+          } else {
+            _dibujarRegionTurnos(
+              canvas,
+              regionTurnos!,
+              indice: indices[coincidencia.estado] ??
+                  const <int, Map<String, String>>{},
+              claves: clavesC,
+              objetivo: objetivoC,
+              entorno: entornoCoincidencia,
+              colorDe: colorDe,
+              x: _margen + _padTarjeta,
+              y: _padTarjeta + 18,
+            );
+          }
           if (hayObjetivo) {
             final fijo = coincidencia.objetivoFijo;
             final que = fijo == null || fijo.isEmpty ? 'vacío' : fijo;
@@ -411,6 +459,112 @@ Future<ui.Image> _pintarPagina(
   );
   picture.dispose();
   return imagen;
+}
+
+
+/// Región de exportación para la rejilla semanal por turnos.
+class _RegionTurnos {
+  const _RegionTurnos(this.inicio, this.semanas, this.turnos);
+
+  final DateTime inicio;
+  final int semanas;
+  final List<String> turnos;
+
+  double get lado => ((_ancho - 2 * _margen - 2 * _padTarjeta - 26 -
+          8 * (turnos.length - 1)) /
+      (7 * turnos.length)).clamp(9.0, 22.0);
+
+  double get alto => 18 + semanas * (lado * 0.95 + 3);
+}
+
+void _dibujarRegionTurnos(
+  Canvas canvas,
+  _RegionTurnos region, {
+  required Map<int, Map<String, String>> indice,
+  required Set<String> claves,
+  required String? objetivo,
+  required Set<String> entorno,
+  required Color? Function(String) colorDe,
+  required double x,
+  required double y,
+}) {
+  final lado = region.lado;
+  final alto = lado * 0.95;
+  final anchoBloque = lado * 7;
+  var cursorY = y;
+  for (final turno in region.turnos) {
+    _texto(
+      canvas,
+      nombreTurno(turno),
+      Offset(x + 26 + region.turnos.indexOf(turno) * (anchoBloque + 8),
+          cursorY),
+      tamano: 8,
+      color: _azul,
+      negrita: true,
+    );
+  }
+  cursorY += 12;
+  for (var semana = 0; semana < region.semanas; semana++) {
+    final domingo = sumarDias(region.inicio, semana * 7);
+    _texto(
+      canvas,
+      nombreMes(domingo.month).substring(0, 3).toUpperCase(),
+      Offset(x, cursorY + 3),
+      tamano: 7,
+      color: _gris,
+      negrita: true,
+    );
+    for (var t = 0; t < region.turnos.length; t++) {
+      final turno = region.turnos[t];
+      for (var d = 0; d < 7; d++) {
+        final fecha = sumarDias(domingo, d);
+        final orden = ordenDeFecha(fecha);
+        final clave = '$orden|$turno';
+        final fijo = indice[orden]?[turno];
+        final esPatron = claves.contains(clave);
+        final esObjetivo = clave == objetivo;
+        final esEntorno = entorno.contains(clave);
+        final colorRegla = fijo == null ? null : colorDe(fijo);
+        final rect = Rect.fromLTWH(
+          x + 26 + t * (anchoBloque + 8) + d * lado,
+          cursorY,
+          lado,
+          alto,
+        );
+        final fondo = esPatron
+            ? (colorRegla ?? const Color(0xFFEFF6FF))
+            : (esObjetivo
+                ? _ambarClaro
+                : (esEntorno ? const Color(0xFFDBEAFE) : Colors.white));
+        canvas.drawRect(rect, Paint()..color = fondo);
+        canvas.drawRect(
+          rect.deflate(0.3),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = esObjetivo || esPatron ? 1.1 : 0.5
+            ..color = esObjetivo
+                ? const Color(0xFFF59E0B)
+                : (esPatron ? _azul : _borde),
+        );
+        if (fijo != null && fijo.isNotEmpty) {
+          final colorTexto = esPatron
+              ? (ColorEngine.esClaro(fondo) ? _tinta : Colors.white)
+              : (esObjetivo ? _ambar : (esEntorno ? const Color(0xFF1D4ED8) : _gris));
+          final p = _pintor(
+            fijo,
+            tamano: lado < 13 ? 6.5 : 8,
+            color: colorTexto,
+            negrita: esPatron || esObjetivo || esEntorno,
+          );
+          p.paint(
+            canvas,
+            Offset(rect.center.dx - p.width / 2, rect.center.dy - p.height / 2),
+          );
+        }
+      }
+    }
+    cursorY += alto + 3;
+  }
 }
 
 // --- la rejilla de meses con turnos (Cubabingo) -----------------------------

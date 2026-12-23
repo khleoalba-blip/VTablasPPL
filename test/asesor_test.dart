@@ -87,7 +87,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Jugada recomendada'), findsOneWidget);
-    expect(find.text('Fijos con más coincidencias'), findsOneWidget);
+    expect(find.textContaining('Fijos incluidos en el corte'), findsOneWidget);
     expect(find.textContaining('El asesor mira todo'), findsOneWidget);
 
     // Vaciar el capital no hace desaparecer el campo.
@@ -124,6 +124,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Jugada del asesor'), findsOneWidget);
-    expect(find.textContaining('fijos con tres fuentes'), findsOneWidget);
+    expect(find.textContaining('fijos con tres familias'), findsOneWidget);
   });
 }

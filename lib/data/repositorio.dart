@@ -279,8 +279,8 @@ class Repositorio {
     for (final carpeta in candidatos) {
       try {
         if (!await carpeta.exists()) await carpeta.create(recursive: true);
-        // Se prueba escribir de verdad: en Android 11 el permiso se concede
-        // fuera de la app y la carpeta pública existe igual.
+        // Se prueba escribir de verdad: el acceso a Descargas públicas depende
+        // de la versión de Android; si se deniega, se usa la carpeta privada.
         final prueba = File('${carpeta.path}${Platform.pathSeparator}.ok');
         await prueba.writeAsString('ok', flush: true);
         await prueba.delete();

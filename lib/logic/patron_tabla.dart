@@ -404,37 +404,25 @@ int _anchoDeTurnos() {
 }
 
 List<_Serie> _seriesDe(PatronTabla patron, FiltrosPatron filtros) {
-  // Corrimientos posibles de la figura completa: de una columna a la otra
-  // punta. Los que se salgan de una lotería se descartan al dibujar.
-  final corrimientos = filtros.mantenerAspecto
+  // En búsqueda global/sin turno se traslada la figura completa entre
+  // columnas de turno. Nunca se aplastan sus casillas en una sola columna:
+  // si el dibujo ocupa M y E, la coincidencia también debe ocupar ambas.
+  final desplazaTurnos = filtros.global || filtros.sinTurno;
+  final corrimientos = desplazaTurnos
       ? <int>[for (var d = 1 - _anchoDeTurnos(); d < _anchoDeTurnos(); d++) d]
       : const <int>[0];
 
   if (filtros.global) {
-    if (filtros.mantenerAspecto) {
-      return <_Serie>[
-        for (final estado in kEstados)
-          for (final corrimiento in corrimientos)
-            _Serie(estado, null, corrimiento: corrimiento),
-      ];
-    }
     return <_Serie>[
       for (final estado in kEstados)
-        for (final turno in kTurnosPorState[estado] ?? const <String>['M'])
-          _Serie(estado, turno),
+        for (final corrimiento in corrimientos)
+          _Serie(estado, null, corrimiento: corrimiento),
     ];
   }
   if (filtros.sinTurno) {
-    if (filtros.mantenerAspecto) {
-      return <_Serie>[
-        for (final corrimiento in corrimientos)
-          _Serie(patron.estado, null, corrimiento: corrimiento),
-      ];
-    }
     return <_Serie>[
-      for (final turno
-          in kTurnosPorState[patron.estado] ?? const <String>['M'])
-        _Serie(patron.estado, turno),
+      for (final corrimiento in corrimientos)
+        _Serie(patron.estado, null, corrimiento: corrimiento),
     ];
   }
   return <_Serie>[_Serie(patron.estado, null)];
@@ -1061,6 +1049,33 @@ class EntornoPatron {
       EntornoPatron(conteos: <ConteoPatron>[], apariciones: 0, casillas: 0);
 }
 
+/// Calcula las ocho vecinas de cada casilla usando las coordenadas reales
+/// de la coincidencia. El anillo se adapta al turno y posición donde apareció.
+Set<String> anilloDeCoincidencia(CoincidenciaPatron coincidencia) {
+  final ocupadas = coincidencia.claves;
+  final vistas = <String>{};
+  for (final clave in ocupadas) {
+    final partes = clave.split('|');
+    if (partes.length != 2) continue;
+    final orden = int.tryParse(partes[0]);
+    if (orden == null) continue;
+    final turno = partes[1];
+    final fecha = fechaDeOrden(orden);
+    final columna = fecha.weekday % 7;
+    for (var df = -1; df <= 1; df++) {
+      for (var dc = -1; dc <= 1; dc++) {
+        if (df == 0 && dc == 0) continue;
+        final vecina = columna + dc;
+        if (vecina < 0 || vecina > 6) continue;
+        final fechaVecina = sumarDias(fecha, df * 7 + dc);
+        final claveVecina = '${ordenDeFecha(fechaVecina)}|$turno';
+        if (!ocupadas.contains(claveVecina)) vistas.add(claveVecina);
+      }
+    }
+  }
+  return vistas;
+}
+
 /// Junta los fijos del anillo de todas las apariciones y los ordena por
 /// repeticiones. Un fijo cuenta una vez por aparición aunque toque varias
 /// casillas del anillo.
@@ -1070,18 +1085,23 @@ EntornoPatron entornoDe({
   required Map<String, Map<int, Map<String, String>>> indices,
   int top = 10,
 }) {
-  final anillo = anilloDePatron(patron);
-  if (anillo.isEmpty) return EntornoPatron.nada;
+  if (coincidencias.isEmpty) return EntornoPatron.nada;
 
   final conteo = <String, int>{};
   var apariciones = 0;
+  var casillasMaximas = 0;
   for (final coincidencia in coincidencias) {
     final indice = indices[coincidencia.estado];
     if (indice == null) continue;
-    final base = fechaDeOrden(coincidencia.ordenAncla);
+    final anillo = anilloDeCoincidencia(coincidencia);
+    if (anillo.isEmpty) continue;
+    if (anillo.length > casillasMaximas) casillasMaximas = anillo.length;
     final vistos = <String>{};
-    for (final (dias, turno) in anillo) {
-      final fijo = indice[ordenDeFecha(sumarDias(base, dias))]?[turno];
+    for (final clave in anillo) {
+      final partes = clave.split('|');
+      final orden = int.tryParse(partes.first);
+      if (orden == null || partes.length != 2) continue;
+      final fijo = indice[orden]?[partes[1]];
       if (fijo == null || fijo.isEmpty) continue;
       vistos.add(fijo);
     }
@@ -1095,7 +1115,7 @@ EntornoPatron entornoDe({
     return EntornoPatron(
       conteos: const <ConteoPatron>[],
       apariciones: 0,
-      casillas: anillo.length,
+      casillas: casillasMaximas,
     );
   }
 
@@ -1114,6 +1134,6 @@ EntornoPatron entornoDe({
   return EntornoPatron(
     conteos: lista.length > top ? lista.sublist(0, top) : lista,
     apariciones: apariciones,
-    casillas: anillo.length,
+    casillas: casillasMaximas,
   );
 }

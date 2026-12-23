@@ -34,6 +34,8 @@ class AyudaPage extends StatelessWidget {
         const SizedBox(height: 10),
         _laboratorio(),
         const SizedBox(height: 10),
+        _laboratorioFormulas(),
+        const SizedBox(height: 10),
         _jugada(),
         const SizedBox(height: 10),
         _rendimiento(),
@@ -270,8 +272,7 @@ class AyudaPage extends StatelessWidget {
 
   Widget _laboratorio() {
     return _tarjeta(
-      titulo: 'El laboratorio (icono del matraz)',
-      hijo: Column(
+      titulo: 'El laboratorio (icono del matraz)',      hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: const <Widget>[
           Text(
@@ -310,6 +311,173 @@ class AyudaPage extends StatelessWidget {
             'con tu capital; Jugada traduce eso a dinero. Si el buscador no '
             'encuentra nada —hoy no encuentra nada—, la jugada que queda es la '
             'que fija la cuenta, no la que promete un método.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Guía del laboratorio de fórmulas: cómo se arma la fórmula con bloques,
+  /// cómo se dibuja el patrón en la rejilla y cómo se ejecuta la búsqueda.
+  Widget _laboratorioFormulas() {
+    return _tarjeta(
+      titulo: 'El laboratorio de fórmulas (menú → Laboratorio de fórmulas)',
+      hijo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            'Es un buscador independiente del de patrones: aquí la condición '
+            'se arma con bloques, como en los editores por bloques clásicos, '
+            'y la fórmula entera actúa de filtro sobre el histórico. La '
+            'pantalla tiene cuatro zonas: la rejilla arriba, la mesa de '
+            'trabajo al centro, la paleta de bloques al costado derecho y el '
+            'botón de búsqueda abajo.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La rejilla de referencia es una vista en miniatura de la vista '
+            'por turnos: cada fila es un turno de una semana (fila 1 Día, '
+            'fila 2 Tarde y, en Georgia, fila 3 Noche) con sus siete días '
+            'de la semana. Toca casillas para dibujar el patrón que la '
+            'fórmula mirará, mantén apretada una casilla para arrastrarla '
+            'a la mesa, y suma o quita filas con los botones + y −. La '
+            'rejilla se pliega con la flecha para dejarle todo el sitio a '
+            'la mesa.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La mesa se lee de arriba abajo, como un programa: primero las '
+            'Declaraciones, luego las Condiciones y al final las Acciones. '
+            'Los huecos punteados aceptan bloques: arrástralos desde la '
+            'paleta o toca el hueco para elegir uno de una hoja rápida. Los '
+            'bloques con parámetro se editan tocándolos: un número, la '
+            'referencia de una casilla, el operador, la función o las veces '
+            'de Repetir. La papelera de la esquina borra lo que le arrastres '
+            'y la bandeja guarda bloques sueltos que aún no usas.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Declaraciones: aquí se crean variables con nombre y la '
+            'operación que las calcula. Arrastra el bloque Definir variable '
+            'tantas veces como necesites: cada una nueva arranca con el '
+            'siguiente nombre libre (x, y, z…) y se renombra tocándola. Arma '
+            'su expresión con los mismos bloques de siempre: definir '
+            'x = A1.1 + C1.1. Cada declaración corre en cada aparición, de '
+            'arriba abajo, antes de las condiciones; una puede usar las '
+            'variables declaradas antes que ella. Las variables aparecen '
+            'después en la categoría Variables de la paleta y en la hoja '
+            'rápida, listas para arrastrarlas a cualquier hueco, y su valor '
+            'se muestra en cada tarjeta de resultado.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'El bloque Si (categoría Control) es la operación de control de '
+            'las declaraciones: si la condición se cumple entrega lo de '
+            'Entonces y si no, lo de Si no. Se arrastra dentro del hueco de '
+            'cualquier declaración. Ejemplo completo: declarar '
+            'x = C1.1 + C3.1; declarar y = si(x ≤ 9, x, x − 10); condición '
+            'y = C5.1. Así y recorta la suma a un dígito y la condición '
+            'compara ese dígito con la quinta casilla, exactamente el '
+            'razonamiento del filtro clásico C1 + C3 = C5 pero con el'
+            'descarte de la decena ya hecho en la declaración.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Condiciones: es el filtro en sí. Puedes poner varias filas: '
+            'cada una es una comparación o una lógica completa y entre ellas '
+            'se lee el conector y / o —tócalo para cambiarlo. Con y se '
+            'exigen todas; con o basta con que alguna se cumpla. Ejemplo '
+            'clásico: fila 1 (C1 + C3) = C5; si además quieres que el ancla '
+            'sea par, agrega la fila 2 con es par(C1) y únelas con y. Sin '
+            'condiciones la búsqueda no corre.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Un bloque de casilla se puede leer entero (el fijo de dos '
+            'dígitos) o por dígito: A1 es el fijo completo, A1.1 el primer '
+            'dígito y A1.2 el segundo. En Funciones está inverso, que '
+            'voltea las cifras del fijo: el inverso de 34 es 43 y el de 05 '
+            'es 50. Se usa como cualquier otra función: arrastra inverso( ) y '
+            'ponle dentro la casilla o el valor.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Acciones, explicadas a fondo: las acciones NO filtran; son lo '
+            'que la fórmula hace con las apariciones que ya aceptaron las '
+            'condiciones. Corren de arriba abajo, solo en las aceptadas, y '
+            'hay dos: Marcar casilla y Calcular valor.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Marcar casilla apunta a una casilla del patrón (arrástrale una '
+            'casilla de la rejilla o toca su ficha para cambiarla). En la '
+            'ventana de resultados esa casilla queda en ámbar en cada '
+            'aparición aceptada, con el fijo que salió ese día. Sirve para '
+            'seguir una casilla concreta mientras estudias el patrón: es el '
+            'objetivo del buscador de patrones, traído acá.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Calcular valor produce un número con nombre por aparición: '
+            'calcula suma = A1 + C1 y en cada tarjeta aceptada verás '
+            '«suma: 7». Su expresión usa los mismos bloques y puede leer las '
+            'variables declaradas. Con muchas apariciones, el resumen de '
+            'arriba agrupa los valores de cada cálculo (y los fijos '
+            'marcados) de más a menos repetido, con su barra y porcentaje.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Validar compila la fórmula sin ejecutarla y avisa de huecos sin '
+            'llenar, variables sin declarar o condiciones que no comparan. '
+            'Buscar con la fórmula abre la hoja de filtros —loterías, '
+            'turnos, mismo día de la semana, mismo día del mes y mantener '
+            'aspecto— y muestra la condición en texto (por ejemplo '
+            '(C1 + C3) = C5) con sus declaraciones. La búsqueda dibuja el '
+            'patrón que forman las casillas usadas por la fórmula y lo corre '
+            'por el histórico: el patrón no tiene que caer en la posición '
+            'exacta donde se dibujó; como en el buscador de patrones, la '
+            'figura entera se corre al ancla de cada sorteo y conserva su '
+            'forma y sus distancias. Con mantener aspecto solo cuentan las '
+            'apariciones donde la figura cabe entera dentro de la semana, '
+            'sin cruzar su borde. Cada sorteo que pasa los filtros recibe su '
+            'rejilla y evalúa la condición.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La ventana de resultados sale como la de patrones '
+            'encontrados: arriba el dibujo en su rejilla de referencia —'
+            'solo la figura pintada, sin fijos, como el «Patrón dibujado» '
+            'de patrones— y el conteo; debajo, de la más nueva a la más '
+            'vieja, solo las coincidencias —los sorteos donde la fórmula '
+            'se cumplió— con la misma rejilla ya con sus fijos reales. '
+            'Cada fila es una semana y a su lado va un bloque de columnas '
+            'por cada turno que el dibujo usa, solo esos: un dibujo de '
+            'un solo turno nunca sale con banda doble. Las rechazadas y '
+            'las de error quedan solo en el conteo de arriba, no en la '
+            'lista, igual que la ventana de patrones solo muestra las que '
+            'encontró. Cada lotería se busca en sus propios turnos: '
+            'Florida y New York no tienen Noche, y las casillas que allá '
+            'no existen quedan sin valor, sin inventar nada.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Las fórmulas se guardan con el icono del disquete y se abren '
+            'con la carpeta; las creadas por el editor anterior se convierten '
+            'al formato de bloques al abrirlas. Como toda la app: son un '
+            'estudio del pasado, no una promesa de premio.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
         ],
