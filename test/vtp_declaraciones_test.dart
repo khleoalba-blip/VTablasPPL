@@ -91,6 +91,41 @@ void main() {
       );
       expect(suma.numero, 6);
     });
+
+    test('el Si de las declaraciones recorta la suma a un dígito', () {
+      // El escenario clásico pedido en el laboratorio:
+      // x = C1.1 + C3.1; y = si(x ≤ 9, x, x − 10); condición y = C5.1.
+      final contexto = _contextoConA1();
+      final x = VtpBinaria(
+        const VtpReferencia('A1.1'),
+        VtpOperador.sumar,
+        const VtpReferencia('A1.2'),
+      ); // 3 + 4 = 7
+      final y = VtpCondicional(
+        condicion: VtpBinaria(x, VtpOperador.menorIgual, VtpConstante(VtpValor.entero(9))),
+        siVerdadero: x,
+        siFalso: VtpBinaria(x, VtpOperador.restar, VtpConstante(VtpValor.entero(10))),
+      );
+      // x = 7 ≤ 9 → y = 7.
+      final evaluado = interprete.evaluar(y, contexto);
+      expect(evaluado.numero, 7);
+
+      // Con A1 = 68: x = 6 + 8 = 14 > 9 → y = 14 − 10 = 4.
+      final contexto68 = VtpContexto(
+        casillas: <String, VtpValor>{'A1': _fijo('68')},
+      );
+      final x68 = VtpBinaria(
+        const VtpReferencia('A1.1'),
+        VtpOperador.sumar,
+        const VtpReferencia('A1.2'),
+      );
+      final y68 = VtpCondicional(
+        condicion: VtpBinaria(x68, VtpOperador.menorIgual, VtpConstante(VtpValor.entero(9))),
+        siVerdadero: x68,
+        siFalso: VtpBinaria(x68, VtpOperador.restar, VtpConstante(VtpValor.entero(10))),
+      );
+      expect(interprete.evaluar(y68, contexto68).numero, 4);
+    });
   });
 
   group('regla con declaraciones', () {

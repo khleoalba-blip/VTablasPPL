@@ -1204,9 +1204,16 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
       case VtpArrastrePlantilla(:final plantilla):
         if (plantilla is! VtpPlantillaDeclaracion) return;
         if (!_hayCupo()) return;
+        // La nueva variable arranca con el nombre siguiente libre (x, y,
+        // z…): así se pueden declarar varias seguidas para encadenar
+        // operaciones sin pisar el nombre de la anterior.
+        final creada = plantilla.crear(_documento.crearId());
+        creada.nombre = vtpNombreVariableSiguiente(
+          _documento.declaraciones.map((d) => d.nombre.trim()),
+        );
         _documento.declaraciones.insert(
           indice.clamp(0, _documento.declaraciones.length),
-          plantilla.crear(_documento.crearId()),
+          creada,
         );
       default:
         return;

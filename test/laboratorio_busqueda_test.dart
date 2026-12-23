@@ -169,7 +169,8 @@ void main() {
 
     // La ventana de resultados aparece con sus rejillas.
     expect(find.text('Resultado de la búsqueda'), findsOneWidget);
-    expect(find.textContaining('apariciones aceptadas'), findsOneWidget);
+    // Solo las coincidencias (apariciones aceptadas) se listan.
+    expect(find.textContaining('coincidencias halladas'), findsOneWidget);
     expect(find.text('De la más nueva a la más vieja'), findsOneWidget);
     // Cada tarjeta lleva su rejilla con los turnos de Florida.
     expect(find.text('Día'), findsWidgets);

@@ -360,15 +360,29 @@ class AyudaPage extends StatelessWidget {
           SizedBox(height: 8),
           Text(
             'Declaraciones: aquí se crean variables con nombre y la '
-            'operación que las calcula. Arrastra el bloque Definir variable, '
-            'ponle un nombre corto (por ejemplo x) y arma su expresión con '
-            'los mismos bloques de siempre: definir x = A1.1 + C1.1. Cada '
-            'declaración corre en cada aparición, de arriba abajo, antes de '
-            'las condiciones; una puede usar las variables declaradas antes '
-            'que ella. Las variables aparecen después en la categoría '
-            'Variables de la paleta y en la hoja rápida, listas para '
-            'arrastrarlas a cualquier hueco, y su valor se muestra en cada '
-            'tarjeta de resultado.',
+            'operación que las calcula. Arrastra el bloque Definir variable '
+            'tantas veces como necesites: cada una nueva arranca con el '
+            'siguiente nombre libre (x, y, z…) y se renombra tocándola. Arma '
+            'su expresión con los mismos bloques de siempre: definir '
+            'x = A1.1 + C1.1. Cada declaración corre en cada aparición, de '
+            'arriba abajo, antes de las condiciones; una puede usar las '
+            'variables declaradas antes que ella. Las variables aparecen '
+            'después en la categoría Variables de la paleta y en la hoja '
+            'rápida, listas para arrastrarlas a cualquier hueco, y su valor '
+            'se muestra en cada tarjeta de resultado.',
+            style: TextStyle(fontSize: 12.5, height: 1.45),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'El bloque Si (categoría Control) es la operación de control de '
+            'las declaraciones: si la condición se cumple entrega lo de '
+            'Entonces y si no, lo de Si no. Se arrastra dentro del hueco de '
+            'cualquier declaración. Ejemplo completo: declarar '
+            'x = C1.1 + C3.1; declarar y = si(x ≤ 9, x, x − 10); condición '
+            'y = C5.1. Así y recorta la suma a un dígito y la condición '
+            'compara ese dígito con la quinta casilla, exactamente el '
+            'razonamiento del filtro clásico C1 + C3 = C5 pero con el'
+            'descarte de la decena ya hecho en la declaración.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
           SizedBox(height: 8),
@@ -429,7 +443,12 @@ class AyudaPage extends StatelessWidget {
             'aspecto— y muestra la condición en texto (por ejemplo '
             '(C1 + C3) = C5) con sus declaraciones. La búsqueda dibuja el '
             'patrón que forman las casillas usadas por la fórmula y lo corre '
-            'por el histórico: cada sorteo que pasa los filtros recibe su '
+            'por el histórico: el patrón no tiene que caer en la posición '
+            'exacta donde se dibujó; como en el buscador de patrones, la '
+            'figura entera se corre al ancla de cada sorteo y conserva su '
+            'forma y sus distancias. Con mantener aspecto solo cuentan las '
+            'apariciones donde la figura cabe entera dentro de la semana, '
+            'sin cruzar su borde. Cada sorteo que pasa los filtros recibe su '
             'rejilla y evalúa la condición.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
@@ -437,12 +456,15 @@ class AyudaPage extends StatelessWidget {
           Text(
             'La ventana de resultados sale como la de patrones '
             'encontrados: arriba el dibujo con los fijos de hoy y el '
-            'conteo; debajo, de la más nueva a la más vieja, una rejilla por '
-            'aparición con las casillas usadas en color, las marcas en '
-            'ámbar y el veredicto (cumplida en verde, no cumplida en gris, '
-            'error en rojo). Cada lotería se busca en sus propios turnos: '
-            'Florida y New York no tienen Noche, y las casillas que allá no '
-            'existen quedan sin valor, sin inventar nada.',
+            'conteo; debajo, de la más nueva a la más vieja, solo las '
+            'coincidencias —los sorteos donde la fórmula se cumplió— con '
+            'una rejilla por coincidencia, las casillas usadas en color y '
+            'las marcas en ámbar. Las rechazadas y las de error quedan solo '
+            'en el conteo de arriba, no en la lista, igual que la ventana '
+            'de patrones solo muestra las que encontró. Cada lotería se '
+            'busca en sus propios turnos: Florida y New York no tienen '
+            'Noche, y las casillas que allá no existen quedan sin valor, '
+            'sin inventar nada.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
           SizedBox(height: 8),

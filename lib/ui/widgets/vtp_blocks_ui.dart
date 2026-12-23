@@ -153,6 +153,19 @@ VtpAccionFormula _crearCalcular(String id) =>
 VtpDeclaracionFormula _crearDefinir(String id) =>
     VtpDeclaracionFormula(id, 'x', null);
 
+/// Nombre de variable siguiente a los que ya existen: x, y, z, w…
+///
+/// Arrastrar «Definir variable» dos veces debe dejar «definir x» y «definir
+/// y» listos para encadenar operaciones (x = …; y = …), sin el choque de
+/// «x se declara dos veces» ni renombrar a mano.
+String vtpNombreVariableSiguiente(Iterable<String> tomados) {
+  const secuencia = <String>['x', 'y', 'z', 'w', 'v', 'u', 't', 's'];
+  for (final candidato in secuencia) {
+    if (!tomados.contains(candidato)) return candidato;
+  }
+  return 'variable';
+}
+
 VtpNodoFormula Function(String id) _operador(VtpOperador operador) =>
     (String id) => VtpNodoOperador(id, operador: operador);
 
