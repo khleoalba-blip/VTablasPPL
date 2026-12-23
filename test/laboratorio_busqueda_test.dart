@@ -173,7 +173,9 @@ void main() {
     // Solo las coincidencias (apariciones aceptadas) se listan.
     expect(find.textContaining('coincidencias halladas'), findsOneWidget);
     expect(find.text('De la más nueva a la más vieja'), findsOneWidget);
-    // Cada tarjeta lleva su rejilla con los turnos de Florida.
+    // El dibujo usa solo la fila 1 (Día): la cabecera muestra la rejilla de
+    // referencia con UNA banda de turno, como el «Patrón dibujado» de
+    // patrones — nunca una banda doble.
     expect(find.text('Día'), findsWidgets);
     expect(find.text('Tarde'), findsWidgets);
   });

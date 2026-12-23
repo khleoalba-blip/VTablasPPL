@@ -322,67 +322,39 @@ class FormulaResultadosPage extends StatelessWidget {
   /// El dibujo del laboratorio con los fijos de hoy: el ancla del dibujo cae
   /// sobre el sorteo activo de la tabla, como cuando se busca.
   Widget _rejillaDibujo() {
-    final turnos = referencia == null
+    // El dibujo de la cabecera es la rejilla de referencia del laboratorio:
+    // el patrón pintado, sin fijos, como el «Patrón dibujado» de la ventana
+    // de patrones. Solo los turnos que el dibujo usa: una casilla en Día
+    // no arrastra la banda de Tarde.
+    final turnosLoteria = referencia == null
         ? const <String>['M']
         : kTurnosPorState[referencia!.state] ?? const <String>['M'];
+    final usados = <String>{
+      for (final casilla in patronDibujo)
+        turnosLoteria[(int.parse(casilla.substring(1)) - 1) % turnosLoteria.length],
+    }.toList()
+      ..sort((a, b) => turnosLoteria.indexOf(a)
+          .compareTo(turnosLoteria.indexOf(b)));
+    final turnos = usados.isEmpty ? turnosLoteria.take(1).toList() : usados;
+    final desplazes = <int>[
+      for (final turno in turnos) turnosLoteria.indexOf(turno),
+    ];
     final filas = filasDibujo < 1 ? 1 : filasDibujo;
-    final semanas = (filas + turnos.length - 1) ~/ turnos.length;
+    // Semanas del dibujo contando las filas de la lotería completa: la
+    // rejilla de referencia muestra las semanas que abarca el dibujo.
+    final semanas = (filas + turnosLoteria.length - 1) ~/ turnosLoteria.length;
 
-    // Valores reales del dibujo anclado al sorteo activo: los fijos de la
-    // tabla alrededor del sorteo más reciente, en la posición donde se
-    // dibujó cada casilla. El dibujo no inventa valores: si una casilla no
-    // tuvo sorteo ese día, queda en blanco.
-    Map<String, String>? valores;
-    Map<String, String>? mapeo;
-    var anclaSinSorteo = false;
-    if (referencia != null && patronDibujo.isNotEmpty) {
-      final contexto = VtpBuscadorFormula().contextoDePrueba(
-        sorteo: referencia!,
-        turnos: turnos,
-        semanas: semanas < 2 ? 2 : semanas,
-        indice: indices[referencia!.state] ??
-            const <int, Map<String, String>>{},
-        patron: patronDibujo.toSet(),
-      );
-      if (contexto != null) {
-        valores = <String, String>{
-          for (final entrada in contexto.casillas.entries)
-            entrada.key: entrada.value.valor.toString(),
-        };
-        mapeo = contexto.referenciasRelativas;
-      } else {
-        // El sorteo activo no pudo anclar el dibujo (la casilla ancla no
-        // tuvo sorteo): se avisa en vez de dibujar la rejilla vacía.
-        anclaSinSorteo = true;
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _RejillaSemanas(
-          turnos: turnos,
-          filas: filas,
-          domingoInicial: _domingoDelDibujo(turnos),
-          celdasPatron: patronDibujo.toSet(),
-          celdaAncla: patronDibujo.isEmpty ? null : patronDibujo.first,
-          valores: valores,
-          mapeo: mapeo,
-          colorDe: colorDe,
-        ),
-        if (anclaSinSorteo) ...<Widget>[
-          const SizedBox(height: 4),
-          const Text(
-            'El sorteo activo no puede anclar el dibujo: la casilla ancla no '
-            'tuvo sorteo ese día. La búsqueda sigue igual sobre el histórico.',
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.3,
-              color: Color(0xFFB45309),
-            ),
-          ),
-        ],
-      ],
+    return _RejillaSemanas(
+      turnos: turnos,
+      desplazes: desplazes,
+      filasPorSemana: turnosLoteria.length,
+      filas: semanas < 1 ? 1 : semanas,
+      domingoInicial: _domingoDelDibujo(turnosLoteria),
+      celdasPatron: patronDibujo.toSet(),
+      celdaAncla: patronDibujo.isEmpty ? null : patronDibujo.first,
+      valores: const <String, String>{},
+      colorDe: null,
+      soloDibujo: true,
     );
   }
 
@@ -659,8 +631,11 @@ class FormulaResultadosPage extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _RejillaSemanas(
-            turnos: kTurnosPorState[aparicion.estado] ?? const <String>['M'],
-            filas: _filasDe(aparicion),
+            turnos: _turnosUsadosDe(aparicion),
+            desplazes: _desplazesDe(aparicion),
+            filasPorSemana:
+                kTurnosPorState[aparicion.estado]!.length,
+            filas: _semanasDe(aparicion),
             domingoInicial: aparicion.domingoInicial,
             celdasPatron: aparicion.celdasPatron,
             celdaAncla: aparicion.celdaAncla,
@@ -697,19 +672,47 @@ class FormulaResultadosPage extends StatelessWidget {
     );
   }
 
-  /// Filas de la rejilla de una aparición: las que publicó el buscador.
-  /// La rejilla que miró la fórmula: las filas de la coordenada ya vienen
-  /// separadas por turno (fila 1 = Día de la primera semana, fila 2 = Tarde
-  /// de la primera semana…), así que cada fila visual es UN turno de UNA
-  /// semana, como la rejilla del laboratorio y como RejillaPatron en la
-  /// ventana de patrones. Nunca se apilan los turnos en una misma fila.
-  int _filasDe(AparicionFormula aparicion) {
+  /// Turnos que usa la fórmula en esta aparición: los de sus casillas, en el
+  /// orden de la lotería — como `PatronTabla.turnos` en patrones, solo los
+  /// turnos del dibujo, así la rejilla nunca muestra bandas de más.
+  List<String> _turnosUsadosDe(AparicionFormula aparicion) {
+    final turnosLoteria =
+        kTurnosPorState[aparicion.estado] ?? const <String>['M'];
+    final usados = <String>{};
+    for (final clave in aparicion.casillas.keys) {
+      usados.add(turnosLoteria[(int.parse(clave.substring(1)) - 1) % turnosLoteria.length]);
+    }
+    if (usados.isEmpty) usados.add(turnosLoteria.first);
+    return <String>[
+      for (final turno in turnosLoteria)
+        if (usados.contains(turno)) turno,
+      for (final turno in usados)
+        if (!turnosLoteria.contains(turno)) turno,
+    ];
+  }
+
+  /// Fila dentro de la semana de cada turno usado, alineado con
+  /// [_turnosUsadosDe]: Tarde = 1, Noche = 2… según el orden de la lotería.
+  List<int> _desplazesDe(AparicionFormula aparicion) {
+    final turnosLoteria =
+        kTurnosPorState[aparicion.estado] ?? const <String>['M'];
+    return <int>[
+      for (final turno in _turnosUsadosDe(aparicion))
+        turnosLoteria.indexOf(turno),
+    ];
+  }
+
+  /// Semanas de la rejilla de una aparición: la mayor fila publicada por el
+  /// buscador, pasada de filas por turno a semanas completas.
+  int _semanasDe(AparicionFormula aparicion) {
     var maxima = 0;
     for (final clave in aparicion.casillas.keys) {
       final fila = int.tryParse(clave.substring(1)) ?? 0;
       if (fila > maxima) maxima = fila;
     }
-    return maxima == 0 ? 2 : maxima;
+    if (maxima == 0) return 2;
+    return (maxima + _turnosUsadosDe(aparicion).length - 1) ~/
+        _turnosUsadosDe(aparicion).length;
   }
 
   /// Un valor VTP en texto corto, para las líneas de resultados.
@@ -729,13 +732,18 @@ extension _Primeros<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
 }
 
-/// La rejilla compartida: filas de semanas con un bloque de siete columnas
-/// por turno, como la del buscador de patrones. Las casillas del patrón
-/// llevan su color y borde de acento, el ancla un borde fuerte, las marcas
-/// van en ámbar y el resto queda en blanco con su fijo en gris.
+/// La rejilla compartida, como la del buscador de patrones (`RejillaPatron`):
+/// cada fila es una semana de siete días y a su lado va un bloque de columnas
+/// por cada turno que el dibujo usa —solo esos, no todos los de la lotería,
+/// así la rejilla nunca sale «doble» con un dibujo de un solo turno. En el
+/// dibujo de la cabecera las casillas del patrón van pintadas sin valores
+/// (la rejilla de referencia); en las coincidencias llevan su fijo real, con
+/// el color de la fórmula, el ancla con borde fuerte y las marcas en ámbar.
 class _RejillaSemanas extends StatelessWidget {
   const _RejillaSemanas({
     required this.turnos,
+    required this.desplazes,
+    required this.filasPorSemana,
     required this.filas,
     this.domingoInicial,
     this.celdasPatron = const <String>{},
@@ -744,11 +752,23 @@ class _RejillaSemanas extends StatelessWidget {
     required this.valores,
     this.mapeo,
     this.colorDe,
+    this.soloDibujo = false,
   });
 
+  /// Turnos que usa el dibujo, en el orden de su lotería.
   final List<String> turnos;
 
-  /// Filas de la rejilla: cada bloque de `turnos.length` filas es una semana.
+  /// Fila dentro de la semana de cada turno usado (Día = 0, Tarde = 1…),
+  /// alineado con [turnos]: las coordenadas siguen el orden completo de la
+  /// lotería, así una casilla de Tarde es la fila 2 aunque el dibujo no use
+  /// la fila 1 del Día.
+  final List<int> desplazes;
+
+  /// Filas por semana de la lotería del dibujo: la que separa las semanas
+  /// en las coordenadas (2 en Florida, 3 en Georgia).
+  final int filasPorSemana;
+
+  /// Semanas de la rejilla: cada fila visual muestra una semana.
   final int filas;
 
   /// Domingo de la primera semana: para rotular los meses.
@@ -770,82 +790,94 @@ class _RejillaSemanas extends StatelessWidget {
 
   final Color? Function(String fijo)? colorDe;
 
+  /// Dibujo de la cabecera: la rejilla de referencia del laboratorio, con el
+  /// patrón pintado y sin fijos, como el «Patrón dibujado» de patrones.
+  final bool soloDibujo;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, limites) {
         final disponible =
             limites.maxWidth.isFinite ? limites.maxWidth : 330.0;
-        // Una sola banda de siete columnas por fila: cada fila es un turno de
-        // una semana, como la rejilla donde se dibujó el patrón. Con tres
-        // turnos (Georgia) la rejilla crece hacia abajo, no hacia el costado.
-        final lado = ((disponible - 26) / 7).clamp(9.0, 24.0);
+        // Como en RejillaPatron: el ancho se reparte entre los turnos que
+        // usa el dibujo, un bloque de siete columnas por turno.
+        final hueco = 8.0 * (turnos.length - 1);
+        final lado = ((disponible - 26 - hueco) / (7 * turnos.length))
+            .clamp(9.0, 24.0);
         final alto = lado * 0.95;
         final fuente = lado >= 20
             ? 9.5
             : (lado >= 17 ? 8.5 : (lado >= 13 ? 7.5 : 6.5));
 
+        // La coordenada de una casilla: fila = semana de 1 a `filas`, bloque
+        // = turno del dibujo, columna = día de la semana. La fila sigue el
+        // orden completo de la lotería (`filasPorSemana`), no solo los turnos
+        // usados: así las casillas caen donde el dibujo las puso.
+        String coordenada(int semana, int bloqueTurno, int dia) =>
+            '${String.fromCharCode(65 + dia)}'
+            '${semana * filasPorSemana + desplazes[bloqueTurno] + 1}';
+
         final encabezado = Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const SizedBox(width: 26),
-            for (var dia = 0; dia < 7; dia++)
+            for (var t = 0; t < turnos.length; t++) ...<Widget>[
+              if (t > 0) const SizedBox(width: 8),
               SizedBox(
-                width: lado,
+                width: lado * 7,
                 child: Text(
-                  _nombreDia(dia),
+                  nombreTurno(turnos[t]),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 8,
+                    fontSize: 9,
                     fontWeight: FontWeight.w800,
                     color: _acento,
                   ),
                 ),
               ),
+            ],
           ],
         );
 
         final filas = <Widget>[encabezado, const SizedBox(height: 2)];
-        for (var fila = 1; fila <= this.filas; fila++) {
-          final turnoFila = turnos[(fila - 1) % turnos.length];
-          final semana = (fila - 1) ~/ turnos.length;
+        for (var semana = 0; semana < this.filas; semana++) {
+          final domingoFila = domingoInicial == null
+              ? null
+              : DateTime(
+                  domingoInicial!.year,
+                  domingoInicial!.month,
+                  domingoInicial!.day + semana * 7,
+                );
           filas.add(
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 SizedBox(
                   width: 26,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        _etiquetaSemana(semana),
-                        style: const TextStyle(
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w700,
-                          color: _gris,
-                        ),
-                      ),
-                      Text(
-                        nombreTurno(turnoFila),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 6.8,
-                          fontWeight: FontWeight.w800,
-                          color: _acento,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    domingoFila == null
+                        ? 'S${semana + 1}'
+                        : nombreMes(domingoFila.month)
+                            .substring(0, 3)
+                            .toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w700,
+                      color: _gris,
+                    ),
                   ),
                 ),
-                for (var dia = 0; dia < 7; dia++)
-                  _casilla(
-                    '${String.fromCharCode(65 + dia)}$fila',
-                    lado,
-                    alto,
-                    fuente,
-                  ),
+                for (var t = 0; t < turnos.length; t++) ...<Widget>[
+                  if (t > 0) const SizedBox(width: 8),
+                  for (var dia = 0; dia < 7; dia++)
+                    _casilla(
+                      coordenada(semana, t, dia),
+                      lado,
+                      alto,
+                      fuente,
+                    ),
+                ],
               ],
             ),
           );
@@ -860,20 +892,6 @@ class _RejillaSemanas extends StatelessWidget {
     );
   }
 
-  /// Letra del día de la semana: D L M X J V S, como la vista por turnos.
-  String _nombreDia(int dia) {
-    const nombres = <String>['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-    return nombres[dia];
-  }
-
-  /// Mes de la semana de la fila (ENE, FEB…) o S1/S2 cuando no hay fechas.
-  String _etiquetaSemana(int semana) {
-    final domingo = domingoInicial;
-    if (domingo == null) return 'S${semana + 1}';
-    final fecha = DateTime(domingo.year, domingo.month, domingo.day + semana * 7);
-    return nombreMes(fecha.month).substring(0, 3).toUpperCase();
-  }
-
   String? _fijoDe(String coordenada) {
     final destino = mapeo?[coordenada] ?? coordenada;
     return valores?[destino];
@@ -885,7 +903,7 @@ class _RejillaSemanas extends StatelessWidget {
     double alto,
     double fuente,
   ) {
-    final fijo = _fijoDe(coordenada) ?? '';
+    final fijo = soloDibujo ? '' : (_fijoDe(coordenada) ?? '');
     // En el dibujo de la cabecera las coordenadas son las del laboratorio y
     // el mapeo las lleva a la rejilla real; en las apariciones ya son las
     // coordenadas de su propia rejilla.
