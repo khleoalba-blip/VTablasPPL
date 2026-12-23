@@ -328,9 +328,13 @@ class FormulaResultadosPage extends StatelessWidget {
     final filas = filasDibujo < 1 ? 1 : filasDibujo;
     final semanas = (filas + turnos.length - 1) ~/ turnos.length;
 
-    // Valores reales del dibujo anclado al sorteo activo.
+    // Valores reales del dibujo anclado al sorteo activo: los fijos de la
+    // tabla alrededor del sorteo más reciente, en la posición donde se
+    // dibujó cada casilla. El dibujo no inventa valores: si una casilla no
+    // tuvo sorteo ese día, queda en blanco.
     Map<String, String>? valores;
     Map<String, String>? mapeo;
+    var anclaSinSorteo = false;
     if (referencia != null && patronDibujo.isNotEmpty) {
       final contexto = VtpBuscadorFormula().contextoDePrueba(
         sorteo: referencia!,
@@ -346,18 +350,39 @@ class FormulaResultadosPage extends StatelessWidget {
             entrada.key: entrada.value.valor.toString(),
         };
         mapeo = contexto.referenciasRelativas;
+      } else {
+        // El sorteo activo no pudo anclar el dibujo (la casilla ancla no
+        // tuvo sorteo): se avisa en vez de dibujar la rejilla vacía.
+        anclaSinSorteo = true;
       }
     }
 
-    return _RejillaSemanas(
-      turnos: turnos,
-      filas: filas,
-      domingoInicial: _domingoDelDibujo(turnos),
-      celdasPatron: patronDibujo.toSet(),
-      celdaAncla: patronDibujo.isEmpty ? null : patronDibujo.first,
-      valores: valores,
-      mapeo: mapeo,
-      colorDe: colorDe,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _RejillaSemanas(
+          turnos: turnos,
+          filas: filas,
+          domingoInicial: _domingoDelDibujo(turnos),
+          celdasPatron: patronDibujo.toSet(),
+          celdaAncla: patronDibujo.isEmpty ? null : patronDibujo.first,
+          valores: valores,
+          mapeo: mapeo,
+          colorDe: colorDe,
+        ),
+        if (anclaSinSorteo) ...<Widget>[
+          const SizedBox(height: 4),
+          const Text(
+            'El sorteo activo no puede anclar el dibujo: la casilla ancla no '
+            'tuvo sorteo ese día. La búsqueda sigue igual sobre el histórico.',
+            style: TextStyle(
+              fontSize: 10,
+              height: 1.3,
+              color: Color(0xFFB45309),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -673,6 +698,11 @@ class FormulaResultadosPage extends StatelessWidget {
   }
 
   /// Filas de la rejilla de una aparición: las que publicó el buscador.
+  /// La rejilla que miró la fórmula: las filas de la coordenada ya vienen
+  /// separadas por turno (fila 1 = Día de la primera semana, fila 2 = Tarde
+  /// de la primera semana…), así que cada fila visual es UN turno de UNA
+  /// semana, como la rejilla del laboratorio y como RejillaPatron en la
+  /// ventana de patrones. Nunca se apilan los turnos en una misma fila.
   int _filasDe(AparicionFormula aparicion) {
     var maxima = 0;
     for (final clave in aparicion.casillas.keys) {
@@ -746,41 +776,38 @@ class _RejillaSemanas extends StatelessWidget {
       builder: (context, limites) {
         final disponible =
             limites.maxWidth.isFinite ? limites.maxWidth : 330.0;
-        final hueco = 8.0 * (turnos.length - 1);
-        final lado = ((disponible - 26 - hueco) / (7 * turnos.length))
-            .clamp(9.0, 24.0);
+        // Una sola banda de siete columnas por fila: cada fila es un turno de
+        // una semana, como la rejilla donde se dibujó el patrón. Con tres
+        // turnos (Georgia) la rejilla crece hacia abajo, no hacia el costado.
+        final lado = ((disponible - 26) / 7).clamp(9.0, 24.0);
         final alto = lado * 0.95;
         final fuente = lado >= 20
             ? 9.5
             : (lado >= 17 ? 8.5 : (lado >= 13 ? 7.5 : 6.5));
 
-        final encabezados = <Widget>[
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const SizedBox(width: 26),
-              for (var i = 0; i < turnos.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: 8),
-                SizedBox(
-                  width: lado * 7,
-                  child: Text(
-                    nombreTurno(turnos[i]),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: _acento,
-                    ),
+        final encabezado = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const SizedBox(width: 26),
+            for (var dia = 0; dia < 7; dia++)
+              SizedBox(
+                width: lado,
+                child: Text(
+                  _nombreDia(dia),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                    color: _acento,
                   ),
                 ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 2),
-        ];
+              ),
+          ],
+        );
 
-        final filas = <Widget>[];
+        final filas = <Widget>[encabezado, const SizedBox(height: 2)];
         for (var fila = 1; fila <= this.filas; fila++) {
+          final turnoFila = turnos[(fila - 1) % turnos.length];
           final semana = (fila - 1) ~/ turnos.length;
           filas.add(
             Row(
@@ -788,25 +815,37 @@ class _RejillaSemanas extends StatelessWidget {
               children: <Widget>[
                 SizedBox(
                   width: 26,
-                  child: Text(
-                    _etiquetaSemana(semana),
-                    style: const TextStyle(
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w700,
-                      color: _gris,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _etiquetaSemana(semana),
+                        style: const TextStyle(
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w700,
+                          color: _gris,
+                        ),
+                      ),
+                      Text(
+                        nombreTurno(turnoFila),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 6.8,
+                          fontWeight: FontWeight.w800,
+                          color: _acento,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                for (var t = 0; t < turnos.length; t++) ...<Widget>[
-                  if (t > 0) const SizedBox(width: 8),
-                  for (var dia = 0; dia < 7; dia++)
-                    _casilla(
-                      '${String.fromCharCode(65 + dia)}$fila',
-                      lado,
-                      alto,
-                      fuente,
-                    ),
-                ],
+                for (var dia = 0; dia < 7; dia++)
+                  _casilla(
+                    '${String.fromCharCode(65 + dia)}$fila',
+                    lado,
+                    alto,
+                    fuente,
+                  ),
               ],
             ),
           );
@@ -815,10 +854,16 @@ class _RejillaSemanas extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: <Widget>[...encabezados, ...filas],
+          children: filas,
         );
       },
     );
+  }
+
+  /// Letra del día de la semana: D L M X J V S, como la vista por turnos.
+  String _nombreDia(int dia) {
+    const nombres = <String>['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    return nombres[dia];
   }
 
   /// Mes de la semana de la fila (ENE, FEB…) o S1/S2 cuando no hay fechas.

@@ -759,12 +759,25 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     );
   }
 
+  /// Los turnos de la lotería activa: cada fila de la rejilla del dibujo es
+  /// un turno de una semana, igual que la vista por turnos de la tabla. Con
+  /// Florida y New York hay dos filas por semana (Día, Tarde); con Georgia,
+  /// tres (Día, Tarde, Noche).
+  List<String> _turnosDelDibujo() {
+    final state = widget.state;
+    if (state == null) {
+      return kTurnosPorState[kEstados.first] ?? const <String>['M'];
+    }
+    return kTurnosPorState[state.estado] ?? const <String>['M'];
+  }
+
   Widget _cuerpoRejilla() {
+    final turnos = _turnosDelDibujo();
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
-            const SizedBox(width: 20),
+            const SizedBox(width: 34),
             for (final columna in _columnas)
               Expanded(
                 child: Center(
@@ -784,10 +797,25 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
           Row(
             children: <Widget>[
               SizedBox(
-                width: 20,
-                child: Text(
-                  '$fila',
-                  style: const TextStyle(fontSize: 9, color: _suave),
+                width: 34,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '$fila',
+                      style: const TextStyle(fontSize: 9, color: _suave),
+                    ),
+                    Text(
+                      nombreTurno(turnos[(fila - 1) % turnos.length]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 6.8,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               for (final columna in _columnas)
@@ -1935,12 +1963,13 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
     var diaMes = _diaMes;
     var mantenerAspecto = _mantenerAspecto;
 
-    // Solo se ofrecen los turnos que existen en las loterías elegidas:
-    // Florida y New York no tienen Noche.
-    final loterias = estados.isEmpty ? <String>[state.estado] : estados.toList();
+    // Los turnos de TODAS las loterías se ofrecen siempre —Georgia trae la
+    // Noche—: los que se marcan se aplican solo a las loterías que tienen
+    // ese turno. Florida y New York no tienen Noche, así que marcarla no
+    // cambia nada en ellas.
     final turnosDisponibles = <String>[
-      for (final loteria in loterias)
-        ...? kTurnosPorState[loteria] ?? const <String>['M'],
+      for (final estado in kEstados)
+        ...? kTurnosPorState[estado] ?? const <String>['M'],
     ].toSet().toList()
       ..sort((a, b) => a.compareTo(b));
 
@@ -2043,8 +2072,12 @@ class _LaboratorioFormulasPageState extends State<LaboratorioFormulasPage> {
                             const Padding(
                               padding: EdgeInsets.only(top: 6),
                               child: Text(
-                                'Cada lotería se busca en sus propios turnos: '
-                                'Florida y New York no tienen Noche.',
+                                'Sin turnos marcados se buscan todos los turnos '
+                                'de cada lotería: Florida y New York (Día, '
+                                'Tarde) y Georgia (Día, Tarde, Noche). Al '
+                                'marcar turnos, cada lotería se busca solo en '
+                                'los que tiene: la Noche solo existe en '
+                                'Georgia.',
                                 style: TextStyle(
                                   fontSize: 10,
                                   height: 1.3,

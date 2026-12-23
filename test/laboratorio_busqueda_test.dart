@@ -155,11 +155,12 @@ void main() {
     // Abre la hoja de búsqueda y lanza.
     await tester.tap(find.byKey(const ValueKey('ejecutar-busqueda')));
     await tester.pumpAndSettle();
-    // Con la lotería activa de Florida la hoja solo ofrece Día y Tarde:
-    // Florida y New York no tienen Noche.
-    expect(find.text('Noche'), findsNothing);
+    // La hoja ofrece los turnos de todas las loterías, con la Noche de
+    // Georgia incluida aunque la lotería activa sea Florida: cada lotería
+    // se busca solo en los turnos que tiene.
+    expect(find.text('Noche'), findsOneWidget);
     expect(
-      find.textContaining('Florida y New York no tienen Noche'),
+      find.textContaining('Sin turnos marcados se buscan todos los turnos'),
       findsOneWidget,
     );
     expect(find.textContaining('Condición:'), findsOneWidget);

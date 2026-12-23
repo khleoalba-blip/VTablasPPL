@@ -338,11 +338,13 @@ class AyudaPage extends StatelessWidget {
           SizedBox(height: 8),
           Text(
             'La rejilla de referencia es una vista en miniatura de la vista '
-            'por turnos: cada fila es una semana y cada bloque de siete '
-            'columnas es un turno. Toca casillas para dibujar el patrón que '
-            'la fórmula mirará, mantén apretada una casilla para arrastrarla '
-            'a la mesa, y suma o quita filas con los botones + y −. La rejilla '
-            'se pliega con la flecha para dejarle todo el sitio a la mesa.',
+            'por turnos: cada fila es un turno de una semana (fila 1 Día, '
+            'fila 2 Tarde y, en Georgia, fila 3 Noche) con sus siete días '
+            'de la semana. Toca casillas para dibujar el patrón que la '
+            'fórmula mirará, mantén apretada una casilla para arrastrarla '
+            'a la mesa, y suma o quita filas con los botones + y −. La '
+            'rejilla se pliega con la flecha para dejarle todo el sitio a '
+            'la mesa.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
           SizedBox(height: 8),
@@ -458,13 +460,14 @@ class AyudaPage extends StatelessWidget {
             'encontrados: arriba el dibujo con los fijos de hoy y el '
             'conteo; debajo, de la más nueva a la más vieja, solo las '
             'coincidencias —los sorteos donde la fórmula se cumplió— con '
-            'una rejilla por coincidencia, las casillas usadas en color y '
-            'las marcas en ámbar. Las rechazadas y las de error quedan solo '
-            'en el conteo de arriba, no en la lista, igual que la ventana '
-            'de patrones solo muestra las que encontró. Cada lotería se '
-            'busca en sus propios turnos: Florida y New York no tienen '
-            'Noche, y las casillas que allá no existen quedan sin valor, '
-            'sin inventar nada.',
+            'una rejilla por coincidencia: cada fila es un turno de una '
+            'semana, igual que la rejilla donde se dibujó (Florida y New '
+            'York apilan dos filas por semana, Georgia tres). Las '
+            'rechazadas y las de error quedan solo en el conteo de arriba, '
+            'no en la lista, igual que la ventana de patrones solo muestra '
+            'las que encontró. Cada lotería se busca en sus propios turnos: '
+            'Florida y New York no tienen Noche, y las casillas que allá '
+            'no existen quedan sin valor, sin inventar nada.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
           ),
           SizedBox(height: 8),
