@@ -457,15 +457,17 @@ class AyudaPage extends StatelessWidget {
           SizedBox(height: 8),
           Text(
             'La ventana de resultados sale como la de patrones '
-            'encontrados: arriba el dibujo con los fijos de hoy y el '
-            'conteo; debajo, de la más nueva a la más vieja, solo las '
-            'coincidencias —los sorteos donde la fórmula se cumplió— con '
-            'una rejilla por coincidencia: cada fila es un turno de una '
-            'semana, igual que la rejilla donde se dibujó (Florida y New '
-            'York apilan dos filas por semana, Georgia tres). Las '
-            'rechazadas y las de error quedan solo en el conteo de arriba, '
-            'no en la lista, igual que la ventana de patrones solo muestra '
-            'las que encontró. Cada lotería se busca en sus propios turnos: '
+            'encontrados: arriba el dibujo en su rejilla de referencia —'
+            'solo la figura pintada, sin fijos, como el «Patrón dibujado» '
+            'de patrones— y el conteo; debajo, de la más nueva a la más '
+            'vieja, solo las coincidencias —los sorteos donde la fórmula '
+            'se cumplió— con la misma rejilla ya con sus fijos reales. '
+            'Cada fila es una semana y a su lado va un bloque de columnas '
+            'por cada turno que el dibujo usa, solo esos: un dibujo de '
+            'un solo turno nunca sale con banda doble. Las rechazadas y '
+            'las de error quedan solo en el conteo de arriba, no en la '
+            'lista, igual que la ventana de patrones solo muestra las que '
+            'encontró. Cada lotería se busca en sus propios turnos: '
             'Florida y New York no tienen Noche, y las casillas que allá '
             'no existen quedan sin valor, sin inventar nada.',
             style: TextStyle(fontSize: 12.5, height: 1.45),
