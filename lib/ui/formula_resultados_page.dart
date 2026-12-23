@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../logic/color_engine.dart';
 import '../logic/patron_tabla.dart';
-import '../logic/vtp_actions.dart';
 import '../logic/vtp_formula_search.dart';
 import '../logic/vtp_language.dart';
 import '../models/sorteo.dart';
@@ -13,16 +12,16 @@ const Color _tinta = Color(0xFF0F172A);
 const Color _gris = Color(0xFF64748B);
 const Color _borde = Color(0xFFE2E8F0);
 const Color _verde = Color(0xFF15803D);
-const Color _rojo = Color(0xFFB91C1C);
 const Color _ambar = Color(0xFFB45309);
 const Color _ambarClaro = Color(0xFFFFF7E6);
 
 /// Ventana de resultados del buscador de fórmulas, montada como la ventana
 /// de patrones resultantes: arriba el dibujo con sus valores reales, el
 /// conteo de apariciones y las tarjetas de marcas y cálculos; debajo, de la
-/// más nueva a la más vieja, una tarjeta por aparición con la rejilla que la
-/// fórmula miró —las casillas usadas con su color, las marcas en ámbar— y
-/// el veredicto de la condición.
+/// más nueva a la más vieja, una tarjeta por **coincidencia** —solo las
+/// apariciones que la fórmula aceptó— con la rejilla que miró (las casillas
+/// usadas con su color, las marcas en ámbar), como hace la ventana de
+/// patrones con las coincidencias halladas.
 class FormulaResultadosPage extends StatelessWidget {
   const FormulaResultadosPage({
     super.key,
@@ -61,8 +60,16 @@ class FormulaResultadosPage extends StatelessWidget {
 
   final Color? Function(String fijo)? colorDe;
 
+  /// Solo las coincidencias: apariciones que la fórmula aceptó, de la más
+  /// nueva a la más vieja. Las rechazadas y las de error quedan en el conteo
+  /// de la cabecera, no en la lista, como en la ventana de patrones.
+  List<AparicionFormula> get coincidencias => busqueda.apariciones
+      .where((a) => a.aceptada)
+      .toList(growable: false);
+
   @override
   Widget build(BuildContext context) {
+    final coincidencias = this.coincidencias;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -80,7 +87,7 @@ class FormulaResultadosPage extends StatelessWidget {
             _tarjetaConteos(),
             const SizedBox(height: 12),
           ],
-          if (busqueda.apariciones.isEmpty)
+          if (coincidencias.isEmpty)
             _sinResultados()
           else ...<Widget>[
             Row(
@@ -96,21 +103,21 @@ class FormulaResultadosPage extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${busqueda.apariciones.length} apariciones',
+                  '${coincidencias.length} coincidencias',
                   style: const TextStyle(fontSize: 11, color: _gris),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            for (final aparicion in busqueda.apariciones) ...<Widget>[
+            for (final aparicion in coincidencias) ...<Widget>[
               _tarjetaAparicion(aparicion),
               const SizedBox(height: 10),
             ],
-            if (busqueda.apariciones.length >= 500)
+            if (coincidencias.length >= 500)
               const Padding(
                 padding: EdgeInsets.only(top: 4),
                 child: Text(
-                  'Se muestran las 500 apariciones más recientes.',
+                  'Se muestran las 500 coincidencias más recientes.',
                   style: TextStyle(fontSize: 10.5, color: _gris),
                 ),
               ),
@@ -123,7 +130,7 @@ class FormulaResultadosPage extends StatelessWidget {
   // --- cabecera ------------------------------------------------------------
 
   Widget _cabecera(BuildContext context) {
-    final aceptadas = busqueda.aceptadas;
+    final coincidencias = this.coincidencias;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
@@ -201,7 +208,7 @@ class FormulaResultadosPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
               Text(
-                '$aceptadas',
+                '${coincidencias.length}',
                 style: const TextStyle(
                   fontSize: 26,
                   height: 1,
@@ -214,7 +221,7 @@ class FormulaResultadosPage extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.only(bottom: 2),
                   child: Text(
-                    'apariciones aceptadas',
+                    'coincidencias halladas',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: _tinta),
@@ -230,7 +237,8 @@ class FormulaResultadosPage extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${busqueda.rechazadas} rechazadas y ${busqueda.errores} con error.',
+            '${busqueda.rechazadas} rechazadas y ${busqueda.errores} con error, '
+            'no se muestran: solo se listan las coincidencias.',
             style: const TextStyle(fontSize: 11, color: _gris),
           ),
           const SizedBox(height: 8),
@@ -295,7 +303,7 @@ class FormulaResultadosPage extends StatelessWidget {
             Icon(Icons.search_off, size: 30, color: _gris),
             SizedBox(height: 8),
             Text(
-              'Ningún sorteo pasa el filtro con estos criterios.',
+              'Ningún sorteo cumple la fórmula con estos criterios.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: _tinta),
             ),
@@ -375,11 +383,9 @@ class FormulaResultadosPage extends StatelessWidget {
   // --- marcas y cálculos ------------------------------------------------------
 
   bool _hayConteos() {
-    if (busqueda.aceptadas == 0) return false;
-    for (final aparicion in busqueda.apariciones) {
-      if (aparicion.aceptada &&
-          (aparicion.resultado.marcas.isNotEmpty ||
-              aparicion.resultado.calculos.isNotEmpty)) {
+    for (final aparicion in coincidencias) {
+      if (aparicion.resultado.marcas.isNotEmpty ||
+          aparicion.resultado.calculos.isNotEmpty) {
         return true;
       }
     }
@@ -387,13 +393,12 @@ class FormulaResultadosPage extends StatelessWidget {
   }
 
   Widget _tarjetaConteos() {
-    final aceptadas =
-        busqueda.apariciones.where((a) => a.aceptada).toList();
+    final coincidencias = this.coincidencias;
 
     // Qué marcas y cálculos dejó la fórmula (los mismos en cada aparición).
     final referenciasMarca = <String>{};
     final clavesCalculo = <String>{};
-    for (final aparicion in aceptadas) {
+    for (final aparicion in coincidencias) {
       for (final marca in aparicion.resultado.marcas) {
         referenciasMarca.add(marca.referencia);
       }
@@ -426,13 +431,13 @@ class FormulaResultadosPage extends StatelessWidget {
                   ),
                 ),
               ),
-              _pastilla('${aceptadas.length} apariciones'),
+              _pastilla('${coincidencias.length} coincidencias'),
             ],
           ),
           const SizedBox(height: 3),
           Text(
             'Lo que salió en las casillas marcadas y los valores que '
-            'calculó la fórmula en las apariciones aceptadas, de más a '
+            'calculó la fórmula en las coincidencias, de más a '
             'menos repetido.',
             style: const TextStyle(fontSize: 10, height: 1.35, color: _gris),
           ),
@@ -440,7 +445,7 @@ class FormulaResultadosPage extends StatelessWidget {
             const SizedBox(height: 8),
             _subtituloConteo('Marcar $referencia'),
             ..._filasConteo(
-              aceptadas.map((a) {
+              coincidencias.map((a) {
                 final marca = a.resultado.marcas
                     .where((m) => m.referencia == referencia)
                     .firstOrNull;
@@ -452,7 +457,7 @@ class FormulaResultadosPage extends StatelessWidget {
             const SizedBox(height: 8),
             _subtituloConteo('Calcular $clave'),
             ..._filasConteo(
-              aceptadas.map((a) {
+              coincidencias.map((a) {
                 final calculo = a.resultado.calculos
                     .where((c) => c.clave == clave)
                     .firstOrNull;
@@ -572,37 +577,29 @@ class FormulaResultadosPage extends StatelessWidget {
     );
   }
 
-  // --- una aparición --------------------------------------------------------
+  // --- una coincidencia -------------------------------------------------------
 
+  /// La tarjeta de una coincidencia: la rejilla que la fórmula miró, con las
+  /// casillas usadas coloreadas como en la ventana de patrones, y debajo lo
+  /// que dejaron las variables, las marcas y los cálculos.
   Widget _tarjetaAparicion(AparicionFormula aparicion) {
     final resultado = aparicion.resultado;
-    final aceptada = resultado.estado == VtpEstadoAparicion.aceptada;
-    final error = resultado.estado == VtpEstadoAparicion.error;
-    final color = aceptada ? _verde : (error ? _rojo : _gris);
-    final titulo = aceptada
-        ? 'Fórmula cumplida'
-        : (error ? 'Error al evaluar' : 'No cumplida');
-
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: aceptada ? const Color(0xFFBBF7D0) : _borde,
-        ),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(
-                aceptada
-                    ? Icons.check_circle
-                    : (error ? Icons.error : Icons.remove_circle_outline),
+              const Icon(
+                Icons.check_circle,
                 size: 13,
-                color: color,
+                color: _verde,
               ),
               const SizedBox(width: 5),
               Expanded(
@@ -621,11 +618,11 @@ class FormulaResultadosPage extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                titulo,
-                style: TextStyle(
+                'Fórmula cumplida',
+                style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: color,
+                  color: _verde,
                 ),
               ),
               const SizedBox(width: 6),
@@ -670,13 +667,6 @@ class FormulaResultadosPage extends StatelessWidget {
                 style: const TextStyle(fontSize: 10, color: _tinta),
               ),
             ),
-          if (resultado.error != null) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              resultado.error!,
-              style: const TextStyle(fontSize: 10, color: _rojo),
-            ),
-          ],
         ],
       ),
     );
